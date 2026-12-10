@@ -3,61 +3,129 @@
 // See the LICENSE file in the project root for full license information.
 
 #include <catch2/catch_test_macros.hpp>
-#include <asio.hpp>
+#include <kcenon/network/facade/tcp_facade.h>
 
 #include "kcenon/pacs/web/rest_server.h"
 
-#include <array>
 #include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <stdexcept>
 #include <string>
-#include <thread>
+#include <vector>
 
 namespace {
 
-// Exercise Crow's real socket path with the ASIO version used by the build.
+uint16_t reserve_loopback_port() {
+    kcenon::network::facade::tcp_server_config cfg{};
+    cfg.bind_address = "127.0.0.1";
+    cfg.port = 0;
+    auto srv = kcenon::network::facade::tcp_facade::create_server(cfg);
+    if (!srv.is_ok()) {
+        throw std::runtime_error(srv.error().message);
+    }
+    auto st = srv.value()->start(0);
+    if (!st.is_ok()) {
+        throw std::runtime_error(st.error().message);
+    }
+    const auto port = srv.value()->bound_port();
+    (void)srv.value()->stop();
+    return port;
+}
+
+// Exercise Crow's real socket path using network_system v1.0.0 tcp_facade.
 // A deadline keeps a broken Connection: close response from hanging CTest.
 std::string request(uint16_t port, const std::string& method,
                     const std::string& path) {
-    asio::io_context io;
-    asio::ip::tcp::socket socket(io);
-    socket.connect({asio::ip::make_address("127.0.0.1"), port});
+    kcenon::network::facade::tcp_client_config cfg{};
+    cfg.host = "127.0.0.1";
+    cfg.port = port;
+    cfg.auto_start = false;
+    auto client_res = kcenon::network::facade::tcp_facade::create_client(cfg);
+    if (!client_res.is_ok()) {
+        throw std::runtime_error(client_res.error().message);
+    }
+    auto client = std::move(client_res.value());
+
+    std::mutex mu;
+    std::condition_variable cv;
+    bool connected = false;
+    bool done = false;
+    std::string response;
+    std::string err_msg;
+
+    client->set_connected_callback([&] {
+        std::lock_guard lock(mu);
+        connected = true;
+        cv.notify_all();
+    });
+    client->set_receive_callback([&](const std::vector<uint8_t>& chunk) {
+        std::lock_guard lock(mu);
+        response.append(reinterpret_cast<const char*>(chunk.data()), chunk.size());
+        if (response.size() > 64 * 1024) {
+            err_msg = "HTTP smoke response exceeds 64 KiB";
+            done = true;
+            cv.notify_all();
+        }
+    });
+    client->set_disconnected_callback([&] {
+        std::lock_guard lock(mu);
+        done = true;
+        cv.notify_all();
+    });
+    client->set_error_callback([&](const kcenon::network::error_info& info) {
+        std::lock_guard lock(mu);
+        if (response.empty()) {
+            err_msg = info.message;
+        }
+        done = true;
+        cv.notify_all();
+    });
+
+    auto st = client->start("127.0.0.1", port);
+    if (!st.is_ok()) {
+        throw std::runtime_error(st.error().message);
+    }
+
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    {
+        std::unique_lock lock(mu);
+        if (!cv.wait_until(lock, deadline, [&] { return connected || done; })) {
+            (void)client->stop();
+            throw std::runtime_error("HTTP smoke connect timed out");
+        }
+    }
+
     const auto message = method + " " + path
         + " HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n";
-    asio::write(socket, asio::buffer(message));
-    socket.non_blocking(true);
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-    std::string response;
-    std::array<char, 4096> buffer{};
-    while (std::chrono::steady_clock::now() < deadline) {
-        asio::error_code error;
-        const auto count = socket.read_some(asio::buffer(buffer), error);
-        response.append(buffer.data(), count);
-        if (error == asio::error::eof) {
-            return response;
-        }
-        if (error && error != asio::error::would_block && error != asio::error::try_again) {
-            throw std::runtime_error(error.message());
-        }
-        if (response.size() > 64 * 1024) {
-            throw std::runtime_error("HTTP smoke response exceeds 64 KiB");
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    auto sent = client->send(std::vector<uint8_t>(message.begin(), message.end()));
+    if (!sent.is_ok()) {
+        (void)client->stop();
+        throw std::runtime_error(sent.error().message);
     }
-    throw std::runtime_error("HTTP smoke response timed out");
+
+    {
+        std::unique_lock lock(mu);
+        if (!cv.wait_until(lock, deadline, [&] { return done; })) {
+            (void)client->stop();
+            throw std::runtime_error("HTTP smoke response timed out");
+        }
+    }
+    (void)client->stop();
+    if (!err_msg.empty()) {
+        throw std::runtime_error(err_msg);
+    }
+    return response;
 }
 
 } // namespace
 
 TEST_CASE("rest_server can serve DICOMweb without the REST API", "[web][http][smoke]") {
-    asio::io_context io;
-    asio::ip::tcp::acceptor reservation(io, {asio::ip::make_address("127.0.0.1"), 0});
     kcenon::pacs::web::rest_server_config config;
     config.bind_address = "127.0.0.1";
-    config.port = reservation.local_endpoint().port();
+    config.port = reserve_loopback_port();
     config.concurrency = 2;
     config.enable_rest_api = false;
-    reservation.close();
 
     kcenon::pacs::web::rest_server server(config);
     server.start_async();
@@ -72,14 +140,11 @@ TEST_CASE("rest_server can serve DICOMweb without the REST API", "[web][http][sm
     server.stop();
 }
 
-TEST_CASE("rest_server serves HTTP over the pinned Crow and ASIO", "[web][http][smoke]") {
-    asio::io_context io;
-    asio::ip::tcp::acceptor reservation(io, {asio::ip::make_address("127.0.0.1"), 0});
+TEST_CASE("rest_server serves HTTP over the pinned Crow and network_system", "[web][http][smoke]") {
     kcenon::pacs::web::rest_server_config config;
     config.bind_address = "127.0.0.1";
-    config.port = reservation.local_endpoint().port();
+    config.port = reserve_loopback_port();
     config.concurrency = 2;
-    reservation.close();
 
     kcenon::pacs::web::rest_server server(config);
     server.start_async();
