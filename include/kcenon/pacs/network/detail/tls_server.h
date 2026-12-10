@@ -8,8 +8,7 @@
 
 namespace kcenon::network::interfaces { class i_protocol_server; }
 namespace kcenon::pacs::network::detail {
-// PACS adapter for the public network_system server interface. The pinned
-// tcp_facade rejects use_ssl; this adapter applies TLS before delivering PDUs.
+// PACS adapter delegating TLS server creation to network_system v1.0.0 tcp_facade.
 [[nodiscard]] Result<std::shared_ptr<kcenon::network::interfaces::i_protocol_server>>
 make_tls_server(const server_config& config);
 }
