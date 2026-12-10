@@ -37,7 +37,9 @@ jobs:
           -DPACS_WARNINGS_AS_ERRORS=OFF \
           -DPACS_BUILD_BENCHMARKS=ON \
           -DPACS_BUILD_TESTS=ON \
-          -DPACS_BUILD_EXAMPLES=OFF
+          -DPACS_BUILD_EXAMPLES=OFF \
+          -DPACS_WITH_TLS=OFF \
+          -DKCENON_NETWORK_NO_TLS=ON
         cmake --build "$BUILD_DIR" --target photometric_benchmark windowing_benchmark -j
       run-cmd: |
         LOG="$BUILD_DIR/bench_raw.log"
