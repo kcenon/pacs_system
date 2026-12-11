@@ -919,6 +919,10 @@ if(PACS_WITH_NETWORK_SYSTEM)
         set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
         set(NETWORK_BUILD_INTEGRATION_TESTS OFF CACHE BOOL "" FORCE)
         add_subdirectory("${PACS_NETWORK_SYSTEM_DIR}" "${CMAKE_BINARY_DIR}/network_system_build")
+        if(NOT TARGET network_system AND TARGET network_system::network_system)
+            add_library(network_system INTERFACE)
+            target_link_libraries(network_system INTERFACE network_system::network_system)
+        endif()
 
         # Find logger_system include directory (included via network_system)
         set(_PACS_LOGGER_PATHS
