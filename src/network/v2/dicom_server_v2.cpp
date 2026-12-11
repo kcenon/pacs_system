@@ -33,11 +33,11 @@ using kcenon::common::error_info;
 
 namespace kcenon::pacs::network::v2 {
 
-#ifdef PACS_WITH_NETWORK_SYSTEM
 namespace {
 /// Connections past the limit that still get a real rejection rather than a bare close.
 constexpr size_t kLimitRejectionBacklog = 16;
 
+#ifdef PACS_WITH_NETWORK_SYSTEM
 void discard_unrouted_session(
     const std::shared_ptr<kcenon::network::interfaces::i_session>& session) {
     // The adapter initially installs receive/error callbacks capturing the
@@ -51,8 +51,8 @@ void discard_unrouted_session(
     }
     session->close(); // Preserve the adapter's disconnection callback.
 }
-} // namespace
 #endif
+} // namespace
 
 // =============================================================================
 // Construction / Destruction
