@@ -260,6 +260,7 @@ jobs:
     # Setup ccache for faster C++ compilation
     # Must run after Install dependencies (macOS) to ensure ccache is linked
     - name: Setup ccache
+      if: runner.os != 'Windows'
       uses: hendrikmuhs/ccache-action@v1.2
       with:
         key: ${{ matrix.os }}-${{ matrix.build_type }}
