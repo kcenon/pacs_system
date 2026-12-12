@@ -391,6 +391,13 @@ Result<std::shared_ptr<protocol_server>> make_tls_server(const server_config& co
     try { return std::shared_ptr<protocol_server>(std::make_shared<tls_server>(config)); }
     catch (const std::exception& e) { return error_info{std::string("TLS configuration failed: ") + e.what()}; }
 }
+
+VoidResult reload_tls_server(protocol_server&, const tls_config& new_tls) {
+    if (!new_tls.enabled || !new_tls.is_valid()) {
+        return error_info{"TLS reload failed: enabled tls_config with certificate and private key paths is required"};
+    }
+    return error_info{"TLS reload requires network_system v1.0.0+ transport_security"};
+}
 } // namespace kcenon::pacs::network::detail
 #else
 namespace kcenon::pacs::network::detail {
