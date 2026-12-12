@@ -159,6 +159,7 @@ if(PACS_BUILD_TESTS)
         tests/network/v2/state_machine_test.cpp
         tests/network/v2/service_dispatching_test.cpp
         tests/network/v2/network_system_integration_test.cpp
+        tests/network/v2/resilience_test.cpp
         tests/network/v2/stress_test.cpp
         # Pipeline tests (Issue #524)
         tests/network/pipeline/pipeline_job_types_test.cpp
