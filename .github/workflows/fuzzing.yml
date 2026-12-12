@@ -59,6 +59,7 @@ jobs:
           - fuzz_explicit_vr_codec
           - fuzz_pdu_decoder
           - fuzz_rle_codec
+          - fuzz_dimse_message
 
     steps:
     - name: Checkout pacs_system
@@ -126,12 +127,14 @@ jobs:
         #   -artifact_prefix : where to write crash/timeout inputs
         ./build/bin/${{ matrix.target }} \
           fuzz_corpus/${{ matrix.target }} \
+          -dict=fuzz/dicom.dict \
           -max_total_time=${{ steps.duration.outputs.seconds }} \
           -max_len=4096 \
           -print_final_stats=1 \
           -artifact_prefix=fuzz_artifacts/${{ matrix.target }}/
       env:
         ASAN_OPTIONS: "halt_on_error=1 detect_leaks=1 symbolize=1"
+        UBSAN_OPTIONS: "print_stacktrace=1 halt_on_error=1"
 
     - name: Check for crash artifacts
       if: failure()
@@ -186,6 +189,7 @@ jobs:
         echo "| fuzz_explicit_vr_codec | Explicit VR LE Codec | ${{ contains(needs.fuzz.result, 'success') && 'PASS' || 'CHECK' }} |" >> $GITHUB_STEP_SUMMARY
         echo "| fuzz_pdu_decoder | PDU Network Protocol Decoder | ${{ contains(needs.fuzz.result, 'success') && 'PASS' || 'CHECK' }} |" >> $GITHUB_STEP_SUMMARY
         echo "| fuzz_rle_codec | RLE Lossless Compression | ${{ contains(needs.fuzz.result, 'success') && 'PASS' || 'CHECK' }} |" >> $GITHUB_STEP_SUMMARY
+        echo "| fuzz_dimse_message | DIMSE Message Decoder | ${{ contains(needs.fuzz.result, 'success') && 'PASS' || 'CHECK' }} |" >> $GITHUB_STEP_SUMMARY
         echo "" >> $GITHUB_STEP_SUMMARY
         echo "Crash artifacts (if any) are available in the workflow artifacts." >> $GITHUB_STEP_SUMMARY
 

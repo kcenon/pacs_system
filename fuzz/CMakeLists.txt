@@ -7,8 +7,8 @@
 # Each target links against pacs libraries and uses libFuzzer via
 # -fsanitize=fuzzer,address for both compilation and linking.
 
-set(FUZZ_COMPILE_FLAGS -fsanitize=fuzzer,address -fno-omit-frame-pointer -g)
-set(FUZZ_LINK_FLAGS -fsanitize=fuzzer,address)
+set(FUZZ_COMPILE_FLAGS -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer -g)
+set(FUZZ_LINK_FLAGS -fsanitize=fuzzer,address,undefined)
 
 # --- fuzz_dicom_file_parser ---
 # Exercises dicom_file::from_bytes() with arbitrary byte streams.
@@ -54,3 +54,12 @@ add_executable(fuzz_rle_codec fuzz_rle_codec.cpp)
 target_link_libraries(fuzz_rle_codec PRIVATE pacs_core pacs_encoding)
 target_compile_options(fuzz_rle_codec PRIVATE ${FUZZ_COMPILE_FLAGS})
 target_link_options(fuzz_rle_codec PRIVATE ${FUZZ_LINK_FLAGS})
+
+# --- fuzz_dimse_message ---
+# Exercises dimse_message::decode() with arbitrary command/dataset byte streams.
+# Covers: DIMSE-C/DIMSE-N command group parsing, dataset transfer syntax
+# dispatch, and message metadata extraction.
+add_executable(fuzz_dimse_message fuzz_dimse_message.cpp)
+target_link_libraries(fuzz_dimse_message PRIVATE pacs_core pacs_encoding pacs_network)
+target_compile_options(fuzz_dimse_message PRIVATE ${FUZZ_COMPILE_FLAGS})
+target_link_options(fuzz_dimse_message PRIVATE ${FUZZ_LINK_FLAGS})
