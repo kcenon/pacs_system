@@ -215,6 +215,18 @@ public:
      */
     void wait_for_shutdown();
 
+    /**
+     * @brief Hot-reload server TLS certificates without dropping active associations
+     *
+     * Delegates to network_system's i_protocol_server::reload_tls() for
+     * pre-validated atomic SSL_CTX swap. Active associations stay connected;
+     * new TLS handshakes present the updated certificate.
+     *
+     * @param new_tls Updated TLS configuration (must have enabled == true)
+     * @return ok() on success, or error_info if not running, plaintext, or invalid
+     */
+    [[nodiscard]] VoidResult reload_tls(const tls_config& new_tls);
+
     // =========================================================================
     // Status Queries
     // =========================================================================
