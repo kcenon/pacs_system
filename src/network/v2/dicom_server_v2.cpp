@@ -316,6 +316,29 @@ void dicom_server_v2::wait_for_shutdown() {
     shutdown_cv_.wait(lock, [this]() { return !running_; });
 }
 
+VoidResult dicom_server_v2::reload_tls(const tls_config& new_tls) {
+    if (!running_.load()) {
+        return error_info{"Cannot reload TLS: server is not running"};
+    }
+    if (!config_.tls.enabled) {
+        return error_info{"Cannot reload TLS: server is running in plaintext mode"};
+    }
+#ifdef PACS_WITH_NETWORK_SYSTEM
+    if (!server_) {
+        return error_info{"Cannot reload TLS: underlying network server is not initialized"};
+    }
+    auto res = detail::reload_tls_server(*server_, new_tls);
+    if (res.is_err()) {
+        return res;
+    }
+    config_.tls = new_tls;
+    return ok();
+#else
+    (void)new_tls;
+    return error_info{"TLS reload requires PACS_WITH_NETWORK_SYSTEM"};
+#endif
+}
+
 // =============================================================================
 // Status Queries
 // =============================================================================

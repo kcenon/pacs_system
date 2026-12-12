@@ -11,4 +11,9 @@ namespace kcenon::pacs::network::detail {
 // PACS adapter delegating TLS server creation to network_system v1.0.0 tcp_facade.
 [[nodiscard]] Result<std::shared_ptr<kcenon::network::interfaces::i_protocol_server>>
 make_tls_server(const server_config& config);
+
+// Hot-reload TLS credentials on a running network_system TLS server (Wave 1-C).
+[[nodiscard]] VoidResult reload_tls_server(
+    kcenon::network::interfaces::i_protocol_server& server,
+    const tls_config& new_tls);
 }
