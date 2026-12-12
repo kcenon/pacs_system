@@ -32,7 +32,8 @@ jobs:
   soak-diagnostic:
     uses: kcenon/common_system/.github/workflows/reusable-soak.yml@main
     with:
-      apt-packages: 'cmake ninja-build g++ libsqlite3-dev libssl-dev libfmt-dev libjpeg-turbo8-dev libicu-dev'
+      apt-packages: 'cmake ninja-build g++ libsqlite3-dev libssl-dev libfmt-dev libjpeg-turbo8-dev libicu-dev liblz4-dev zlib1g-dev'
+      setup-cmd: 'bash tools/soak/setup_deps.sh'
       build-cmd: >-
         cmake -S . -B build-soak -G Ninja
         -DCMAKE_BUILD_TYPE=Release
