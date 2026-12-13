@@ -1,8 +1,8 @@
-#if __has_include(<kcenon/network/transport_security.h>)
 // BSD 3-Clause License
 // See the LICENSE file in the project root for full license information.
 #include "kcenon/pacs/network/detail/tls_server.h"
 
+#if __has_include(<kcenon/network/transport_security.h>)
 #if defined(PACS_WITH_NETWORK_SYSTEM) && defined(PACS_WITH_TLS)
 #include <kcenon/network/facade/tcp_facade.h>
 #include <kcenon/network/interfaces/i_protocol_server.h>
@@ -24,6 +24,13 @@ make_tls_server(const server_config& config) {
     if (!std::filesystem::exists(config.tls.key_path)) {
         return error_info{"TLS configuration failed: private key file not found: "
                           + config.tls.key_path.string()};
+    }
+    if (config.tls.verify_peer && config.tls.ca_path.empty()) {
+        return error_info{"TLS configuration failed: verify_peer requires a non-empty ca_path"};
+    }
+    if (!config.tls.ca_path.empty() && !std::filesystem::exists(config.tls.ca_path)) {
+        return error_info{"TLS configuration failed: CA bundle file not found: "
+                          + config.tls.ca_path.string()};
     }
 
     kcenon::network::tls_policy_config pol{};
@@ -62,6 +69,13 @@ VoidResult reload_tls_server(
         return error_info{"TLS reload failed: private key file not found: "
                           + new_tls.key_path.string()};
     }
+    if (new_tls.verify_peer && new_tls.ca_path.empty()) {
+        return error_info{"TLS reload failed: verify_peer requires a non-empty ca_path"};
+    }
+    if (!new_tls.ca_path.empty() && !std::filesystem::exists(new_tls.ca_path)) {
+        return error_info{"TLS reload failed: CA bundle file not found: "
+                          + new_tls.ca_path.string()};
+    }
 
     kcenon::network::tls_policy_config pol{};
     pol.cert_chain_path = new_tls.cert_path.string();
@@ -87,7 +101,7 @@ VoidResult reload_tls_server(
     }
 }
 
-} // namespace kcenon::pacs::network::detail
+}  // namespace kcenon::pacs::network::detail
 #else
 namespace kcenon::pacs::network::detail {
 Result<std::shared_ptr<kcenon::network::interfaces::i_protocol_server>>
@@ -99,10 +113,11 @@ VoidResult reload_tls_server(
     const tls_config&) {
     return error_info{"TLS reload requires OpenSSL and network_system"};
 }
-}
+}  // namespace kcenon::pacs::network::detail
 #endif
 
 #else
+#pragma message("WARNING: building pacs_system TLS server against legacy pre-v1.0.0 network_system SOUP pin; upgrade NETWORK_SYSTEM_SHA")
 // BSD 3-Clause License
 // See the LICENSE file in the project root for full license information.
 #include "kcenon/pacs/network/detail/tls_server.h"
