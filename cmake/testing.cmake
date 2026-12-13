@@ -181,6 +181,9 @@ if(PACS_BUILD_TESTS)
     if(TARGET pacs_integration)
         target_link_libraries(network_tests PRIVATE pacs_integration)
     endif()
+    if(TARGET OpenSSL::SSL)
+        target_link_libraries(network_tests PRIVATE OpenSSL::SSL OpenSSL::Crypto)
+    endif()
 
     # Services tests
     add_executable(services_tests
