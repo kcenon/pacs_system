@@ -317,11 +317,15 @@ void dicom_server_v2::wait_for_shutdown() {
 }
 
 VoidResult dicom_server_v2::reload_tls(const tls_config& new_tls) {
+    std::lock_guard<std::mutex> lock(shutdown_mutex_);
     if (!running_.load()) {
         return error_info{"Cannot reload TLS: server is not running"};
     }
     if (!config_.tls.enabled) {
         return error_info{"Cannot reload TLS: server is running in plaintext mode"};
+    }
+    if (new_tls.verify_peer != config_.tls.verify_peer) {
+        return error_info{"Cannot reload TLS: changing verify_peer mode requires server restart"};
     }
 #ifdef PACS_WITH_NETWORK_SYSTEM
     if (!server_) {
