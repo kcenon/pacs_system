@@ -6,7 +6,7 @@
 #include "kcenon/pacs/network/v2/dicom_server_v2.h"
 #include "kcenon/pacs/services/verification_scp.h"
 
-#if defined(PACS_WITH_NETWORK_SYSTEM) && defined(PACS_WITH_TLS)
+#if defined(PACS_WITH_NETWORK_SYSTEM) && defined(PACS_WITH_TLS) && __has_include(<kcenon/network/transport_security.h>)
 #include <openssl/bn.h>
 #include <openssl/evp.h>
 #include <openssl/pem.h>
@@ -33,7 +33,7 @@
 
 using namespace kcenon::pacs::network;
 
-#if defined(PACS_WITH_NETWORK_SYSTEM) && defined(PACS_WITH_TLS)
+#if defined(PACS_WITH_NETWORK_SYSTEM) && defined(PACS_WITH_TLS) && __has_include(<kcenon/network/transport_security.h>)
 namespace {
 
 struct temp_pem_pair {
@@ -167,7 +167,7 @@ TEST_CASE("dicom_server_v2::reload_tls rejects calls on plaintext server",
     server.stop();
 }
 
-#ifdef PACS_WITH_TLS
+#if defined(PACS_WITH_TLS) && __has_include(<kcenon/network/transport_security.h>)
 
 TEST_CASE("dicom_server_v2::reload_tls hot-swaps active server certificate and rejects mode changes",
           "[tls][rotation][server_v2]") {

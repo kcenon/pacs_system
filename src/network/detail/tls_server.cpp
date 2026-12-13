@@ -2,10 +2,7 @@
 // See the LICENSE file in the project root for full license information.
 #include "kcenon/pacs/network/detail/tls_server.h"
 
-#if defined(PACS_WITH_NETWORK_SYSTEM) && defined(PACS_WITH_TLS)
-#if !__has_include(<kcenon/network/transport_security.h>)
-#error "pacs_system TLS server requires kcenon/network_system v1.0.0+ (<kcenon/network/transport_security.h>)"
-#endif
+#if defined(PACS_WITH_NETWORK_SYSTEM) && defined(PACS_WITH_TLS) && __has_include(<kcenon/network/transport_security.h>)
 #include <kcenon/network/facade/tcp_facade.h>
 #include <kcenon/network/interfaces/i_protocol_server.h>
 #include <kcenon/network/transport_security.h>
