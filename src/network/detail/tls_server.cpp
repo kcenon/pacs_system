@@ -118,20 +118,6 @@ VoidResult reload_tls_server(
 
 #else
 #pragma message("WARNING: building pacs_system TLS server against legacy pre-v1.0.0 network_system SOUP pin; upgrade NETWORK_SYSTEM_SHA")
-namespace kcenon::pacs::network::detail {
-Result<std::shared_ptr<kcenon::network::interfaces::i_protocol_server>>
-make_tls_server(const server_config&) {
-    return error_info{"TLS server requires OpenSSL and network_system"};
-}
-VoidResult reload_tls_server(
-    kcenon::network::interfaces::i_protocol_server&,
-    const tls_config&) {
-    return error_info{"TLS reload requires OpenSSL and network_system"};
-}
-}
-#endif
-
-#else
 // BSD 3-Clause License
 // See the LICENSE file in the project root for full license information.
 #include "kcenon/pacs/network/detail/tls_server.h"
