@@ -192,15 +192,14 @@ MPPS, `pacs_server`). Every tool and option: [CLI Reference](docs/CLI_REFERENCE.
 | System | Use in pacs_system | Required |
 |--------|--------------------|----------|
 | [common_system](https://github.com/kcenon/common_system) | `Result<T>`, `IExecutor`, event bus | Yes (Tier 0) |
+| [thread_system](https://github.com/kcenon/thread_system) | Thread pools and queues | Yes (Tier 1) |
 | [container_system](https://github.com/kcenon/container_system) | DICOM data serialization | Yes (Tier 1) |
-| [network_system](https://github.com/kcenon/network_system) | TCP/TLS transport for DICOM | Yes (Tier 4) |
-| [thread_system](https://github.com/kcenon/thread_system) | Thread pools and queues | Via network_system (Tier 1) |
-| [logger_system](https://github.com/kcenon/logger_system) | Logging infrastructure | Via network_system (Tier 2) |
+| [logger_system](https://github.com/kcenon/logger_system) | Logging infrastructure | Yes (Tier 2) |
+| [network_system](https://github.com/kcenon/network_system) | Zero-Asio TCP/TLS transport for DICOM | Yes (Tier 4) |
 | [monitoring_system](https://github.com/kcenon/monitoring_system) | Metrics and tracing | Optional (Tier 3) |
 | [database_system](https://github.com/kcenon/database_system) | Query builder for the storage index repositories when found at configure time (`PACS_WITH_DATABASE_SYSTEM`) | Optional (Tier 3) |
 
-The dependency graph is in [Architecture](docs/ARCHITECTURE.md#ecosystem-dependencies); versions,
-licenses, and safety classifications are in the [IEC 62304 SOUP register](docs/SOUP.md).
+Downstream consumers: [dicom_viewer](https://github.com/kcenon/dicom_viewer) (required) and [pacs_bridge](https://github.com/kcenon/pacs_bridge) (integrated mode); interop-tested with [dcmtk-docker](https://github.com/kcenon/dcmtk-docker). See [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md), [kcenon Ecosystem Overview](https://github.com/kcenon/common_system/blob/main/docs/ECOSYSTEM_OVERVIEW.md), [Architecture](docs/ARCHITECTURE.md#ecosystem-dependencies), and the [IEC 62304 SOUP register](docs/SOUP.md).
 
 ## Architecture
 
