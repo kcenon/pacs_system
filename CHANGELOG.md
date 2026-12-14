@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Zero-downtime TLS certificate rotation (`dicom_server_v2::reload_tls`) with live rotation tests, rejection of runtime `verify_peer` mutation, off-mutex `SSL_CTX` disk I/O build, and removal of the legacy Asio fallback ([#1347](https://github.com/kcenon/pacs_system/pull/1347), [#1349](https://github.com/kcenon/pacs_system/pull/1349), [#1351](https://github.com/kcenon/pacs_system/pull/1351)).
+- `dicom_server_v2` resilience test suite covering connection storms, timeouts, and malformed PDUs ([#1346](https://github.com/kcenon/pacs_system/pull/1346)).
+- UBSan-enabled DICOM dictionary and DIMSE message fuzz targets ([#1345](https://github.com/kcenon/pacs_system/pull/1345)).
+- Reusable diagnostic soak CI workflow with blocking scheduled enforcement and 24h soak configuration ([#1348](https://github.com/kcenon/pacs_system/pull/1348), [#1350](https://github.com/kcenon/pacs_system/pull/1350)).
+- Synchronized 14-repository ecosystem documentation (`docs/ECOSYSTEM.md`, `README.md`, `README.kr.md`) and Zero-Asio regulatory documentation alignment (`docs/SOUP.md`, `SDS`, `PRD`, `ARCHITECTURE`) ([#1352](https://github.com/kcenon/pacs_system/pull/1352)).
 - `pacs_server --http-rest-api` serves the REST API under `/api` for the web app, with OAuth 2.0 only. The web app signs in with a bearer token, and `pacs_server` writes C-STORE, C-FIND, retrieve and association events to the audit trail it shows.
 - Browser flows: `npm run test:e2e` (Playwright 1.64.1, pinned) runs the built web app against the real server through `validation/browser/browser_probe.py`, which the validation driver runs as `component.browser`.
 - `pacs_server --http-rest-api` hosts remote nodes, jobs and routing rules on its index database: store jobs send from its archive, sync and prefetch jobs compare with it, and rules forward what it stores. Job JSON lists a store job's `instance_uids`. `job_manager::set_instance_locator()` and `set_study_presence()` tell jobs where objects are and what is already held.

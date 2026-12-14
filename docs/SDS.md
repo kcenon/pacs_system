@@ -626,7 +626,7 @@ The PACS System follows a layered architecture:
 | DD-002 | SQLite for index database | Embedded, ACID, zero-config | PostgreSQL (overkill), custom (risky) |
 | DD-003 | Hierarchical file storage | Natural DICOM hierarchy | Flat (UID naming collision risk) |
 | DD-004 | Result<T> for error handling | Ecosystem consistency | Exceptions (performance overhead) |
-| DD-005 | Async I/O via ASIO | Proven scalability | select/poll (less portable) |
+| DD-005 | Async I/O via `network_system` (Zero-Asio native OS I/O in v1.0.0; ASIO retained only for Crow REST API and legacy CI pin) | Proven scalability and native `kqueue`/`epoll`/`IOCP` | raw blocking `select`/`poll` |
 | DD-006 | Thread pool for DIMSE | Decouple I/O from processing | Per-association threads (resource heavy) |
 | DD-007 | Combined `uint32_t` for DicomTag | Single comparison, optimal hashing | Two `uint16_t` fields (extra comparison) |
 | DD-008 | Raw buffer (`vector<uint8_t>`) for DicomElement | Direct wire-format, zero-copy encoding | `std::variant` (type conversion overhead) |
@@ -641,7 +641,7 @@ The PACS System follows a layered architecture:
 | MSVC | 2022+ (v17.x) | Windows compiler |
 | CMake | 3.20+ | Build system |
 | SQLite | 3.36+ | Index database |
-| ASIO | (via network_system) | Async networking |
+| network_system | v1.0.0 (Zero-Asio; CI pin `093691d9` pending #1164) | Async DICOM networking (`kqueue`/`epoll`/`IOCP`); ASIO used by Crow REST API |
 | database_system | (optional) | SQL injection protection via query builder |
 | Google Test | 1.11+ | Unit testing |
 | Google Benchmark | 1.6+ | Performance testing |

@@ -120,7 +120,7 @@ the steps below, and the `Source Install` workflow (`.github/workflows/source-in
 script on Ubuntu 24.04 against the dependency SHAs pinned in `.github/actions/checkout-kcenon-deps`.
 
 1. **Third-party packages.** The installed dependency configs call `find_dependency` for `asio`
-   (network_system), `simdutf` (thread_system) and `unofficial-sqlite3` (database_system), the
+   (pinned pre-Zero-Asio `network_system` `093691d9` and Crow REST API; upstream `network_system` v1.0.0 is Zero-Asio, tracked in #1164), `simdutf` (thread_system) and `unofficial-sqlite3` (database_system), the
    package names that vcpkg's `asio`, `simdutf` and `sqlite3` ports install.
    `tests/source_install/vcpkg.json` pins them to the versions the ecosystem uses:
 

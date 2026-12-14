@@ -155,7 +155,7 @@ New DICOM services and SOP classes can be added without modifying existing code:
 
 Optimizations are applied at multiple levels:
 
-1. **Network**: Async I/O via ASIO (network_system)
+1. **Network**: Async I/O via `network_system` (Zero-Asio native OS I/O in v1.0.0; legacy `pacs_system` Asio fallback removed in #1349; ASIO retained for Crow REST API)
 2. **Concurrency**: Lock-free queues, thread pools (thread_system)
 3. **Serialization**: Binary encoding, zero-copy where possible
 4. **Memory**: RAII, smart pointers, memory pooling for PDUs

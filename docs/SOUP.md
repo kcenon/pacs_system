@@ -2,7 +2,7 @@
 doc_id: "PAC-PROJ-006"
 doc_title: "SOUP List &mdash; pacs_system"
 doc_version: "1.0.0"
-doc_date: "2026-04-04"
+doc_date: "2026-12-14"
 doc_status: "Released"
 project: "pacs_system"
 category: "PROJ"
@@ -20,7 +20,7 @@ category: "PROJ"
 | Document | Version |
 |----------|---------|
 | IEC 62304 Reference | &sect;8.1.2 Software items from SOUP |
-| Last Reviewed | 2026-03-10 |
+| Last Reviewed | 2026-12-14 |
 | pacs_system Version | 0.1.0 |
 
 ---
@@ -36,7 +36,7 @@ category: "PROJ"
 | SOUP-003 | [thread_system](https://github.com/kcenon/thread_system) | kcenon | `6dd5c9e8` | BSD-3-Clause | Thread pool, async task scheduling | B | Original integrated commit (`db8d36f1`) unrecoverable (orphaned by upstream history rewrite); re-pinned to v1.0.0 tag — see [PR-001](compliance/problem-resolution/PR-001-soup-dangling-sha.md). Re-V&V required before release. |
 | SOUP-004 | [logger_system](https://github.com/kcenon/logger_system) | kcenon | `f119ecd6` | BSD-3-Clause | Structured logging infrastructure | A | None |
 | SOUP-005 | [monitoring_system](https://github.com/kcenon/monitoring_system) | kcenon | `da708abb` | BSD-3-Clause | Performance metrics collection | A | None |
-| SOUP-006 | [network_system](https://github.com/kcenon/network_system) | kcenon | `093691d9` with PACS patch 0001 | BSD-3-Clause | TCP/UDP socket abstraction for DICOM PDU | B | Overlapping socket writes under backpressure: patched here for `tcp_socket`, which PACS uses; `secure_tcp_socket` is unpatched and unused by PACS. See [below](#network_system-overlapping-writes-1319) |
+| SOUP-006 | [network_system](https://github.com/kcenon/network_system) | kcenon | `093691d9` with PACS patch 0001 | BSD-3-Clause | TCP/UDP socket abstraction for DICOM PDU (pinned pre-Zero-Asio revision; upstream v1.0.0 is Zero-Asio, pin migration tracked in #1164; pacs_system legacy Asio fallback removed in #1349) | B | Overlapping socket writes under backpressure: patched here for `tcp_socket`, which PACS uses; `secure_tcp_socket` is unpatched and unused by PACS. See [below](#network_system-overlapping-writes-1319) |
 | SOUP-007 | [database_system](https://github.com/kcenon/database_system) | kcenon | `593a18a7` | BSD-3-Clause | SQL query builder, database abstraction | B | None |
 
 > **Note**: kcenon libraries are pinned by commit SHA (no release tags available).
@@ -52,7 +52,7 @@ category: "PROJ"
 | SOUP-008 | [SQLite3](https://www.sqlite.org/) | SQLite Consortium | 3.45.1 | Public Domain | Local metadata database storage | B | None |
 | SOUP-009 | [OpenSSL](https://www.openssl.org/) | OpenSSL Project | System-provided | Apache-2.0 | TLS encryption, certificate management | C | CVE tracking via OS vendor |
 | SOUP-010 | [Crow](https://github.com/CrowCpp/Crow) | CrowCpp | v1.3.2 | BSD-3-Clause | REST API / DICOMweb HTTP server | B | None |
-| SOUP-011 | [ASIO](https://github.com/chriskohlhoff/asio) | Christopher Kohlhoff | asio-1-30-2 | BSL-1.0 | Async I/O for network operations | B | None |
+| SOUP-011 | [ASIO](https://github.com/chriskohlhoff/asio) | Christopher Kohlhoff | asio-1-30-2 | BSL-1.0 | Async I/O for Crow REST API / DICOMweb HTTP server (and legacy pinned `network_system` `093691d9` prior to #1164; `pacs_system`'s own legacy Asio fallback was removed in #1349) | B | None |
 | SOUP-012 | [libjpeg-turbo](https://libjpeg-turbo.org/) | libjpeg-turbo Project | System-provided | IJG/BSD-3-Clause | JPEG image compression codec | B | None |
 | SOUP-013 | [OpenJPEG](https://www.openjpeg.org/) | UCLouvain | System-provided | BSD-2-Clause | JPEG 2000 image compression codec | B | None |
 | SOUP-014 | [CharLS](https://github.com/team-charls/charls) | Team CharLS | System-provided | BSD-3-Clause | JPEG-LS image compression codec | B | None |

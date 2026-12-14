@@ -134,7 +134,7 @@ PACS 시스템은 네 가지 기본 원칙을 중심으로 설계되었습니다
 
 여러 수준에서 최적화가 적용됩니다:
 
-1. **네트워크**: ASIO를 통한 비동기 I/O (network_system)
+1. **네트워크**: `network_system`을 통한 비동기 I/O (v1.0.0 Zero-Asio 네이티브 OS I/O; `pacs_system` 레거시 Asio 폴백 #1349 제거, ASIO는 Crow REST API 전용)
 2. **동시성**: 락프리 큐, 스레드 풀 (thread_system)
 3. **직렬화**: 바이너리 인코딩, 가능한 경우 제로카피
 4. **메모리**: RAII, 스마트 포인터, PDU용 메모리 풀링
