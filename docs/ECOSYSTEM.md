@@ -1,34 +1,53 @@
 # Ecosystem Integration
 
-**pacs_system** is the top-level DICOM medical imaging application in the kcenon ecosystem.
+## Position in kcenon Ecosystem
+
+- **Tier:** 5 (Domain Services & Messaging)
+- **Lifecycle Status:** `active`
+- **Role:** Native C++20 DICOM PACS implementing DIMSE services, DICOMweb, transfer syntax codecs, storage indexing, and IHE integration profiles without DCMTK or GDCM build dependencies.
 
 ## Dependencies
 
-| System | Relationship |
-|--------|-------------|
-| common_system | Core interfaces and patterns |
-| logger_system | Async logging and OpenTelemetry integration |
-| container_system | Type-safe containers for DICOM data handling |
-| monitoring_system | Metrics, tracing, and alerting |
-| database_system | Storage backend for medical imaging data |
-| network_system | DICOM networking and communication protocols |
+| System | Requirement | Purpose |
+|--------|-------------|---------|
+| [common_system](https://github.com/kcenon/common_system) | Required | Foundation interfaces (`IExecutor`, `ILogger`, `IMonitor`), `Result<T>`, error categories, event bus |
+| [thread_system](https://github.com/kcenon/thread_system) | Required | Thread pools, DAG scheduling, and concurrent task queues |
+| [container_system](https://github.com/kcenon/container_system) | Required | Type-safe containers and DICOM data serialization |
+| [logger_system](https://github.com/kcenon/logger_system) | Required | Async logging and audit/OpenTelemetry integration |
+| [network_system](https://github.com/kcenon/network_system) | Required | Zero-Asio C++20 TCP/TLS transport for DICOM networking |
+| [database_system](https://github.com/kcenon/database_system) | Optional | Query builder for storage index repositories (`PACS_WITH_DATABASE_SYSTEM`) |
+| [monitoring_system](https://github.com/kcenon/monitoring_system) | Optional | Metrics collection, distributed tracing, and health monitoring |
 
 ## Dependent Systems
 
-No dependent systems. **pacs_system** is a top-level application in the ecosystem.
+| System | Relationship | How It Uses `pacs_system` |
+|--------|--------------|---------------------------|
+| [dicom_viewer](https://github.com/kcenon/dicom_viewer) | Required | Core DICOM networking (C-ECHO, C-FIND, C-MOVE, C-STORE) and DICOM data model |
+| [pacs_bridge](https://github.com/kcenon/pacs_bridge) | Integrated mode | DICOM Modality Worklist (MWL) and MPPS integration when `BRIDGE_STANDALONE_BUILD=OFF` |
+| [dcmtk-docker](https://github.com/kcenon/dcmtk-docker) | Integration test peer | Dockerized DCMTK PACS peer used to verify DIMSE and TLS interoperability |
 
-## All Systems
+## All Ecosystem Systems
 
-| System | Description | Docs |
-|--------|------------|------|
-| common_system | Foundation | [Docs](https://kcenon.github.io/common_system/) |
-| thread_system | Thread pool, DAG scheduling | [Docs](https://kcenon.github.io/thread_system/) |
-| logger_system | Async logging, OpenTelemetry | [Docs](https://kcenon.github.io/logger_system/) |
-| container_system | Type-safe containers, SIMD | [Docs](https://kcenon.github.io/container_system/) |
-| monitoring_system | Metrics, tracing, alerts | [Docs](https://kcenon.github.io/monitoring_system/) |
-| database_system | Multi-backend DB | [Docs](https://kcenon.github.io/database_system/) |
-| network_system | TCP/UDP/WebSocket/HTTP2/QUIC | [Docs](https://kcenon.github.io/network_system/) |
-| pacs_system | DICOM medical imaging | [Docs](https://kcenon.github.io/pacs_system/) |
+| Tier | System | Status | Description | Repository |
+|------|--------|--------|-------------|------------|
+| 0 | common_system | `active` | Foundation interfaces, `Result<T>`, DI, resilience | [Repo](https://github.com/kcenon/common_system) |
+| 1 | thread_system | `active` | Thread pools, DAG scheduling, lock-free queues | [Repo](https://github.com/kcenon/thread_system) |
+| 1 | container_system | `active` | Type-safe containers and serialization | [Repo](https://github.com/kcenon/container_system) |
+| 2 | logger_system | `active` | Async logging, pluggable writers, encryption | [Repo](https://github.com/kcenon/logger_system) |
+| 3 | monitoring_system | `active` | Metrics, distributed tracing, health monitoring | [Repo](https://github.com/kcenon/monitoring_system) |
+| 3 | database_system | `active` | Multi-backend DAL (PostgreSQL, MySQL, SQLite, MongoDB, Redis) | [Repo](https://github.com/kcenon/database_system) |
+| 4 | network_system | `active` | Zero-Asio C++20 networking (TCP/TLS, UDP/DTLS, QUIC, HTTP/1-3, WebSocket, gRPC) | [Repo](https://github.com/kcenon/network_system) |
+| 5 | messaging_system | `experimental` | Pub/sub, request/reply, event streaming, pipelines | [Repo](https://github.com/kcenon/messaging_system) |
+| 5 | file_trans_system | `active` | Chunk-based streaming file transfer with LZ4 & AES-256-GCM | [Repo](https://github.com/kcenon/file_trans_system) |
+| 5 | **pacs_system** *(Current)* | `active` | Native C++20 DICOM PACS (DIMSE, DICOMweb, codecs, IHE) | [Repo](https://github.com/kcenon/pacs_system) |
+| 6 | pacs_bridge | `active` | HIS/RIS HL7 v2 / FHIR R4 gateway for PACS | [Repo](https://github.com/kcenon/pacs_bridge) |
+| 6 | dicom_viewer | `active` | Headless DICOM server + web viewer (3D/MPR, PACS integration) | [Repo](https://github.com/kcenon/dicom_viewer) |
+| Infra | vcpkg-registry | `active` | Public vcpkg custom registry for Core 8 packages | [Repo](https://github.com/kcenon/vcpkg-registry) |
+| Infra | dcmtk-docker | `active` | Dockerized DCMTK PACS integration test environment | [Repo](https://github.com/kcenon/dcmtk-docker) |
+
+## Ecosystem Overview
+
+See [kcenon Ecosystem Overview](https://github.com/kcenon/common_system/blob/main/docs/ECOSYSTEM_OVERVIEW.md) for the complete 14-repository dependency graph, version compatibility matrix, and vcpkg baseline guide.
 
 ## Per-system conventions
 

@@ -191,15 +191,14 @@ store, find, move, get, print), 서버(Query/Retrieve, worklist, MPPS, `pacs_ser
 | 시스템 | pacs_system에서의 용도 | 필수 여부 |
 |--------|------------------------|-----------|
 | [common_system](https://github.com/kcenon/common_system) | `Result<T>`, `IExecutor`, 이벤트 버스 | 필수 (Tier 0) |
+| [thread_system](https://github.com/kcenon/thread_system) | 스레드 풀과 큐 | 필수 (Tier 1) |
 | [container_system](https://github.com/kcenon/container_system) | DICOM 데이터 직렬화 | 필수 (Tier 1) |
-| [network_system](https://github.com/kcenon/network_system) | DICOM용 TCP/TLS 전송 | 필수 (Tier 4) |
-| [thread_system](https://github.com/kcenon/thread_system) | 스레드 풀과 큐 | network_system 경유 (Tier 1) |
-| [logger_system](https://github.com/kcenon/logger_system) | 로깅 인프라 | network_system 경유 (Tier 2) |
+| [logger_system](https://github.com/kcenon/logger_system) | 로깅 인프라 | 필수 (Tier 2) |
+| [network_system](https://github.com/kcenon/network_system) | DICOM용 Zero-Asio TCP/TLS 전송 | 필수 (Tier 4) |
 | [monitoring_system](https://github.com/kcenon/monitoring_system) | 메트릭 및 추적 | 선택 (Tier 3) |
 | [database_system](https://github.com/kcenon/database_system) | 구성 시점에 발견되면 스토리지 인덱스 리포지토리의 쿼리 빌더로 사용 (`PACS_WITH_DATABASE_SYSTEM`) | 선택 (Tier 3) |
 
-의존성 그래프는 [아키텍처](docs/ARCHITECTURE.kr.md#에코시스템-의존성)에, 버전·라이선스·안전 분류는
-[IEC 62304 SOUP 등록부](docs/SOUP.md)에 있습니다.
+다운스트림 소비자: [dicom_viewer](https://github.com/kcenon/dicom_viewer)(필수) 및 [pacs_bridge](https://github.com/kcenon/pacs_bridge)(통합 모드); [dcmtk-docker](https://github.com/kcenon/dcmtk-docker)와 상호운용성 테스트를 수행합니다. [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md), [kcenon Ecosystem Overview](https://github.com/kcenon/common_system/blob/main/docs/ECOSYSTEM_OVERVIEW.md), [아키텍처](docs/ARCHITECTURE.kr.md#에코시스템-의존성), [IEC 62304 SOUP 등록부](docs/SOUP.md)를 참조하세요.
 
 ## 아키텍처
 
