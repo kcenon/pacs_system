@@ -264,11 +264,11 @@ or when the copy in `README.kr.md` differs.
 | **Example LOC** | ~4,200 lines |
 | **Test LOC** | ~98,700 lines |
 | **Total LOC** | ~310,700 lines |
-| **Test Files** | 216 files |
-| **Test Cases** | 2870+ tests |
+| **Test Files** | 218 files |
+| **Test Cases** | 2882+ tests |
 | **Example Programs** | 5 apps |
 | **Documentation** | 111 markdown files |
-| **CI/CD Workflows** | 26 workflows |
+| **CI/CD Workflows** | 28 workflows |
 | **Version** | 0.1.0 |
 
 <!-- STATS_END -->

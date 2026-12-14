@@ -117,7 +117,7 @@ target_link_libraries(my_app PRIVATE pacs_system::pacs_system)
 워크플로(`.github/workflows/source-install.yml`)는 `.github/actions/checkout-kcenon-deps`에 고정된 의존성
 SHA로 Ubuntu 24.04에서 이 스크립트를 실행합니다.
 
-1. **서드파티 패키지.** 설치된 의존성 config는 `asio`(network_system), `simdutf`(thread_system),
+1. **서드파티 패키지.** 설치된 의존성 config는 `asio`(고정된 pre-Zero-Asio `network_system` `093691d9` 및 Crow REST API; 업스트림 `network_system` v1.0.0은 Zero-Asio이며 #1164에서 핀 전환 예정), `simdutf`(thread_system),
    `unofficial-sqlite3`(database_system)에 대해 `find_dependency`를 호출합니다. 이 이름은 vcpkg의
    `asio`, `simdutf`, `sqlite3` 포트가 설치하는 패키지 이름입니다. `tests/source_install/vcpkg.json`은
    이들을 생태계가 사용하는 버전으로 고정합니다:

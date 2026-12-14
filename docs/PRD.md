@@ -624,7 +624,7 @@ To create a fully controllable, high-performance PACS solution that demonstrates
 
 | Requirement | Description |
 |-------------|-------------|
-| Main IO Thread | ASIO event loop for network operations |
+| Main IO Thread | Asynchronous network event loop (`network_system` native OS I/O) |
 | Worker Pool | Thread pool for DIMSE message processing |
 | Storage Workers | Dedicated threads for file I/O |
 | Query Workers | Separate pool for database queries |

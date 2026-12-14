@@ -86,7 +86,7 @@ pacs_system        (Tier 5)  <-- this project
 **Required ecosystem**: common_system, container_system, network_system (which pulls thread_system, logger_system)
 **Required native**: ICU (charset encoding), SQLite3 >= 3.45.1 (storage)
 **Optional codecs**: libjpeg-turbo, OpenJPEG, CharLS, libpng, OpenJPH (HTJ2K), OpenSSL >= 3.0
-**Fetched**: Catch2 v3.4.0, Crow v1.3.1 (REST API), ASIO 1.30.2
+**Fetched**: Catch2 v3.4.0, Crow v1.3.2 (REST API; uses ASIO 1.30.2 internally; `pacs_system` legacy Asio fallback removed in #1349, upstream `network_system` v1.0.0 is Zero-Asio)
 
 ## Known Constraints
 

@@ -581,7 +581,7 @@ PACS 시스템은 계층 아키텍처를 따릅니다:
 | DD-002 | 인덱스 DB에 SQLite 사용 | 내장형, ACID, 설정 불필요 | PostgreSQL (과도함), 커스텀 (위험) |
 | DD-003 | 계층적 파일 저장소 | 자연스러운 DICOM 계층구조 | Flat (UID 충돌 위험) |
 | DD-004 | 오류 처리에 Result<T> | 에코시스템 일관성 | 예외 (성능 오버헤드) |
-| DD-005 | ASIO 통한 비동기 I/O | 검증된 확장성 | select/poll (이식성 낮음) |
+| DD-005 | `network_system` 기반 비동기 I/O (v1.0.0 Zero-Asio 네이티브 OS I/O; ASIO는 Crow REST API 및 레거시 CI 핀 전용) | 검증된 확장성과 네이티브 `kqueue`/`epoll`/`IOCP` | raw blocking `select`/`poll` |
 | DD-006 | DIMSE용 스레드 풀 | I/O와 처리 분리 | Association별 스레드 (리소스 과다) |
 
 ### 6.2 기술 선택
@@ -594,7 +594,7 @@ PACS 시스템은 계층 아키텍처를 따릅니다:
 | MSVC | 2022+ (v17.x) | Windows 컴파일러 |
 | CMake | 3.20+ | 빌드 시스템 |
 | SQLite | 3.36+ | 인덱스 데이터베이스 |
-| ASIO | (network_system 경유) | 비동기 네트워킹 |
+| network_system | v1.0.0 (Zero-Asio; CI 핀 `093691d9`, #1164 전환 예정) | 비동기 DICOM 네트워킹 (`kqueue`/`epoll`/`IOCP`); ASIO는 Crow REST API 전용 |
 | database_system | (선택 사항) | 쿼리 빌더를 통한 SQL 인젝션 보호 |
 | Google Test | 1.11+ | 단위 테스트 |
 | Google Benchmark | 1.6+ | 성능 테스트 |
