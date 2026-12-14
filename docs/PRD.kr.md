@@ -624,7 +624,7 @@ PACS 시스템 (Picture Archiving and Communication System)
 
 | 요구사항 | 설명 |
 |----------|------|
-| Main IO Thread | 네트워크 연산을 위한 ASIO 이벤트 루프 |
+| Main IO Thread | 네트워크 연산을 위한 비동기 이벤트 루프 (`network_system` 네이티브 OS I/O) |
 | Worker Pool | DIMSE 메시지 처리를 위한 스레드 풀 |
 | Storage Workers | 파일 I/O를 위한 전용 스레드 |
 | Query Workers | 데이터베이스 조회를 위한 별도 풀 |
