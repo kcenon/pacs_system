@@ -26,7 +26,7 @@ jobs:
 
     steps:
     - name: Checkout pacs_system
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         path: pacs_system
 
@@ -87,7 +87,7 @@ jobs:
 
     steps:
     - name: Checkout pacs_system
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         path: pacs_system
 

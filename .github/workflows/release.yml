@@ -48,7 +48,7 @@ jobs:
           echo "Tag v${{ inputs.version }} is available"
 
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Verify version consistency
         shell: bash
@@ -96,7 +96,7 @@ jobs:
 
     steps:
     - name: Checkout pacs_system
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         path: pacs_system
 
@@ -191,7 +191,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -274,7 +274,7 @@ jobs:
           } >> RELEASE_NOTES.md
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: "v${{ inputs.version }}"
           name: "pacs_system v${{ inputs.version }}"
