@@ -58,23 +58,32 @@ jobs:
         benches = []
         current_bin = "pacs"
         section = None
+        pixels = None
         for line in text.splitlines():
             m_bin = re.match(r"^=== BIN:(\S+) ===", line.strip())
             if m_bin:
                 current_bin = m_bin.group(1)
                 section = None
+                pixels = None
                 continue
             m_sec = re.match(r"^===\s*(.+?)\s*===$", line.strip())
             if m_sec:
                 section = m_sec.group(1)
+                pixels = None
+                continue
+            m_pix = re.match(r"^\s*Pixel count:\s*(\d+)\b", line)
+            if m_pix:
+                pixels = m_pix.group(1)
                 continue
             m_mean = re.match(r"^\s*Mean time:\s*([0-9.]+)\s*(ns|us|ms|s)\b", line)
             if m_mean and section:
+                label = f"{current_bin}/{section}/{pixels}px" if pixels else f"{current_bin}/{section}"
                 benches.append({
-                    "name": f"{current_bin}/{section}",
+                    "name": label,
                     "real_time": float(m_mean.group(1)),
                     "time_unit": m_mean.group(2),
                 })
                 section = None
+                pixels = None
         open(sys.argv[2], "w", encoding="utf-8").write(json.dumps({"benchmarks": benches}, indent=2) + "\n")
         PY
