@@ -53,7 +53,7 @@ jobs:
     # ../<dependency> checkout instead of using the installed package, and the
     # checkout action clones the dependencies into the workspace root.
     - name: Checkout pacs_system
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         path: src/pacs_system
 
