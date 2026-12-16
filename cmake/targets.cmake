@@ -696,9 +696,11 @@ if(PACS_BUILD_STORAGE AND SQLITE3_FOUND)
         # Link integrated_database for unified_database_system (Issue #606)
         # integrated_database depends on monitoring_system, so both must be linked together.
         # On Linux, use --start-group/--end-group to resolve circular dependencies.
-        if(TARGET database_system::integrated_database)
+        if(TARGET database_system::integrated_database AND NOT TARGET integrated_database)
             target_link_libraries(pacs_storage PUBLIC database_system::integrated_database)
         elseif(TARGET integrated_database AND TARGET monitoring_system)
+            pacs_get_export_bridge_target(_pacs_int_db_bridge integrated_database database_system::integrated_database)
+            pacs_get_export_bridge_target(_pacs_mon_bridge monitoring_system monitoring_system::monitoring_system)
             if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 target_link_libraries(pacs_storage PUBLIC
                     "$<BUILD_LOCAL_INTERFACE:-Wl,--start-group>"
@@ -706,16 +708,16 @@ if(PACS_BUILD_STORAGE AND SQLITE3_FOUND)
                     "$<BUILD_LOCAL_INTERFACE:monitoring_system>"
                     "$<BUILD_LOCAL_INTERFACE:-Wl,--end-group>"
                     "$<INSTALL_INTERFACE:-Wl,--start-group>"
-                    "$<INSTALL_INTERFACE:database_system::integrated_database>"
-                    "$<INSTALL_INTERFACE:monitoring_system::monitoring_system>"
+                    "$<INSTALL_INTERFACE:${_pacs_int_db_bridge}>"
+                    "$<INSTALL_INTERFACE:${_pacs_mon_bridge}>"
                     "$<INSTALL_INTERFACE:-Wl,--end-group>"
                 )
             else()
                 target_link_libraries(pacs_storage PUBLIC
                     "$<BUILD_LOCAL_INTERFACE:integrated_database>"
                     "$<BUILD_LOCAL_INTERFACE:monitoring_system>"
-                    "$<INSTALL_INTERFACE:database_system::integrated_database>"
-                    "$<INSTALL_INTERFACE:monitoring_system::monitoring_system>"
+                    "$<INSTALL_INTERFACE:${_pacs_int_db_bridge}>"
+                    "$<INSTALL_INTERFACE:${_pacs_mon_bridge}>"
                 )
             endif()
         elseif(TARGET integrated_database)

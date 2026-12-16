@@ -56,7 +56,7 @@ jobs:
     name: Validation report contract
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 -m unittest discover -s validation/dcmtk/tests -v
 
   functional-validation:
@@ -68,7 +68,7 @@ jobs:
     # 60-minute component.stability_slow.
     timeout-minutes: 240
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Run the pr lane over four peer profiles sequentially
         # Any selected case that fails, is missing, skipped or blocked fails this job.
         # It does not certify completeness: the full lane does.
@@ -99,7 +99,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Run the full lane over four peer profiles sequentially
         # Known product failures and missing external coverage remain failures.
         # This job must not be treated as proof of full coverage until its manifest is satisfied.
