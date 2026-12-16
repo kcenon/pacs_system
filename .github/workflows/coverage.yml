@@ -40,7 +40,7 @@ jobs:
 
     steps:
     - name: Checkout pacs_system
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         path: pacs_system
         fetch-depth: 0  # Need full history for coverage
@@ -171,7 +171,7 @@ jobs:
 
     - name: Post coverage summary to PR
       if: github.event_name == 'pull_request' && steps.cov_summary.outputs.available == 'true'
-      uses: actions/github-script@v7
+      uses: actions/github-script@v9
       env:
         LINES_PCT: ${{ steps.cov_summary.outputs.lines_pct }}
         BRANCHES_PCT: ${{ steps.cov_summary.outputs.branches_pct }}
@@ -246,7 +246,7 @@ jobs:
         fi
 
     - name: Upload coverage to Codecov
-      uses: codecov/codecov-action@v6
+      uses: codecov/codecov-action@v7
       with:
         files: ./pacs_system/build/coverage.info
         flags: unittests

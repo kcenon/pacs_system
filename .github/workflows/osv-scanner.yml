@@ -35,10 +35,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Run OSV-Scanner on vcpkg manifest
-        uses: google/osv-scanner-action/osv-scanner-action@v2.3.5
+        uses: google/osv-scanner-action/osv-scanner-action@v2.7.1
         with:
           scan-args: |-
             --lockfile=vcpkg.json
@@ -48,7 +48,7 @@ jobs:
 
       - name: Run OSV-Scanner filesystem scan (fallback)
         if: hashFiles('osv-results.sarif') == ''
-        uses: google/osv-scanner-action/osv-scanner-action@v2.3.5
+        uses: google/osv-scanner-action/osv-scanner-action@v2.7.1
         with:
           scan-args: |-
             --recursive
@@ -89,7 +89,7 @@ jobs:
 
     steps:
       - name: Open or update failure issue
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           WORKFLOW_FILE: osv-scanner.yml
           NEEDS_JSON: ${{ toJSON(needs) }}
