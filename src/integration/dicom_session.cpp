@@ -439,7 +439,7 @@ void dicom_session::send_data(std::vector<uint8_t>&& data) {
                           std::shared_ptr<kcenon::network::interfaces::i_session>>) {
                 (void)session->send(std::move(data));
             } else {
-                session->send_packet(std::move(data));
+                (void)session->send_packet(std::move(data));
             }
         }
     }, session_);
