@@ -4,7 +4,7 @@
   "port-version": 11,
   "description": "Modern C++20 PACS (Picture Archiving and Communication System) built on the kcenon ecosystem",
   "homepage": "https://github.com/kcenon/pacs_system",
-  "license": "BSD-3-Clause",
+  "license": "Apache-2.0 WITH LLVM-exception",
   "supports": "!(uwp | xbox)",
   "dependencies": [
     "kcenon-common-system",

@@ -1,4 +1,4 @@
-// BSD 3-Clause License. See LICENSE.
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // Byte oracles are literal wire values, independent of the production swap table.
 #include <catch2/catch_test_macros.hpp>
 #include <kcenon/pacs/core/dicom_file.h>

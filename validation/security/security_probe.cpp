@@ -1,4 +1,4 @@
-// BSD 3-Clause License. See LICENSE.
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // External validation harness using production transports, services and storage.
 // No fabricated service responses or direct writes to receiver evidence.
 #include "kcenon/pacs/network/v2/dicom_server_v2.h"

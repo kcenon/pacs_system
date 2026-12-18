@@ -3,7 +3,7 @@
   "generated_by": "manual-maintained",
   "project": {
     "name": "pacs_system",
-    "license": "BSD-3-Clause",
+    "license": "Apache-2.0 WITH LLVM-exception",
     "manifest_purpose": "Canonical dependency provenance for IEC 62304 SOUP/SBOM workflows."
   },
   "package_state": {
@@ -38,35 +38,35 @@
       "source": "add_subdirectory or sibling checkout",
       "resolution": "../common_system/include",
       "version": "47be5fd27650f0ebfa2d029ebed35a1c262e55c4",
-      "license": "BSD-3-Clause"
+      "license": "Apache-2.0 WITH LLVM-exception"
     },
     {
       "name": "container_system",
       "source": "add_subdirectory or sibling checkout",
       "resolution": "../container_system",
       "version": "fa56dc5ed77df9cea2dce1bebd4aec75bd91916d",
-      "license": "BSD-3-Clause"
+      "license": "Apache-2.0 WITH LLVM-exception"
     },
     {
       "name": "thread_system",
       "source": "add_subdirectory or sibling checkout",
       "resolution": "../thread_system",
       "version": "6dd5c9e8c224fcd177560623cd7eccad6415f3e4",
-      "license": "BSD-3-Clause"
+      "license": "Apache-2.0 WITH LLVM-exception"
     },
     {
       "name": "logger_system",
       "source": "add_subdirectory or sibling checkout",
       "resolution": "../logger_system",
       "version": "f119ecd698fb5a8b25dd730647b9d038034aad5a",
-      "license": "BSD-3-Clause"
+      "license": "Apache-2.0 WITH LLVM-exception"
     },
     {
       "name": "monitoring_system",
       "source": "add_subdirectory or sibling checkout",
       "resolution": "../monitoring_system",
       "version": "da708abbb46d428dfee9373dbd57962ad8ea846d",
-      "license": "BSD-3-Clause"
+      "license": "Apache-2.0 WITH LLVM-exception"
     },
     {
       "name": "network_system",
@@ -76,14 +76,14 @@
       "patches": [
         ".github/actions/checkout-kcenon-deps/patches/network_system/0001-serialize-tcp-socket-writes.patch"
       ],
-      "license": "BSD-3-Clause"
+      "license": "Apache-2.0 WITH LLVM-exception"
     },
     {
       "name": "database_system",
       "source": "add_subdirectory or sibling checkout",
       "resolution": "../database_system",
       "version": "593a18a7158d5707b8f589c0dae75d6b2ddad931",
-      "license": "BSD-3-Clause"
+      "license": "Apache-2.0 WITH LLVM-exception"
     }
   ],
   "native_and_system": [
