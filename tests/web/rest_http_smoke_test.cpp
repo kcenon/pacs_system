@@ -1,5 +1,5 @@
 #if __has_include(<kcenon/network/transport_security.h>)
-// BSD 3-Clause License
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // Copyright (c) 2026, PACS System Contributors
 // See the LICENSE file in the project root for full license information.
 
@@ -174,7 +174,7 @@ TEST_CASE("rest_server serves HTTP over the pinned Crow and network_system", "[w
 }
 
 #else
-// BSD 3-Clause License
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // Copyright (c) 2026, PACS System Contributors
 // See the LICENSE file in the project root for full license information.
 

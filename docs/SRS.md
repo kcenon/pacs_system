@@ -175,7 +175,7 @@ This document is organized as follows:
 | **C2** | Must use kcenon ecosystem components |
 | **C3** | Cross-platform compatibility required |
 | **C4** | DICOM conformance required for supported SOP classes |
-| **C5** | BSD 3-Clause license compatibility |
+| **C5** | Apache-2.0 WITH LLVM-exception license compatibility |
 
 ### 2.6 Assumptions and Dependencies
 

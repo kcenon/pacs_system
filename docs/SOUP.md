@@ -31,13 +31,13 @@ category: "PROJ"
 
 | ID | Name | Manufacturer | Version (Commit SHA) | License | Usage in pacs_system | Safety Class | Known Anomalies |
 |----|------|-------------|----------------------|---------|---------------------|-------------|-----------------|
-| SOUP-001 | [common_system](https://github.com/kcenon/common_system) | kcenon | `47be5fd2` | BSD-3-Clause | Result&lt;T&gt; pattern, error handling primitives | B | None |
-| SOUP-002 | [container_system](https://github.com/kcenon/container_system) | kcenon | `fa56dc5e` | BSD-3-Clause | DICOM data serialization containers | B | None |
-| SOUP-003 | [thread_system](https://github.com/kcenon/thread_system) | kcenon | `6dd5c9e8` | BSD-3-Clause | Thread pool, async task scheduling | B | Original integrated commit (`db8d36f1`) unrecoverable (orphaned by upstream history rewrite); re-pinned to v1.0.0 tag — see [PR-001](compliance/problem-resolution/PR-001-soup-dangling-sha.md). Re-V&V required before release. |
-| SOUP-004 | [logger_system](https://github.com/kcenon/logger_system) | kcenon | `f119ecd6` | BSD-3-Clause | Structured logging infrastructure | A | None |
-| SOUP-005 | [monitoring_system](https://github.com/kcenon/monitoring_system) | kcenon | `da708abb` | BSD-3-Clause | Performance metrics collection | A | None |
-| SOUP-006 | [network_system](https://github.com/kcenon/network_system) | kcenon | `093691d9` with PACS patch 0001 | BSD-3-Clause | TCP/UDP socket abstraction for DICOM PDU (pinned pre-Zero-Asio revision; upstream v1.0.0 is Zero-Asio, pin migration tracked in #1164; pacs_system legacy Asio fallback removed in #1349) | B | Overlapping socket writes under backpressure: patched here for `tcp_socket`, which PACS uses; `secure_tcp_socket` is unpatched and unused by PACS. See [below](#network_system-overlapping-writes-1319) |
-| SOUP-007 | [database_system](https://github.com/kcenon/database_system) | kcenon | `593a18a7` | BSD-3-Clause | SQL query builder, database abstraction | B | None |
+| SOUP-001 | [common_system](https://github.com/kcenon/common_system) | kcenon | `47be5fd2` | Apache-2.0 WITH LLVM-exception | Result&lt;T&gt; pattern, error handling primitives | B | None |
+| SOUP-002 | [container_system](https://github.com/kcenon/container_system) | kcenon | `fa56dc5e` | Apache-2.0 WITH LLVM-exception | DICOM data serialization containers | B | None |
+| SOUP-003 | [thread_system](https://github.com/kcenon/thread_system) | kcenon | `6dd5c9e8` | Apache-2.0 WITH LLVM-exception | Thread pool, async task scheduling | B | Original integrated commit (`db8d36f1`) unrecoverable (orphaned by upstream history rewrite); re-pinned to v1.0.0 tag — see [PR-001](compliance/problem-resolution/PR-001-soup-dangling-sha.md). Re-V&V required before release. |
+| SOUP-004 | [logger_system](https://github.com/kcenon/logger_system) | kcenon | `f119ecd6` | Apache-2.0 WITH LLVM-exception | Structured logging infrastructure | A | None |
+| SOUP-005 | [monitoring_system](https://github.com/kcenon/monitoring_system) | kcenon | `da708abb` | Apache-2.0 WITH LLVM-exception | Performance metrics collection | A | None |
+| SOUP-006 | [network_system](https://github.com/kcenon/network_system) | kcenon | `093691d9` with PACS patch 0001 | Apache-2.0 WITH LLVM-exception | TCP/UDP socket abstraction for DICOM PDU (pinned pre-Zero-Asio revision; upstream v1.0.0 is Zero-Asio, pin migration tracked in #1164; pacs_system legacy Asio fallback removed in #1349) | B | Overlapping socket writes under backpressure: patched here for `tcp_socket`, which PACS uses; `secure_tcp_socket` is unpatched and unused by PACS. See [below](#network_system-overlapping-writes-1319) |
+| SOUP-007 | [database_system](https://github.com/kcenon/database_system) | kcenon | `593a18a7` | Apache-2.0 WITH LLVM-exception | SQL query builder, database abstraction | B | None |
 
 > **Note**: kcenon libraries are pinned by commit SHA (no release tags available).
 > CI clones are managed by `.github/actions/checkout-kcenon-deps/action.yml`.
@@ -229,6 +229,7 @@ boundary, reversibility and unrelated-failure checks.
 |---------|----------|--------------------|
 | MIT | No | Include copyright notice |
 | BSD-2-Clause | No | Include copyright notice |
+| Apache-2.0 WITH LLVM-exception | No | Include license + NOTICE + copyright notice (LLVM exception) |
 | BSD-3-Clause | No | Include copyright notice and no-endorsement clause |
 | BSL-1.0 | No | Include license text |
 | Apache-2.0 | No | Include license text and NOTICE when required |
