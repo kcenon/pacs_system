@@ -295,4 +295,4 @@ changes follow the [README editing policy](docs/contributing/README_POLICY.md), 
 
 ## License
 
-This project is licensed under the BSD 3-Clause License; see the [LICENSE](LICENSE) file.
+This project is licensed under the Apache-2.0 WITH LLVM-exception license; see the [LICENSE](LICENSE) file.
