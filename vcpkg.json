@@ -5,7 +5,7 @@
   "port-version": 11,
   "description": "Modern C++20 PACS implementation for DICOM medical imaging",
   "homepage": "https://github.com/kcenon/pacs_system",
-  "license": "BSD-3-Clause",
+  "license": "Apache-2.0 WITH LLVM-exception",
   "supports": "!(uwp | xbox)",
   "dependencies": [
     "kcenon-common-system",

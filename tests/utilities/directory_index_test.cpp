@@ -1,4 +1,4 @@
-// BSD 3-Clause License. See LICENSE.
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include <catch2/catch_test_macros.hpp>
 #include "../../tools/dcm_dir/directory_index.h"
 

@@ -1,4 +1,4 @@
-// BSD 3-Clause License. See LICENSE.
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #pragma once
 
 #include "kcenon/pacs/network/association.h"

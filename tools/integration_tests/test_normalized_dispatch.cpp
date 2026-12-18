@@ -1,4 +1,4 @@
-// BSD 3-Clause License. See LICENSE.
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "test_fixtures.h"
 #include "kcenon/pacs/services/mpps_scp.h"
 #include "kcenon/pacs/services/mpps_scu.h"

@@ -1,4 +1,4 @@
-// BSD 3-Clause License
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // See the LICENSE file in the project root for full license information.
 #include "kcenon/pacs/network/detail/tls_server.h"
 
@@ -118,7 +118,7 @@ VoidResult reload_tls_server(
 
 #else
 #pragma message("WARNING: building pacs_system TLS server against legacy pre-v1.0.0 network_system SOUP pin; upgrade NETWORK_SYSTEM_SHA")
-// BSD 3-Clause License
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // See the LICENSE file in the project root for full license information.
 #include "kcenon/pacs/network/detail/tls_server.h"
 
