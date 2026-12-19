@@ -3,17 +3,17 @@ Third-Party License Inventory for pacs_system
 
 Project license
 ---------------
-- pacs_system: BSD-3-Clause
+- pacs_system: Apache-2.0 WITH LLVM-exception
 
 Internal ecosystem inputs
 -------------------------
-- common_system: BSD-3-Clause
-- container_system: BSD-3-Clause
-- thread_system: BSD-3-Clause
-- logger_system: BSD-3-Clause
-- monitoring_system: BSD-3-Clause
-- network_system: BSD-3-Clause
-- database_system: BSD-3-Clause
+- common_system: Apache-2.0 WITH LLVM-exception
+- container_system: Apache-2.0 WITH LLVM-exception
+- thread_system: Apache-2.0 WITH LLVM-exception
+- logger_system: Apache-2.0 WITH LLVM-exception
+- monitoring_system: Apache-2.0 WITH LLVM-exception
+- network_system: Apache-2.0 WITH LLVM-exception
+- database_system: Apache-2.0 WITH LLVM-exception
 
 Native and fetched dependencies
 -------------------------------

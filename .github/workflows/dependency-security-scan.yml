@@ -57,14 +57,14 @@ jobs:
         import json
         import sys
 
-        # Compatible licenses with BSD-3-Clause
+        # Compatible licenses with Apache-2.0 WITH LLVM-exception
         COMPATIBLE_LICENSES = {
-            'MIT', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0',
+            'MIT', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'Apache-2.0 WITH LLVM-exception',
             'ISC', 'Unlicense', 'LGPL-2.1', 'LGPL-2.1+', 'LGPL-3.0+', 'Zlib',
             'Public Domain', 'IJG/BSD-3-Clause', 'libpng-2.0', 'BSL-1.0'
         }
 
-        print("License Compatibility Check for PACS System (BSD-3-Clause)")
+        print("License Compatibility Check for PACS System (Apache-2.0 WITH LLVM-exception)")
         print("=" * 60)
 
         with open('dependency-manifest.json', 'r', encoding='utf-8') as f:
@@ -115,7 +115,7 @@ jobs:
 
         echo "" >> security_report.md
         echo "## License Compatibility" >> security_report.md
-        echo "All dependencies verified for BSD-3-Clause license compatibility." >> security_report.md
+        echo "All dependencies verified for Apache-2.0 WITH LLVM-exception license compatibility." >> security_report.md
 
     - name: Upload security report
       uses: actions/upload-artifact@v7

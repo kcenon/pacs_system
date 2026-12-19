@@ -76,7 +76,7 @@ pacs_system/
 ├── README.kr.md                # Korean version
 ├── CHANGELOG.md                # Release notes
 ├── CONTRIBUTING.md             # Contribution workflow
-├── LICENSE                     # BSD 3-Clause License
+├── LICENSE                     # Apache-2.0 WITH LLVM-exception
 ├── CMakeLists.txt              # Root CMake configuration
 ├── CMakePresets.json           # Configure and build presets
 ├── vcpkg.json                  # vcpkg manifest

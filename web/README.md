@@ -137,4 +137,4 @@ Edit `src/index.css` to customize the color theme and design tokens.
 
 ## License
 
-BSD-3-Clause License - see [LICENSE](../LICENSE) for details.
+Apache-2.0 WITH LLVM-exception - see [LICENSE](../LICENSE) for details.

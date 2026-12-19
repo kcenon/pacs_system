@@ -76,7 +76,7 @@ pacs_system/
 ├── README.kr.md                # 한국어 버전
 ├── CHANGELOG.md                # 릴리스 노트
 ├── CONTRIBUTING.md             # 기여 절차
-├── LICENSE                     # BSD 3-Clause 라이선스
+├── LICENSE                     # Apache-2.0 WITH LLVM-exception 라이선스
 ├── CMakeLists.txt              # 루트 CMake 구성
 ├── CMakePresets.json           # 구성 및 빌드 프리셋
 ├── vcpkg.json                  # vcpkg 매니페스트
