@@ -13,15 +13,44 @@
 #include <kcenon/pacs/integration/thread_pool_interface.h>
 #include <kcenon/pacs/integration/logger_adapter.h>
 
-#include <kcenon/thread/core/callback_job.h>
+#include <kcenon/thread/core/job.h>
 #include <kcenon/thread/core/thread_pool.h>
 #include <kcenon/thread/core/thread_worker.h>
 #include <kcenon/thread/interfaces/thread_context.h>
 
 #include <algorithm>
+#include <memory>
 #include <stdexcept>
+#include <string>
+#include <type_traits>
+#include <utility>
 
 namespace kcenon::pacs::integration {
+
+namespace {
+
+template <typename Fn>
+class inline_callable_job final : public kcenon::thread::job {
+public:
+    explicit inline_callable_job(Fn fn, const std::string& name = "job")
+        : kcenon::thread::job(name), fn_(std::move(fn)) {}
+
+    [[nodiscard]] auto do_work() -> kcenon::common::VoidResult override {
+        return fn_();
+    }
+
+private:
+    Fn fn_;
+};
+
+template <typename Fn>
+[[nodiscard]] auto make_adapter_job(Fn&& fn, const std::string& name)
+    -> std::unique_ptr<kcenon::thread::job> {
+    return std::make_unique<inline_callable_job<std::decay_t<Fn>>>(
+        std::forward<Fn>(fn), name);
+}
+
+}  // namespace
 
 // =============================================================================
 // thread_pool_executor_adapter Implementation
@@ -84,7 +113,7 @@ kcenon::common::Result<std::future<void>> thread_pool_executor_adapter::execute(
     ++pending_count_;
 
     try {
-        auto job_obj = kcenon::thread::make_callable_job(
+        auto job_obj = make_adapter_job(
             [this, shared_job, promise]() -> kcenon::common::VoidResult {
                 try {
                     auto result = shared_job->execute();
@@ -187,7 +216,7 @@ kcenon::common::Result<std::future<void>> thread_pool_executor_adapter::execute_
 
                 if (task && pool_ && pool_->is_running()) {
                     try {
-                        auto job_obj = kcenon::thread::make_callable_job(
+                        auto job_obj = make_adapter_job(
                             [task = std::move(task)]() -> kcenon::common::VoidResult {
                                 task();
                                 return kcenon::common::ok();

@@ -253,7 +253,7 @@ Measured out-of-tree on macOS ARM64 (AppleClang 21.0.0, Release `-O3 -DNDEBUG -s
 
 ### Post-Tier-4 / `thread_system` P0-P3 (`1e025c97`) Re-measurement
 
-Clean Release (`-O3 -DNDEBUG -std=c++20`) re-measurement after updating all Tier 0-4 dependencies (`common_system` `31978e90`, `thread_system` `1e025c97`, `container_system` `6d315e3e`, `logger_system` `aa67751e`, `database_system` `720ddf57`, `monitoring_system` `d6a8a073`, `network_system` `6cfb13a4`) and switching `thread_pool_adapter` and `executor_adapter` to `kcenon::thread::make_callable_job`:
+Clean Release (`-O3 -DNDEBUG -std=c++20`) re-measurement after updating all Tier 0-4 dependencies (`common_system` `31978e90`, `thread_system` `1e025c97`, `container_system` `6d315e3e`, `logger_system` `aa67751e`, `database_system` `720ddf57`, `monitoring_system` `d6a8a073`, `network_system` `6cfb13a4`) and switching `thread_pool_adapter` and `executor_adapter` to `inline_callable_job` (single-allocation `kcenon::thread::job` subclass compatible with both SOUP-pinned `thread_system` `6dd5c9e8` and `1e025c97`):
 
 | Benchmark | Pre-Optimization (`origin/main`) | Post-Tier-4 (`HEAD`, `1e025c97`) | Speedup | Notes |
 |-----------|----------------------------------|----------------------------------|---------|-------|
@@ -273,8 +273,8 @@ Clean Release (`-O3 -DNDEBUG -std=c++20`) re-measurement after updating all Tier
 | `jp2k_lossless_decode_1024x1024_16b` | 34,341.650 us | 9,417.250 us | 3.65x | #1367 bounded OpenJPEG threads |
 | `archive_200_instances_mean_us` | 611.464 us (1,635.419 inst/s) | 430.729 us (2,321.647 inst/s) | 1.42x | #1368 single-tx batch + cache |
 | `sqlite_wal_8r_1w_total_us` (8 readers + 1 writer) | 396,771.042 us (6,048.829 queries/s) | 365,038.667 us (6,574.646 queries/s) | 1.09x | #1368 WAL read pool |
-| `thread_pool_adapter_4k_tasks_us` (`make_callable_job`) | N/A (new metric) | 2,288.417 us (1,747.933 Ktasks/s) | -- | 4,000 tasks across 4 workers |
-| `executor_adapter_4k_tasks_us` (`make_callable_job`) | N/A (new metric) | 2,235.014 us (1,789.698 Ktasks/s) | -- | 4,000 IJob tasks across 4 workers |
+| `thread_pool_adapter_4k_tasks_us` (`inline_callable_job`) | N/A (new metric) | 1,551.195 us (2,578.658 Ktasks/s) | -- | 4,000 tasks across 4 workers |
+| `executor_adapter_4k_tasks_us` (`inline_callable_job`) | N/A (new metric) | 1,660.944 us (2,408.269 Ktasks/s) | -- | 4,000 IJob tasks across 4 workers |
 
 ## Related Issues
 

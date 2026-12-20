@@ -330,7 +330,7 @@ TEST_CASE("platform information", "[thread_system][platform][info]") {
     }
 }
 
-TEST_CASE("thread_pool_executor_adapter execute and execute_delayed via make_callable_job",
+TEST_CASE("thread_pool_executor_adapter execute and execute_delayed via inline_callable_job",
           "[integration][executor_adapter]") {
     kcenon::pacs::integration::thread_pool_executor_adapter executor(2);
     REQUIRE(executor.is_running());
