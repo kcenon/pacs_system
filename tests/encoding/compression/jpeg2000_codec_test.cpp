@@ -32,6 +32,8 @@ std::vector<uint8_t> create_gradient_image_8bit(uint16_t width, uint16_t height)
     return data;
 }
 
+#ifdef PACS_WITH_JPEG2000_CODEC
+
 /**
  * @brief Creates a 12-bit grayscale gradient test image (stored in 16-bit).
  */
@@ -128,6 +130,8 @@ double compute_psnr(const std::vector<uint8_t>& original,
 
     return 10.0 * std::log10((max_value * max_value) / mse);
 }
+
+#endif  // PACS_WITH_JPEG2000_CODEC
 
 }  // namespace
 
@@ -790,23 +794,11 @@ TEST_CASE("image_params validation for JPEG 2000", "[encoding][compression][jpeg
     }
 }
 
+#ifdef PACS_WITH_JPEG2000_CODEC
+
 TEST_CASE("jpeg2000_codec format-hoisted encode/decode paths and bounds checks",
           "[jpeg2000_codec][regression]") {
     jpeg2000_codec codec(true);
-
-    if (!codec.can_encode([] {
-            image_params p;
-            p.width = 64;
-            p.height = 64;
-            p.bits_allocated = 8;
-            p.bits_stored = 8;
-            p.high_bit = 7;
-            p.samples_per_pixel = 1;
-            return p;
-        }())) {
-        SUCCEED("OpenJPEG codec disabled at build time");
-        return;
-    }
 
     SECTION("8-bit signed grayscale round-trip") {
         image_params params;
@@ -902,3 +894,5 @@ TEST_CASE("jpeg2000_codec format-hoisted encode/decode paths and bounds checks",
         CHECK(codec.encode(short_buf, params).is_err());
     }
 }
+
+#endif  // PACS_WITH_JPEG2000_CODEC
