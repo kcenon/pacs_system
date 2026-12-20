@@ -13,9 +13,9 @@
 #include <kcenon/pacs/integration/thread_pool_interface.h>
 #include <kcenon/pacs/integration/logger_adapter.h>
 
+#include <kcenon/thread/core/callback_job.h>
 #include <kcenon/thread/core/thread_pool.h>
 #include <kcenon/thread/core/thread_worker.h>
-#include <kcenon/thread/core/job_builder.h>
 #include <kcenon/thread/interfaces/thread_context.h>
 
 #include <algorithm>
@@ -84,9 +84,8 @@ kcenon::common::Result<std::future<void>> thread_pool_executor_adapter::execute(
     ++pending_count_;
 
     try {
-        auto job_obj = kcenon::thread::job_builder()
-            .name("executor_task")
-            .work([this, shared_job, promise]() -> kcenon::common::VoidResult {
+        auto job_obj = kcenon::thread::make_callable_job(
+            [this, shared_job, promise]() -> kcenon::common::VoidResult {
                 try {
                     auto result = shared_job->execute();
                     if (result.is_ok()) {
@@ -100,8 +99,8 @@ kcenon::common::Result<std::future<void>> thread_pool_executor_adapter::execute(
                 }
                 --pending_count_;
                 return kcenon::common::ok();
-            })
-            .build();
+            },
+            "executor_task");
 
         auto enqueue_result = pool_->enqueue(std::move(job_obj));
         if (enqueue_result.is_err()) {
@@ -188,13 +187,12 @@ kcenon::common::Result<std::future<void>> thread_pool_executor_adapter::execute_
 
                 if (task && pool_ && pool_->is_running()) {
                     try {
-                        auto job_obj = kcenon::thread::job_builder()
-                            .name("delayed_task")
-                            .work([task = std::move(task)]() -> kcenon::common::VoidResult {
+                        auto job_obj = kcenon::thread::make_callable_job(
+                            [task = std::move(task)]() -> kcenon::common::VoidResult {
                                 task();
                                 return kcenon::common::ok();
-                            })
-                            .build();
+                            },
+                            "delayed_task");
 
                         (void)pool_->enqueue(std::move(job_obj));
                     } catch (...) {

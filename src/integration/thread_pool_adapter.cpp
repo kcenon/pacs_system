@@ -11,9 +11,9 @@
 
 #include <kcenon/pacs/integration/thread_pool_adapter.h>
 
+#include <kcenon/thread/core/callback_job.h>
 #include <kcenon/thread/core/thread_pool.h>
 #include <kcenon/thread/core/thread_worker.h>
-#include <kcenon/thread/core/job_builder.h>
 #include <kcenon/thread/interfaces/thread_context.h>
 
 #include <stdexcept>
@@ -192,18 +192,17 @@ void thread_pool_adapter::submit_internal(
 
     std::lock_guard<std::mutex> lock(mutex_);
     if (pool_) {
-        // Use job_builder for modern API (replaces deprecated future_job)
+        // Use make_callable_job for single-allocation job submission
         // Note: Priority is not currently used as the base thread_pool
         // doesn't support it. For future implementation, consider using
         // typed_thread_pool or a priority queue wrapper.
         try {
-            auto job = kcenon::thread::job_builder()
-                .name("pacs_pool_task")
-                .work([task = std::move(task)]() -> kcenon::common::VoidResult {
+            auto job = kcenon::thread::make_callable_job(
+                [task = std::move(task)]() -> kcenon::common::VoidResult {
                     task();
                     return kcenon::common::ok();
-                })
-                .build();
+                },
+                "pacs_pool_task");
 
             auto result = pool_->enqueue(std::move(job));
             if (result.is_err()) {
