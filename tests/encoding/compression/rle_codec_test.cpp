@@ -712,3 +712,51 @@ TEST_CASE("rle_codec malformed segment returns Result error not exception",
         REQUIRE_FALSE(result.error().message.empty());
     }
 }
+
+TEST_CASE("rle_codec handles long literal runs across 128-byte blocks and clamped outputs",
+          "[rle_codec][regression]") {
+    rle_codec codec;
+
+    SECTION("long non-repeating 8-bit image spans multiple 128-byte literal blocks") {
+        image_params params;
+        params.width = 257;
+        params.height = 3;
+        params.bits_allocated = 8;
+        params.bits_stored = 8;
+        params.high_bit = 7;
+        params.samples_per_pixel = 1;
+
+        std::vector<uint8_t> pixels(static_cast<size_t>(params.width) * params.height);
+        for (size_t i = 0; i < pixels.size(); ++i) {
+            pixels[i] = static_cast<uint8_t>((i * 37 + 11) & 0xFF);
+        }
+
+        auto encoded = codec.encode(pixels, params);
+        REQUIRE(encoded.is_ok());
+
+        auto decoded = codec.decode(encoded.value().data, params);
+        REQUIRE(decoded.is_ok());
+        CHECK(decoded.value().data == pixels);
+    }
+
+    SECTION("overlong replicate run is clamped to expected segment size") {
+        image_params params;
+        params.width = 10;
+        params.height = 1;
+        params.bits_allocated = 8;
+        params.bits_stored = 8;
+        params.high_bit = 7;
+        params.samples_per_pixel = 1;
+
+        std::vector<uint8_t> compressed(64, 0);
+        compressed[0] = 1;    // 1 segment
+        compressed[4] = 64;   // offset 64
+        // Replicate run: control = -127 => repeat 128 times, exceeding width=10
+        compressed.push_back(static_cast<uint8_t>(-127));
+        compressed.push_back(0x5A);
+
+        auto decoded = codec.decode(compressed, params);
+        REQUIRE(decoded.is_ok());
+        CHECK(decoded.value().data == std::vector<uint8_t>(10, 0x5A));
+    }
+}

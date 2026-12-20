@@ -11,15 +11,44 @@
 
 #include <kcenon/pacs/integration/thread_pool_adapter.h>
 
+#include <kcenon/thread/core/job.h>
 #include <kcenon/thread/core/thread_pool.h>
 #include <kcenon/thread/core/thread_worker.h>
-#include <kcenon/thread/core/job_builder.h>
 #include <kcenon/thread/interfaces/thread_context.h>
 
+#include <memory>
 #include <stdexcept>
+#include <string>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace kcenon::pacs::integration {
+
+namespace {
+
+template <typename Fn>
+class inline_callable_job final : public kcenon::thread::job {
+public:
+    explicit inline_callable_job(Fn fn, const std::string& name = "job")
+        : kcenon::thread::job(name), fn_(std::move(fn)) {}
+
+    [[nodiscard]] auto do_work() -> kcenon::common::VoidResult override {
+        return fn_();
+    }
+
+private:
+    Fn fn_;
+};
+
+template <typename Fn>
+[[nodiscard]] auto make_adapter_job(Fn&& fn, const std::string& name)
+    -> std::unique_ptr<kcenon::thread::job> {
+    return std::make_unique<inline_callable_job<std::decay_t<Fn>>>(
+        std::forward<Fn>(fn), name);
+}
+
+}  // namespace
 
 // =============================================================================
 // Constructors & Destructor
@@ -192,18 +221,18 @@ void thread_pool_adapter::submit_internal(
 
     std::lock_guard<std::mutex> lock(mutex_);
     if (pool_) {
-        // Use job_builder for modern API (replaces deprecated future_job)
+        // Use inline_callable_job (via kcenon::thread::job) for single-allocation
+        // submission compatible with both v1.0.0 and newer thread_system.
         // Note: Priority is not currently used as the base thread_pool
         // doesn't support it. For future implementation, consider using
         // typed_thread_pool or a priority queue wrapper.
         try {
-            auto job = kcenon::thread::job_builder()
-                .name("pacs_pool_task")
-                .work([task = std::move(task)]() -> kcenon::common::VoidResult {
+            auto job = make_adapter_job(
+                [task = std::move(task)]() -> kcenon::common::VoidResult {
                     task();
                     return kcenon::common::ok();
-                })
-                .build();
+                },
+                "pacs_pool_task");
 
             auto result = pool_->enqueue(std::move(job));
             if (result.is_err()) {

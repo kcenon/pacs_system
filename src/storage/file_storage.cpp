@@ -201,13 +201,9 @@ auto file_storage::store(const core::dicom_dataset& dataset,
         }
     }
 
-    // Create DICOM file and write atomically
-    auto dicom_file = core::dicom_file::create(
-        dataset, syntax);
-
-    // Write to temporary file first
+    // Serialize directly to temp file without copying the dataset
     auto temp_path = generate_temp_filename(file_path);
-    auto save_result = dicom_file.save(temp_path);
+    auto save_result = core::dicom_file::save(temp_path, dataset, syntax);
 
     if (save_result.is_err()) {
         std::filesystem::remove(temp_path);
@@ -244,7 +240,7 @@ auto file_storage::store(const core::dicom_dataset& dataset,
 auto file_storage::retrieve(std::string_view uid) -> Result<core::dicom_dataset> {
     auto file = retrieve_file(uid);
     if (file.is_err()) return file.error();
-    return file.value().dataset();
+    return std::move(file.value().dataset());
 }
 
 auto file_storage::retrieve_file(std::string_view sop_instance_uid)

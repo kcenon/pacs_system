@@ -21,6 +21,7 @@
 #include "dicom_tag.h"
 #include "tag_info.h"
 
+#include <atomic>
 #include <mutex>
 #include <optional>
 #include <shared_mutex>
@@ -175,16 +176,25 @@ private:
      */
     void initialize_standard_tags();
 
-    /// Hash map for O(1) lookup by tag
-    std::unordered_map<dicom_tag, tag_info> tag_map_;
+    /// Immutable hash map for lock-free O(1) lookup of standard PS3.6 tags
+    std::unordered_map<dicom_tag, tag_info> standard_tag_map_;
 
-    /// Hash map for O(1) lookup by keyword
-    std::unordered_map<std::string_view, dicom_tag> keyword_map_;
+    /// Immutable hash map for lock-free O(1) lookup of standard keywords
+    std::unordered_map<std::string_view, dicom_tag> standard_keyword_map_;
 
-    /// Count of standard tags (vs private)
+    /// Hash map for runtime-registered private tags (protected by mutex_)
+    std::unordered_map<dicom_tag, tag_info> private_tag_map_;
+
+    /// Hash map for runtime-registered private keywords (protected by mutex_)
+    std::unordered_map<std::string_view, dicom_tag> private_keyword_map_;
+
+    /// Count of standard tags
     size_t standard_count_{0};
 
-    /// Mutex for thread-safe private tag registration
+    /// Fast lock-free indicator that private tags have been registered
+    std::atomic<bool> has_private_tags_{false};
+
+    /// Mutex for thread-safe private tag registration and lookup
     mutable std::shared_mutex mutex_;
 };
 

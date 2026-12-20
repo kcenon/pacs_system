@@ -13,6 +13,8 @@
 
 #include <kcenon/pacs/storage/index_database.h>
 
+#include "sqlite_statement_cache.h"
+
 #include <kcenon/pacs/core/result.h>
 #include <kcenon/pacs/storage/audit_repository.h>
 #include <kcenon/pacs/storage/instance_repository.h>
@@ -35,11 +37,39 @@
 #include <kcenon/pacs/compat/format.h>
 #include <kcenon/pacs/compat/time.h>
 #include <iomanip>
+#include <mutex>
 #include <set>
 #include <sstream>
+#include <thread>
 #include <variant>
 
 namespace kcenon::pacs::storage {
+
+namespace detail {
+struct sqlite_pool_state {
+    sqlite_statement_cache writer_cache;
+    sqlite_read_pool read_pool;
+    std::atomic<bool> in_tx{false};
+    std::mutex tx_mutex;
+    std::thread::id tx_thread{};
+    sqlite_access_context ctx;
+
+    void refresh_ctx(sqlite3* db) noexcept {
+        ctx.writer_db = db;
+        ctx.writer_cache = db ? &writer_cache : nullptr;
+        ctx.read_pool = (db && read_pool.size() > 0) ? &read_pool : nullptr;
+        ctx.in_tx = &in_tx;
+        ctx.tx_mutex = &tx_mutex;
+        ctx.tx_thread = &tx_thread;
+    }
+
+    void close_all() noexcept {
+        read_pool.close_all();
+        writer_cache.finalize_all();
+        refresh_ctx(nullptr);
+    }
+};
+}  // namespace detail
 
 // Use common_system's result helpers
 using kcenon::common::make_error;
@@ -195,6 +225,10 @@ auto index_database::open(std::string_view db_path, const index_config& config)
             "storage");
     }
 
+    if (config.busy_timeout_ms > 0) {
+        (void)sqlite3_busy_timeout(db, config.busy_timeout_ms);
+    }
+
     // Enable foreign keys
     rc = sqlite3_exec(db, "PRAGMA foreign_keys = ON;", nullptr, nullptr,
                       nullptr);
@@ -263,6 +297,17 @@ auto index_database::open(std::string_view db_path, const index_config& config)
             "storage");
     }
 
+    // Initialize writer statement cache and WAL read-only pool after schema setup
+    instance->pool_state_->writer_cache.reset_handle(db);
+    if (config.wal_mode && effective_path != ":memory:" &&
+        effective_path.find("mode=memory") == std::string::npos &&
+        config.read_pool_size > 0) {
+        (void)instance->pool_state_->read_pool.open(
+            effective_path, config.read_pool_size, config.busy_timeout_ms,
+            config.cache_size_mb, config.mmap_enabled, config.mmap_size);
+    }
+    instance->pool_state_->refresh_ctx(db);
+
 #ifdef PACS_WITH_DATABASE_SYSTEM
     // Initialize database_system for query building
     // Support in-memory databases for testing (Issue #625)
@@ -270,6 +315,13 @@ auto index_database::open(std::string_view db_path, const index_config& config)
     if (db_init_result.is_err()) {
         // unified_database_system may not have SQLite backend support in the
         // current build, so keep the direct SQLite path available.
+    } else if (instance->db_adapter_ && instance->db_adapter_->is_connected()) {
+        instance->db_adapter_->configure_sqlite_pool(
+            config.busy_timeout_ms,
+            config.wal_mode ? config.read_pool_size : 0,
+            config.cache_size_mb,
+            config.mmap_enabled,
+            config.mmap_size);
     }
 #endif
 
@@ -286,7 +338,9 @@ auto index_database::open(std::string_view db_path, const index_config& config)
 }
 
 index_database::index_database(sqlite3* db, std::string path)
-    : db_(db), path_(std::move(path)) {}
+    : db_(db),
+      path_(std::move(path)),
+      pool_state_(std::make_unique<detail::sqlite_pool_state>()) {}
 
 index_database::~index_database() {
     patient_repository_.reset();
@@ -303,6 +357,9 @@ index_database::~index_database() {
         db_adapter_.reset();
     }
 #endif
+    if (pool_state_) {
+        pool_state_->close_all();
+    }
     if (db_) {
         sqlite3_close(db_);
         db_ = nullptr;
@@ -680,6 +737,12 @@ auto index_database::initialize_repositories() -> VoidResult {
     study_repository_ = std::make_shared<study_repository>(db_);
     series_repository_ = std::make_shared<series_repository>(db_);
     instance_repository_ = std::make_shared<instance_repository>(db_);
+    if (pool_state_) {
+        patient_repository_->attach_sqlite_context(&pool_state_->ctx);
+        study_repository_->attach_sqlite_context(&pool_state_->ctx);
+        series_repository_->attach_sqlite_context(&pool_state_->ctx);
+        instance_repository_->attach_sqlite_context(&pool_state_->ctx);
+    }
     mpps_repository_ = std::make_shared<mpps_repository>(db_);
     worklist_repository_ = std::make_shared<worklist_repository>(db_);
     ups_repository_ = std::make_shared<ups_repository>(db_);
@@ -693,6 +756,7 @@ index_database::index_database(index_database&& other) noexcept
     : db_(other.db_),
       path_(std::move(other.path_)),
       remove_on_close_(other.remove_on_close_),
+      pool_state_(std::move(other.pool_state_)),
       patient_repository_(std::move(other.patient_repository_)),
       study_repository_(std::move(other.study_repository_)),
       series_repository_(std::move(other.series_repository_)),
@@ -725,6 +789,9 @@ auto index_database::operator=(index_database&& other) noexcept
         }
         db_adapter_ = std::move(other.db_adapter_);
 #endif
+        if (pool_state_) {
+            pool_state_->close_all();
+        }
         if (db_) {
             sqlite3_close(db_);
         }
@@ -734,6 +801,7 @@ auto index_database::operator=(index_database&& other) noexcept
         db_ = other.db_;
         path_ = std::move(other.path_);
         remove_on_close_ = other.remove_on_close_;
+        pool_state_ = std::move(other.pool_state_);
         patient_repository_ = std::move(other.patient_repository_);
         study_repository_ = std::move(other.study_repository_);
         series_repository_ = std::move(other.series_repository_);
@@ -970,11 +1038,16 @@ auto index_database::upsert_series(const series_record& record)
         return result;
     }
 
-    if (existing.has_value() && existing->study_pk > 0 &&
-        existing->study_pk != record.study_pk) {
+    const bool moved_study = existing.has_value() && existing->study_pk > 0 &&
+                             existing->study_pk != record.study_pk;
+    const bool needs_target_modalities =
+        !existing.has_value() || moved_study ||
+        existing->modality != record.modality;
+
+    if (moved_study) {
         (void)update_modalities_in_study(existing->study_pk);
     }
-    if (record.study_pk > 0) {
+    if (record.study_pk > 0 && needs_target_modalities) {
         (void)update_modalities_in_study(record.study_pk);
     }
 
@@ -1239,7 +1312,8 @@ auto index_database::verify_integrity() const -> VoidResult {
     }
 
     std::string result;
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
+    int step_rc = SQLITE_OK;
+    while ((step_rc = sqlite3_step(stmt)) == SQLITE_ROW) {
         result = get_text(stmt, 0);
         if (result != "ok") {
             sqlite3_finalize(stmt);
@@ -1247,6 +1321,15 @@ auto index_database::verify_integrity() const -> VoidResult {
                 -1, kcenon::pacs::compat::format("Integrity check failed: {}", result),
                 "storage");
         }
+    }
+    if (step_rc != SQLITE_DONE) {
+        const std::string err = sqlite3_errmsg(db_);
+        sqlite3_finalize(stmt);
+        return make_error<std::monostate>(
+            database_query_error,
+            kcenon::pacs::compat::format("Failed to execute integrity check: {}",
+                                 err),
+            "storage");
     }
 
     sqlite3_finalize(stmt);
@@ -1272,6 +1355,111 @@ auto index_database::checkpoint(bool truncate) -> VoidResult {
             "storage");
     }
     return ok();
+}
+
+auto index_database::begin_transaction() -> VoidResult {
+#ifdef PACS_WITH_DATABASE_SYSTEM
+    if (db_adapter_ && db_adapter_->is_connected()) {
+        return db_adapter_->begin_transaction();
+    }
+#endif
+    if (db_ == nullptr) {
+        return make_error<std::monostate>(
+            database_connection_error, "Database handle is not open", "storage");
+    }
+    if (!pool_state_ || pool_state_->in_tx.load(std::memory_order_acquire)) {
+        return make_error<std::monostate>(
+            -1, "Transaction already in progress", "storage");
+    }
+    {
+        auto [stmt, rc] = pool_state_->writer_cache.acquire("BEGIN IMMEDIATE;");
+        if (rc != SQLITE_OK || !stmt) {
+            return make_error<std::monostate>(rc, sqlite3_errmsg(db_), "storage");
+        }
+        rc = sqlite3_step(stmt.get());
+        if (rc != SQLITE_DONE && rc != SQLITE_ROW) {
+            return make_error<std::monostate>(rc, sqlite3_errmsg(db_), "storage");
+        }
+    }
+    {
+        std::lock_guard<std::mutex> lock(pool_state_->tx_mutex);
+        pool_state_->tx_thread = std::this_thread::get_id();
+        pool_state_->in_tx.store(true, std::memory_order_release);
+    }
+    return ok();
+}
+
+auto index_database::commit() -> VoidResult {
+#ifdef PACS_WITH_DATABASE_SYSTEM
+    if (db_adapter_ && db_adapter_->is_connected()) {
+        return db_adapter_->commit();
+    }
+#endif
+    if (db_ == nullptr) {
+        return make_error<std::monostate>(
+            database_connection_error, "Database handle is not open", "storage");
+    }
+    if (!pool_state_ || !pool_state_->in_tx.load(std::memory_order_acquire)) {
+        return make_error<std::monostate>(
+            -1, "No transaction in progress", "storage");
+    }
+    int rc = SQLITE_OK;
+    {
+        auto [stmt, prep_rc] = pool_state_->writer_cache.acquire("COMMIT;");
+        if (prep_rc != SQLITE_OK || !stmt) {
+            rc = prep_rc;
+        } else {
+            rc = sqlite3_step(stmt.get());
+        }
+    }
+    {
+        std::lock_guard<std::mutex> lock(pool_state_->tx_mutex);
+        pool_state_->tx_thread = std::thread::id{};
+        pool_state_->in_tx.store(false, std::memory_order_release);
+    }
+    if (rc != SQLITE_DONE && rc != SQLITE_ROW) {
+        return make_error<std::monostate>(rc, sqlite3_errmsg(db_), "storage");
+    }
+    return ok();
+}
+
+auto index_database::rollback() -> VoidResult {
+#ifdef PACS_WITH_DATABASE_SYSTEM
+    if (db_adapter_ && db_adapter_->is_connected()) {
+        return db_adapter_->rollback();
+    }
+#endif
+    if (db_ == nullptr || !pool_state_ ||
+        !pool_state_->in_tx.load(std::memory_order_acquire)) {
+        return ok();
+    }
+    int rc = SQLITE_OK;
+    {
+        auto [stmt, prep_rc] = pool_state_->writer_cache.acquire("ROLLBACK;");
+        if (prep_rc != SQLITE_OK || !stmt) {
+            rc = prep_rc;
+        } else {
+            rc = sqlite3_step(stmt.get());
+        }
+    }
+    {
+        std::lock_guard<std::mutex> lock(pool_state_->tx_mutex);
+        pool_state_->tx_thread = std::thread::id{};
+        pool_state_->in_tx.store(false, std::memory_order_release);
+    }
+    if (rc != SQLITE_DONE && rc != SQLITE_ROW) {
+        return make_error<std::monostate>(rc, sqlite3_errmsg(db_), "storage");
+    }
+    return ok();
+}
+
+auto index_database::in_transaction() const noexcept -> bool {
+#ifdef PACS_WITH_DATABASE_SYSTEM
+    if (db_adapter_ && db_adapter_->is_connected()) {
+        return db_adapter_->in_transaction();
+    }
+#endif
+    return pool_state_ && pool_state_->in_tx.load(std::memory_order_acquire);
 }
 
 auto index_database::native_handle() const noexcept -> sqlite3* {
@@ -1316,23 +1504,51 @@ auto index_database::get_storage_stats() const -> Result<storage_stats> {
     }
     stats.total_instances = instance_count_result.value();
 
-    // Get total file size
+    // Get total file size using statement cache / WAL read pool
     const char* file_size_sql =
         "SELECT COALESCE(SUM(file_size), 0) AS total_size FROM instances;";
 
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, file_size_sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return pacs_error<storage_stats>(
-            error_codes::database_query_error,
-            kcenon::pacs::compat::format("Failed to prepare query: {}",
-                                 sqlite3_errmsg(db_)));
+    if (pool_state_) {
+        auto reader = pool_state_->ctx.acquire_reader();
+        if (reader.cache != nullptr) {
+            auto [stmt, rc] = reader.cache->acquire(file_size_sql);
+            if (rc != SQLITE_OK || !stmt) {
+                return pacs_error<storage_stats>(
+                    error_codes::database_query_error,
+                    kcenon::pacs::compat::format("Failed to prepare query: {}",
+                                         sqlite3_errmsg(reader.db)));
+            }
+            const int step_rc = sqlite3_step(stmt.get());
+            if (step_rc == SQLITE_ROW) {
+                stats.total_file_size = sqlite3_column_int64(stmt.get(), 0);
+            } else if (step_rc != SQLITE_DONE) {
+                return pacs_error<storage_stats>(
+                    error_codes::database_query_error,
+                    kcenon::pacs::compat::format("Failed to execute query: {}",
+                                         sqlite3_errmsg(reader.db)));
+            }
+        }
+    } else {
+        sqlite3_stmt* stmt = nullptr;
+        auto rc = sqlite3_prepare_v2(db_, file_size_sql, -1, &stmt, nullptr);
+        if (rc != SQLITE_OK) {
+            return pacs_error<storage_stats>(
+                error_codes::database_query_error,
+                kcenon::pacs::compat::format("Failed to prepare query: {}",
+                                     sqlite3_errmsg(db_)));
+        }
+        const int step_rc = sqlite3_step(stmt);
+        if (step_rc == SQLITE_ROW) {
+            stats.total_file_size = sqlite3_column_int64(stmt, 0);
+        } else if (step_rc != SQLITE_DONE) {
+            const std::string err = sqlite3_errmsg(db_);
+            sqlite3_finalize(stmt);
+            return pacs_error<storage_stats>(
+                error_codes::database_query_error,
+                kcenon::pacs::compat::format("Failed to execute query: {}", err));
+        }
+        sqlite3_finalize(stmt);
     }
-
-    if (sqlite3_step(stmt) == SQLITE_ROW) {
-        stats.total_file_size = sqlite3_column_int64(stmt, 0);
-    }
-    sqlite3_finalize(stmt);
 
     // Get database file size
     if (path_ != ":memory:") {

@@ -84,8 +84,48 @@ constexpr core::dicom_tag number_of_frames_tag{0x0028, 0x0008};
     return std::nullopt;
 }
 
+struct scoped_index_transaction {
+    index_database& database;
+    bool owns_transaction{false};
+
+    explicit scoped_index_transaction(index_database& db) noexcept
+        : database(db) {}
+
+    ~scoped_index_transaction() {
+        if (owns_transaction) {
+            (void)database.rollback();
+        }
+    }
+
+    [[nodiscard]] auto begin() -> std::optional<std::string> {
+        if (database.in_transaction()) {
+            return std::nullopt;
+        }
+        if (auto res = database.begin_transaction(); res.is_err()) {
+            return "begin transaction: " + res.error().message;
+        }
+        owns_transaction = true;
+        return std::nullopt;
+    }
+
+    [[nodiscard]] auto commit() -> std::optional<std::string> {
+        if (!owns_transaction) {
+            return std::nullopt;
+        }
+        owns_transaction = false;
+        if (auto res = database.commit(); res.is_err()) {
+            return "commit transaction: " + res.error().message;
+        }
+        return std::nullopt;
+    }
+};
+
 [[nodiscard]] std::optional<std::string> index_rows(index_database& database, const core::dicom_dataset& text,
                                                     const std::filesystem::path& file_path, std::string_view syntax_uid) {
+    scoped_index_transaction tx(database);
+    if (auto err = tx.begin()) {
+        return err;
+    }
     auto patient = database.upsert_patient(text.get_string(tags::patient_id), text.get_string(tags::patient_name),
                                            text.get_string(tags::patient_birth_date), indexed_sex(text.get_string(tags::patient_sex)));
     if (patient.is_err()) {
@@ -127,7 +167,7 @@ constexpr core::dicom_tag number_of_frames_tag{0x0028, 0x0008};
     if (instance.is_err()) {
         return "instance row: "+instance.error().message;
     }
-    return std::nullopt;
+    return tx.commit();
 }
 
 }  // namespace

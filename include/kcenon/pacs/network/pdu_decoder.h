@@ -46,6 +46,16 @@ struct abort_pdu {
 };
 
 /**
+ * @brief Non-owning view of a PDV inside a decoded P-DATA-TF byte span.
+ */
+struct presentation_data_value_view {
+    uint8_t context_id{0};
+    bool is_command{false};
+    bool is_last{false};
+    std::span<const uint8_t> data;
+};
+
+/**
  * @brief P-DATA-TF PDU data.
  */
 struct p_data_tf_pdu {
@@ -195,6 +205,14 @@ public:
      */
     [[nodiscard]] static DecodeResult<p_data_tf_pdu> decode_p_data_tf(
         std::span<const uint8_t> data);
+
+    /**
+     * @brief Decode a P-DATA-TF PDU into non-owning PDV span views.
+     * @param data Input byte buffer covering one P-DATA-TF PDU
+     * @return Result containing validated non-owning PDV views or error
+     */
+    [[nodiscard]] static DecodeResult<std::vector<presentation_data_value_view>>
+    decode_p_data_tf_views(std::span<const uint8_t> data);
 
     /**
      * @brief Decode an A-RELEASE-RQ PDU.

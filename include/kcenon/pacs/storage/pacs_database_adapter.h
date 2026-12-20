@@ -101,6 +101,9 @@ struct database_result {
 };
 
 // Forward declaration
+namespace detail {
+struct sqlite_access_context;
+}
 class scoped_transaction;
 class pacs_database_adapter;
 class pacs_unit_of_work;
@@ -460,6 +463,28 @@ public:
      * @return Last error message or empty string
      */
     [[nodiscard]] auto last_error() const -> std::string;
+
+    /**
+     * @brief Configure native SQLite statement cache and WAL read-only pool
+     *
+     * @param busy_timeout_ms Busy wait timeout in milliseconds
+     * @param read_pool_size Number of WAL read-only connections (0 disables pool)
+     * @param cache_size_mb SQLite page cache size in megabytes
+     * @param mmap_enabled Whether memory-mapped I/O is enabled
+     * @param mmap_size Maximum memory map size in bytes
+     */
+    void configure_sqlite_pool(int busy_timeout_ms,
+                               std::size_t read_pool_size,
+                               std::size_t cache_size_mb,
+                               bool mmap_enabled,
+                               std::size_t mmap_size);
+
+    /**
+     * @brief Access internal native SQLite execution context if active
+     * @return Pointer to SQLite context when native SQLite is active, or nullptr
+     */
+    [[nodiscard]] auto sqlite_context() const noexcept
+        -> const detail::sqlite_access_context*;
 
 private:
     friend class pacs_storage_session;
