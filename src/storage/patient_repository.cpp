@@ -262,8 +262,16 @@ using namespace kcenon::pacs::error_codes;
     }
 
     std::vector<patient_record> results;
-    while (sqlite3_step(stmt.get()) == SQLITE_ROW) {
+    int step_rc = SQLITE_OK;
+    while ((step_rc = sqlite3_step(stmt.get())) == SQLITE_ROW) {
         results.push_back(parse_patient_stmt_row(stmt.get()));
+    }
+    if (step_rc != SQLITE_DONE) {
+        return make_error<std::vector<patient_record>>(
+            database_query_error,
+            kcenon::pacs::compat::format("Failed to execute query: {}",
+                                 sqlite3_errmsg(reader.db)),
+            "storage");
     }
     return ok(std::move(results));
 }
@@ -317,8 +325,15 @@ using namespace kcenon::pacs::error_codes;
     }
 
     size_t count = 0;
-    if (sqlite3_step(stmt.get()) == SQLITE_ROW) {
+    const int step_rc = sqlite3_step(stmt.get());
+    if (step_rc == SQLITE_ROW) {
         count = static_cast<size_t>(sqlite3_column_int64(stmt.get(), 0));
+    } else if (step_rc != SQLITE_DONE) {
+        return make_error<size_t>(
+            database_query_error,
+            kcenon::pacs::compat::format("Failed to execute query: {}",
+                                 sqlite3_errmsg(reader.db)),
+            "storage");
     }
     return ok(count);
 }

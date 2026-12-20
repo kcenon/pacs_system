@@ -166,8 +166,8 @@ public:
             sqlite3_stmt* s = stmt_;
             stmt_ = nullptr;
             sqlite3_clear_bindings(s);
-            sqlite3_reset(s);
-            if (state_ && slot_) {
+            const int reset_rc = sqlite3_reset(s);
+            if (reset_rc == SQLITE_OK && state_ && slot_) {
                 std::lock_guard<std::mutex> lock(state_->mutex);
                 if (!state_->closed && slot_->alive && state_->max_entries > 0) {
                     slot_->idle.push_back(s);

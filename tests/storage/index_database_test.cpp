@@ -2435,3 +2435,134 @@ TEST_CASE("index_database: explicit transactions, modality update, and concurren
 
     std::filesystem::remove_all(base_dir);
 }
+
+TEST_CASE("index_database: schema fault error propagation and statement cache recovery",
+          "[storage][database][fault]") {
+    const auto base_dir =
+        std::filesystem::temp_directory_path() / "pacs_test_schema_fault_recovery";
+    std::filesystem::remove_all(base_dir);
+    std::filesystem::create_directories(base_dir);
+    const auto db_path = (base_dir / "index.sqlite").string();
+
+    {
+        index_config config;
+        config.wal_mode = true;
+        config.busy_timeout_ms = 5000;
+        config.read_pool_size = 4;
+
+        auto open_res = index_database::open(db_path, config);
+        REQUIRE(open_res.is_ok());
+        auto db = std::move(open_res.value());
+
+        auto pat_pk = db->upsert_patient("PAT_FAULT", "Fault^Patient", "19850203", "F");
+        REQUIRE(pat_pk.is_ok());
+        auto st_pk = db->upsert_study(pat_pk.value(), "1.2.840.777.1", "ST_FAULT");
+        REQUIRE(st_pk.is_ok());
+        auto sr_pk = db->upsert_series(st_pk.value(), "1.2.840.777.1.1", "CT");
+        REQUIRE(sr_pk.is_ok());
+        auto in_pk = db->upsert_instance(
+            sr_pk.value(), "1.2.840.777.1.1.1",
+            "1.2.840.10008.5.1.4.1.1.2", "/tmp/fault_slice.dcm", 8192);
+        REQUIRE(in_pk.is_ok());
+
+        // Warm all 4 read_pool slots for patient queries while keeping study/instance queries
+        // cold after schema load (only find_series runs across slots for schema warm-up).
+        patient_query pq;
+        for (int i = 0; i < 4; ++i) {
+            auto p_res = db->search_patients(pq);
+            REQUIRE(p_res.is_ok());
+            REQUIRE(p_res.value().size() == 1);
+            auto pc_res = db->patient_count();
+            REQUIRE(pc_res.is_ok());
+            REQUIRE(pc_res.value() == 1);
+            CHECK(db->find_series("1.2.840.777.1.1").has_value());
+        }
+
+        sqlite3* ext_db = nullptr;
+        REQUIRE(sqlite3_open_v2(db_path.c_str(), &ext_db,
+                                SQLITE_OPEN_READWRITE | SQLITE_OPEN_URI,
+                                nullptr) == SQLITE_OK);
+        (void)sqlite3_busy_timeout(ext_db, 5000);
+
+        auto exec_ext = [&](const char* sql) {
+            char* err = nullptr;
+            const int rc = sqlite3_exec(ext_db, sql, nullptr, nullptr, &err);
+            if (err != nullptr) {
+                INFO("SQLite error: " << err);
+                sqlite3_free(err);
+            }
+            REQUIRE(rc == SQLITE_OK);
+        };
+
+        // 1. Patients table renamed (hits primed statement cache on read_pool slots)
+        exec_ext("ALTER TABLE patients RENAME TO patients_gone;");
+        CHECK(db->search_patients(pq).is_err());
+        CHECK(db->patient_count().is_err());
+
+        exec_ext("ALTER TABLE patients_gone RENAME TO patients;");
+        for (int i = 0; i < 4; ++i) {
+            auto p_res = db->search_patients(pq);
+            REQUIRE(p_res.is_ok());
+            REQUIRE(p_res.value().size() == 1);
+            CHECK(p_res.value().front().patient_id == "PAT_FAULT");
+            auto pc_res = db->patient_count();
+            REQUIRE(pc_res.is_ok());
+            CHECK(pc_res.value() == 1);
+        }
+
+        // 2. Studies table renamed (unprimed queries on schema-loaded pool slots)
+        study_query sq;
+        exec_ext("ALTER TABLE studies RENAME TO studies_gone;");
+        CHECK(db->search_studies(sq).is_err());
+        CHECK(db->study_count().is_err());
+
+        exec_ext("ALTER TABLE studies_gone RENAME TO studies;");
+        auto s_res = db->search_studies(sq);
+        REQUIRE(s_res.is_ok());
+        REQUIRE(s_res.value().size() == 1);
+        CHECK(s_res.value().front().study_uid == "1.2.840.777.1");
+        auto sc_res = db->study_count();
+        REQUIRE(sc_res.is_ok());
+        CHECK(sc_res.value() == 1);
+
+        // 3. Instances table renamed (all instance query & stats helpers must report error)
+        instance_query iq;
+        exec_ext("ALTER TABLE instances RENAME TO instances_gone;");
+        CHECK(db->list_instances("1.2.840.777.1.1").is_err());
+        CHECK(db->search_instances(iq).is_err());
+        CHECK(db->get_file_path("1.2.840.777.1.1.1").is_err());
+        CHECK(db->get_study_files("1.2.840.777.1").is_err());
+        CHECK(db->get_series_files("1.2.840.777.1.1").is_err());
+        CHECK(db->instance_count().is_err());
+        CHECK(db->get_storage_stats().is_err());
+
+        exec_ext("ALTER TABLE instances_gone RENAME TO instances;");
+        auto li_res = db->list_instances("1.2.840.777.1.1");
+        REQUIRE(li_res.is_ok());
+        REQUIRE(li_res.value().size() == 1);
+        auto si_res = db->search_instances(iq);
+        REQUIRE(si_res.is_ok());
+        REQUIRE(si_res.value().size() == 1);
+        auto fp_res = db->get_file_path("1.2.840.777.1.1.1");
+        REQUIRE(fp_res.is_ok());
+        REQUIRE(fp_res.value().has_value());
+        CHECK(*fp_res.value() == "/tmp/fault_slice.dcm");
+        auto sf_res = db->get_study_files("1.2.840.777.1");
+        REQUIRE(sf_res.is_ok());
+        REQUIRE(sf_res.value().size() == 1);
+        auto srf_res = db->get_series_files("1.2.840.777.1.1");
+        REQUIRE(srf_res.is_ok());
+        REQUIRE(srf_res.value().size() == 1);
+        auto ic_res = db->instance_count();
+        REQUIRE(ic_res.is_ok());
+        CHECK(ic_res.value() == 1);
+        auto stats_res = db->get_storage_stats();
+        REQUIRE(stats_res.is_ok());
+        CHECK(stats_res.value().total_instances == 1);
+        CHECK(stats_res.value().total_file_size == 8192);
+
+        REQUIRE(sqlite3_close(ext_db) == SQLITE_OK);
+    }
+
+    std::filesystem::remove_all(base_dir);
+}

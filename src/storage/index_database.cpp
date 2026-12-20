@@ -1312,7 +1312,8 @@ auto index_database::verify_integrity() const -> VoidResult {
     }
 
     std::string result;
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
+    int step_rc = SQLITE_OK;
+    while ((step_rc = sqlite3_step(stmt)) == SQLITE_ROW) {
         result = get_text(stmt, 0);
         if (result != "ok") {
             sqlite3_finalize(stmt);
@@ -1320,6 +1321,15 @@ auto index_database::verify_integrity() const -> VoidResult {
                 -1, kcenon::pacs::compat::format("Integrity check failed: {}", result),
                 "storage");
         }
+    }
+    if (step_rc != SQLITE_DONE) {
+        const std::string err = sqlite3_errmsg(db_);
+        sqlite3_finalize(stmt);
+        return make_error<std::monostate>(
+            database_query_error,
+            kcenon::pacs::compat::format("Failed to execute integrity check: {}",
+                                 err),
+            "storage");
     }
 
     sqlite3_finalize(stmt);
@@ -1508,8 +1518,14 @@ auto index_database::get_storage_stats() const -> Result<storage_stats> {
                     kcenon::pacs::compat::format("Failed to prepare query: {}",
                                          sqlite3_errmsg(reader.db)));
             }
-            if (sqlite3_step(stmt.get()) == SQLITE_ROW) {
+            const int step_rc = sqlite3_step(stmt.get());
+            if (step_rc == SQLITE_ROW) {
                 stats.total_file_size = sqlite3_column_int64(stmt.get(), 0);
+            } else if (step_rc != SQLITE_DONE) {
+                return pacs_error<storage_stats>(
+                    error_codes::database_query_error,
+                    kcenon::pacs::compat::format("Failed to execute query: {}",
+                                         sqlite3_errmsg(reader.db)));
             }
         }
     } else {
@@ -1521,8 +1537,15 @@ auto index_database::get_storage_stats() const -> Result<storage_stats> {
                 kcenon::pacs::compat::format("Failed to prepare query: {}",
                                      sqlite3_errmsg(db_)));
         }
-        if (sqlite3_step(stmt) == SQLITE_ROW) {
+        const int step_rc = sqlite3_step(stmt);
+        if (step_rc == SQLITE_ROW) {
             stats.total_file_size = sqlite3_column_int64(stmt, 0);
+        } else if (step_rc != SQLITE_DONE) {
+            const std::string err = sqlite3_errmsg(db_);
+            sqlite3_finalize(stmt);
+            return pacs_error<storage_stats>(
+                error_codes::database_query_error,
+                kcenon::pacs::compat::format("Failed to execute query: {}", err));
         }
         sqlite3_finalize(stmt);
     }
