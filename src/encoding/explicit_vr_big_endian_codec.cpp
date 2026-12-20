@@ -82,40 +82,58 @@ std::vector<uint8_t> explicit_vr_big_endian_codec::from_big_endian(
 
 std::vector<uint8_t> explicit_vr_big_endian_codec::encode(
     const core::dicom_dataset& dataset) {
-    std::vector<uint8_t> buffer;
-    buffer.reserve(4096);  // Initial capacity
-
+    size_t estimated = 0;
     for (const auto& [tag, element] : dataset) {
-        auto encoded = encode_element(element);
-        buffer.insert(buffer.end(), encoded.begin(), encoded.end());
+        (void)tag;
+        estimated += element.is_sequence() ? 128 : (element.raw_data().size() + 14);
     }
 
+    std::vector<uint8_t> buffer;
+    buffer.reserve(estimated > 4096 ? estimated : 4096);
+    encode_into(buffer, dataset);
     return buffer;
+}
+
+void explicit_vr_big_endian_codec::encode_into(
+    std::vector<uint8_t>& buffer,
+    const core::dicom_dataset& dataset) {
+    for (const auto& [tag, element] : dataset) {
+        (void)tag;
+        encode_element_into(buffer, element);
+    }
 }
 
 std::vector<uint8_t> explicit_vr_big_endian_codec::encode_element(
     const core::dicom_element& element) {
     std::vector<uint8_t> buffer;
+    buffer.reserve(element.is_sequence() ? 128 : (element.raw_data().size() + 14));
+    encode_element_into(buffer, element);
+    return buffer;
+}
 
+void explicit_vr_big_endian_codec::encode_element_into(
+    std::vector<uint8_t>& buffer,
+    const core::dicom_element& element) {
     // Write tag (4 bytes: group + element, big-endian)
     write_be16(buffer, element.tag().group());
     write_be16(buffer, element.tag().element());
 
     // Write VR (2 ASCII characters)
-    auto vr_str = to_string(element.vr());
+    const auto vr_str = to_string(element.vr());
     buffer.push_back(static_cast<uint8_t>(vr_str[0]));
     buffer.push_back(static_cast<uint8_t>(vr_str[1]));
 
     // Handle sequences specially
     if (element.is_sequence()) {
         encode_sequence(buffer, element);
-        return buffer;
+        return;
     }
 
-    // Get padded data and convert to big-endian
-    auto data = element.raw_data();
-    auto be_data = pad_to_even(element.vr(), to_big_endian(element.vr(), data));
-    uint32_t length = static_cast<uint32_t>(be_data.size());
+    // Convert to big-endian and apply even-length padding without extra vector copy
+    const auto data = element.raw_data();
+    auto be_data = to_big_endian(element.vr(), data);
+    const size_t pad = be_data.size() & 1u;
+    const uint32_t length = static_cast<uint32_t>(be_data.size() + pad);
 
     // Write length based on VR type
     if (has_explicit_32bit_length(element.vr())) {
@@ -127,10 +145,11 @@ std::vector<uint8_t> explicit_vr_big_endian_codec::encode_element(
         write_be16(buffer, static_cast<uint16_t>(length));
     }
 
-    // Write value (already byte-swapped)
+    // Write value (already byte-swapped) and optional odd-length padding byte
     buffer.insert(buffer.end(), be_data.begin(), be_data.end());
-
-    return buffer;
+    if (pad != 0) {
+        buffer.push_back(static_cast<uint8_t>(get_vr_info(element.vr()).padding_char));
+    }
 }
 
 void explicit_vr_big_endian_codec::encode_sequence(
@@ -161,14 +180,17 @@ void explicit_vr_big_endian_codec::encode_sequence_item(
     write_be16(buffer, ITEM_GROUP);
     write_be16(buffer, ITEM_TAG_ELEMENT);
 
-    // Encode item content first to determine length
-    auto item_content = encode(item);
+    // Reserve placeholder for 4-byte item length and append directly
+    const size_t length_pos = buffer.size();
+    write_be32(buffer, 0);
 
-    // Write item length (big-endian)
-    write_be32(buffer, static_cast<uint32_t>(item_content.size()));
+    encode_into(buffer, item);
 
-    // Write item content
-    buffer.insert(buffer.end(), item_content.begin(), item_content.end());
+    const uint32_t item_length = static_cast<uint32_t>(buffer.size() - (length_pos + 4));
+    buffer[length_pos] = static_cast<uint8_t>((item_length >> 24) & 0xFF);
+    buffer[length_pos + 1] = static_cast<uint8_t>((item_length >> 16) & 0xFF);
+    buffer[length_pos + 2] = static_cast<uint8_t>((item_length >> 8) & 0xFF);
+    buffer[length_pos + 3] = static_cast<uint8_t>(item_length & 0xFF);
 }
 
 // ============================================================================

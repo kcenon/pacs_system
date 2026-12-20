@@ -8,6 +8,7 @@
  */
 
 #include "kcenon/pacs/network/detail/dimse_framing.h"
+#include "kcenon/pacs/network/pdu_buffer_pool.h"
 #include "kcenon/pacs/network/pdu_encoder.h"
 
 #include <algorithm>
@@ -22,6 +23,17 @@ using kcenon::pacs::error_info;
 using kcenon::pacs::error_codes::pdu_decoding_error;
 using kcenon::pacs::error_codes::pdu_encoding_error;
 
+constexpr std::size_t kMaxPooledBufferRetention = 4 * 1024 * 1024;
+
+struct pooled_buffer_cap_guard {
+    std::vector<uint8_t>& vec;
+    ~pooled_buffer_cap_guard() {
+        if (vec.capacity() > kMaxPooledBufferRetention) {
+            std::vector<uint8_t>{}.swap(vec);
+        }
+    }
+};
+
 /// Append @p data to @p out as PDVs of at most @p fragment_size bytes, one
 /// P-DATA-TF PDU each; an empty @p data still yields one (empty) last PDV
 void append_fragments(std::vector<uint8_t>& out,
@@ -33,12 +45,8 @@ void append_fragments(std::vector<uint8_t>& out,
     do {
         const std::size_t length = (std::min)(fragment_size, data.size() - offset);
         const bool is_last = offset + length == data.size();
-        presentation_data_value pdv(
-            context_id, is_command, is_last,
-            std::vector<uint8_t>(data.begin() + static_cast<std::ptrdiff_t>(offset),
-                                 data.begin() + static_cast<std::ptrdiff_t>(offset + length)));
-        const auto pdu = pdu_encoder::encode_p_data_tf(pdv);
-        out.insert(out.end(), pdu.begin(), pdu.end());
+        pdu_encoder::append_p_data_tf(
+            out, context_id, is_command, is_last, data.subspan(offset, length));
         offset += length;
     } while (offset < data.size());
 }
@@ -65,18 +73,35 @@ kcenon::pacs::Result<std::vector<uint8_t>> encode_dimse_pdus(
             " leaves no room for PDV data", "network"};
     }
 
-    auto encoded = dimse::dimse_message::encode(msg, transfer_syntax);
+    auto cmd_buf = pdu_buffer_pool::get().acquire_buffer();
+    auto ds_buf = pdu_buffer_pool::get().acquire_buffer();
+    pooled_buffer_cap_guard cmd_guard{cmd_buf->vector()};
+    pooled_buffer_cap_guard ds_guard{ds_buf->vector()};
+
+    auto encoded = dimse::dimse_message::encode_into(
+        msg, transfer_syntax, cmd_buf->vector(), ds_buf->vector());
     if (encoded.is_err()) {
         return error_info{pdu_encoding_error,
             "Cannot encode DIMSE message: " + encoded.error().message, "network"};
     }
-    const auto& [command, dataset] = encoded.value();
+    const auto& command = cmd_buf->vector();
+    const auto& dataset = ds_buf->vector();
 
     const std::size_t fragment_size = peer_max_pdu_length == 0
         ? unlimited_peer_fragment_size
         : peer_max_pdu_length - pdv_overhead;
 
+    const std::size_t cmd_frags = command.empty()
+        ? 1
+        : (command.size() + fragment_size - 1) / fragment_size;
+    const std::size_t ds_frags = msg.has_dataset()
+        ? (dataset.empty() ? 1 : (dataset.size() + fragment_size - 1) / fragment_size)
+        : 0;
+    constexpr std::size_t kPDataTfPerFragmentOverhead = 12;
+
     std::vector<uint8_t> out;
+    out.reserve(command.size() + (msg.has_dataset() ? dataset.size() : 0) +
+                (cmd_frags + ds_frags) * kPDataTfPerFragmentOverhead);
     append_fragments(out, context_id, true, command, fragment_size);
     if (msg.has_dataset()) {
         append_fragments(out, context_id, false, dataset, fragment_size);
@@ -93,41 +118,54 @@ dimse_assembler::dimse_assembler(transfer_syntax_lookup lookup)
 
 kcenon::pacs::Result<std::optional<dimse_assembler::message>> dimse_assembler::add(
     presentation_data_value pdv) {
+    return add_fragment(pdv.context_id, pdv.is_command, pdv.is_last, pdv.data);
+}
 
-    if (context_id_ && *context_id_ != pdv.context_id) {
+kcenon::pacs::Result<std::optional<dimse_assembler::message>>
+dimse_assembler::add_fragment(uint8_t context_id,
+                              bool is_command,
+                              bool is_last,
+                              std::span<const uint8_t> data) {
+
+    if (context_id_ && *context_id_ != context_id) {
         return protocol_error(
-            "PDV on presentation context " + std::to_string(pdv.context_id) +
+            "PDV on presentation context " + std::to_string(context_id) +
             " inside a message on context " + std::to_string(*context_id_));
     }
 
     if (!context_id_) {
         std::optional<encoding::transfer_syntax> ts;
         if (lookup_) {
-            ts = lookup_(pdv.context_id);
+            ts = lookup_(context_id);
         }
         if (!ts) {
             return protocol_error(
-                "PDV on presentation context " + std::to_string(pdv.context_id) +
+                "PDV on presentation context " + std::to_string(context_id) +
                 ", which was not accepted");
         }
-        context_id_ = pdv.context_id;
+        context_id_ = context_id;
         transfer_syntax_ = std::move(ts);
     }
 
-    if (pdv.is_command) {
+    if (is_command) {
         if (command_only_) {
             return protocol_error("Command fragment after the command set ended");
         }
-        if (pdv.data.size() > max_command_set_length - command_.size()) {
+        if (data.size() > max_command_set_length - command_.size()) {
             return protocol_error("Command set exceeds " +
                 std::to_string(max_command_set_length) + " bytes");
         }
-        command_.insert(command_.end(), pdv.data.begin(), pdv.data.end());
-        if (!pdv.is_last) {
-            return std::optional<message>{};
+
+        std::span<const uint8_t> cmd_span = data;
+        if (!is_last || !command_.empty()) {
+            command_.insert(command_.end(), data.begin(), data.end());
+            if (!is_last) {
+                return std::optional<message>{};
+            }
+            cmd_span = command_;
         }
 
-        auto decoded = dimse::dimse_message::decode(command_, {}, *transfer_syntax_);
+        auto decoded = dimse::dimse_message::decode(cmd_span, {}, *transfer_syntax_);
         if (decoded.is_err()) {
             return protocol_error("Cannot decode command set: " + decoded.error().message);
         }
@@ -138,7 +176,7 @@ kcenon::pacs::Result<std::optional<dimse_assembler::message>> dimse_assembler::a
             reset();
             return std::optional<message>{std::move(completed)};
         }
-        // A data set follows on the same presentation context
+        // A data set follows on the same presentation context; cache parsed command
         command_only_ = std::move(decoded.value());
         return std::optional<message>{};
     }
@@ -148,12 +186,13 @@ kcenon::pacs::Result<std::optional<dimse_assembler::message>> dimse_assembler::a
             ? "Data set fragment before any command fragment"
             : "Data set fragment before the command set ended");
     }
-    dataset_.insert(dataset_.end(), pdv.data.begin(), pdv.data.end());
-    if (!pdv.is_last) {
+    dataset_.insert(dataset_.end(), data.begin(), data.end());
+    if (!is_last) {
         return std::optional<message>{};
     }
 
-    auto decoded = dimse::dimse_message::decode(command_, dataset_, *transfer_syntax_);
+    auto decoded = dimse::dimse_message::decode_dataset(
+        std::move(*command_only_), dataset_, *transfer_syntax_);
     if (decoded.is_err()) {
         return protocol_error("Cannot decode DIMSE message: " + decoded.error().message);
     }

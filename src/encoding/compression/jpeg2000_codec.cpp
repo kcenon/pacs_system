@@ -11,6 +11,81 @@
 
 #ifdef PACS_WITH_JPEG2000_CODEC
 #include <openjpeg.h>
+
+namespace kcenon::pacs::encoding::compression {
+namespace {
+void configure_openjpeg_threads(opj_codec_t* codec) {
+    if (opj_has_thread_support()) {
+        const int hw = opj_get_num_cpus();
+        const int threads = (std::clamp)(hw > 0 ? hw : 1, 1, 8);
+        if (threads > 1) {
+            (void)opj_codec_set_threads(codec, threads);
+        }
+    }
+}
+
+void copy_to_opj_component_8u(const uint8_t* src, size_t pixel_count, size_t stride, OPJ_INT32* dst) {
+    if (stride == 1) {
+        for (size_t i = 0; i < pixel_count; ++i) {
+            dst[i] = static_cast<OPJ_INT32>(src[i]);
+        }
+    } else {
+        for (size_t i = 0; i < pixel_count; ++i) {
+            dst[i] = static_cast<OPJ_INT32>(src[i * stride]);
+        }
+    }
+}
+
+void copy_to_opj_component_8s(const uint8_t* src, size_t pixel_count, size_t stride, OPJ_INT32* dst) {
+    if (stride == 1) {
+        for (size_t i = 0; i < pixel_count; ++i) {
+            dst[i] = static_cast<OPJ_INT32>(static_cast<int8_t>(src[i]));
+        }
+    } else {
+        for (size_t i = 0; i < pixel_count; ++i) {
+            dst[i] = static_cast<OPJ_INT32>(static_cast<int8_t>(src[i * stride]));
+        }
+    }
+}
+
+void copy_to_opj_component_16u(const uint8_t* src, size_t pixel_count, size_t stride_bytes, OPJ_INT32* dst) {
+    for (size_t i = 0; i < pixel_count; ++i) {
+        const uint8_t* p = src + i * stride_bytes;
+        const uint16_t raw = static_cast<uint16_t>(p[0]) | (static_cast<uint16_t>(p[1]) << 8);
+        dst[i] = static_cast<OPJ_INT32>(raw);
+    }
+}
+
+void copy_to_opj_component_16s(const uint8_t* src, size_t pixel_count, size_t stride_bytes, OPJ_INT32* dst) {
+    for (size_t i = 0; i < pixel_count; ++i) {
+        const uint8_t* p = src + i * stride_bytes;
+        const uint16_t raw = static_cast<uint16_t>(p[0]) | (static_cast<uint16_t>(p[1]) << 8);
+        dst[i] = static_cast<OPJ_INT32>(static_cast<int16_t>(raw));
+    }
+}
+
+void copy_from_opj_component_8(const OPJ_INT32* src, size_t pixel_count, size_t stride, uint8_t* dst) {
+    if (stride == 1) {
+        for (size_t i = 0; i < pixel_count; ++i) {
+            dst[i] = static_cast<uint8_t>(src[i] & 0xFF);
+        }
+    } else {
+        for (size_t i = 0; i < pixel_count; ++i) {
+            dst[i * stride] = static_cast<uint8_t>(src[i] & 0xFF);
+        }
+    }
+}
+
+void copy_from_opj_component_16(const OPJ_INT32* src, size_t pixel_count, size_t stride_bytes, uint8_t* dst) {
+    for (size_t i = 0; i < pixel_count; ++i) {
+        const OPJ_INT32 value = src[i];
+        uint8_t* p = dst + i * stride_bytes;
+        p[0] = static_cast<uint8_t>(value & 0xFF);
+        p[1] = static_cast<uint8_t>((value >> 8) & 0xFF);
+    }
+}
+}  // namespace
+}  // namespace kcenon::pacs::encoding::compression
 #endif
 
 namespace kcenon::pacs::encoding::compression {
@@ -280,42 +355,40 @@ public:
         image->x1 = params.width;
         image->y1 = params.height;
 
-        // Copy pixel data to image components
-        size_t bytes_per_sample = (params.bits_allocated + 7) / 8;
-        size_t pixel_count = static_cast<size_t>(params.width) * params.height;
+        // Copy pixel data to image components (format branches hoisted outside pixel loop)
+        const size_t bytes_per_sample = (params.bits_allocated + 7) / 8;
+        const size_t pixel_count = static_cast<size_t>(params.width) * params.height;
+        const size_t required_bytes = pixel_count * params.samples_per_pixel * bytes_per_sample;
+        if (pixel_data.size() < required_bytes) {
+            opj_image_destroy(image);
+            return kcenon::pacs::pacs_error<compression_result>(
+                kcenon::pacs::error_codes::decompression_error, "Pixel data buffer too small");
+        }
+
+        const bool interleaved = (params.planar_configuration == 0);
+        const bool is_signed = params.is_signed();
+        const size_t stride_samples = interleaved ? params.samples_per_pixel : 1;
+        const size_t stride_bytes = stride_samples * bytes_per_sample;
 
         for (uint16_t c = 0; c < params.samples_per_pixel; ++c) {
+            const size_t comp_offset = interleaved
+                ? static_cast<size_t>(c) * bytes_per_sample
+                : static_cast<size_t>(c) * pixel_count * bytes_per_sample;
+            const uint8_t* src = pixel_data.data() + comp_offset;
             OPJ_INT32* comp_data = image->comps[c].data;
 
-            for (size_t i = 0; i < pixel_count; ++i) {
-                size_t src_idx;
-                if (params.planar_configuration == 0) {
-                    // Interleaved: R0G0B0R1G1B1...
-                    src_idx = (i * params.samples_per_pixel + c) * bytes_per_sample;
+            if (bytes_per_sample == 1) {
+                if (is_signed) {
+                    copy_to_opj_component_8s(src, pixel_count, stride_bytes, comp_data);
                 } else {
-                    // Planar: RRR...GGG...BBB...
-                    src_idx = (c * pixel_count + i) * bytes_per_sample;
+                    copy_to_opj_component_8u(src, pixel_count, stride_bytes, comp_data);
                 }
-
-                if (src_idx + bytes_per_sample > pixel_data.size()) {
-                    opj_image_destroy(image);
-                    return kcenon::pacs::pacs_error<compression_result>(kcenon::pacs::error_codes::decompression_error, "Pixel data buffer too small");
-                }
-
-                OPJ_INT32 value = 0;
-                if (bytes_per_sample == 1) {
-                    value = params.is_signed()
-                                ? static_cast<OPJ_INT32>(static_cast<int8_t>(pixel_data[src_idx]))
-                                : static_cast<OPJ_INT32>(pixel_data[src_idx]);
+            } else {
+                if (is_signed) {
+                    copy_to_opj_component_16s(src, pixel_count, stride_bytes, comp_data);
                 } else {
-                    // 16-bit (little-endian)
-                    uint16_t raw = static_cast<uint16_t>(pixel_data[src_idx]) |
-                                   (static_cast<uint16_t>(pixel_data[src_idx + 1]) << 8);
-                    value = params.is_signed()
-                                ? static_cast<OPJ_INT32>(static_cast<int16_t>(raw))
-                                : static_cast<OPJ_INT32>(raw);
+                    copy_to_opj_component_16u(src, pixel_count, stride_bytes, comp_data);
                 }
-                comp_data[i] = value;
             }
         }
 
@@ -363,6 +436,7 @@ public:
             opj_image_destroy(image);
             return kcenon::pacs::pacs_error<compression_result>(kcenon::pacs::error_codes::decompression_error, "Failed to setup OpenJPEG encoder: " + error_msg);
         }
+        configure_openjpeg_threads(codec);
 
         // Create output stream
         opj_output_buffer output_buf;
@@ -451,6 +525,7 @@ public:
             opj_destroy_codec(codec);
             return kcenon::pacs::pacs_error<compression_result>(kcenon::pacs::error_codes::decompression_error, "Failed to setup OpenJPEG decoder: " + error_msg);
         }
+        configure_openjpeg_threads(codec);
 
         // Create input stream
         opj_memory_stream input_stream;
@@ -540,21 +615,16 @@ public:
 
         std::vector<uint8_t> output_data(total_size);
 
-        // Copy decoded data to output buffer (interleaved format)
+        // Copy decoded data to output buffer (interleaved format, branch hoisted outside loop)
+        const size_t stride_bytes =
+            static_cast<size_t>(output_params.samples_per_pixel) * bytes_per_sample;
         for (OPJ_UINT32 c = 0; c < image->numcomps; ++c) {
             const OPJ_INT32* comp_data = image->comps[c].data;
-
-            for (size_t i = 0; i < pixel_count; ++i) {
-                size_t dst_idx = (i * output_params.samples_per_pixel + c) * bytes_per_sample;
-                OPJ_INT32 value = comp_data[i];
-
-                if (bytes_per_sample == 1) {
-                    output_data[dst_idx] = static_cast<uint8_t>(value & 0xFF);
-                } else {
-                    // 16-bit little-endian
-                    output_data[dst_idx] = static_cast<uint8_t>(value & 0xFF);
-                    output_data[dst_idx + 1] = static_cast<uint8_t>((value >> 8) & 0xFF);
-                }
+            uint8_t* dst = output_data.data() + static_cast<size_t>(c) * bytes_per_sample;
+            if (bytes_per_sample == 1) {
+                copy_from_opj_component_8(comp_data, pixel_count, stride_bytes, dst);
+            } else {
+                copy_from_opj_component_16(comp_data, pixel_count, stride_bytes, dst);
             }
         }
 

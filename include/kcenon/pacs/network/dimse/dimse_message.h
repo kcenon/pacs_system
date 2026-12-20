@@ -503,6 +503,21 @@ public:
         -> dimse_result<encoded_message>;
 
     /**
+     * @brief Encode the DIMSE message into caller-supplied buffers
+     * @param msg The message to encode
+     * @param dataset_ts The transfer syntax for the data set
+     * @param command_out Output buffer filled with Implicit VR LE command bytes
+     * @param dataset_out Output buffer filled with encoded data set bytes
+     * @return Success or error if encoding fails
+     */
+    [[nodiscard]] static auto encode_into(
+        const dimse_message& msg,
+        const encoding::transfer_syntax& dataset_ts,
+        std::vector<uint8_t>& command_out,
+        std::vector<uint8_t>& dataset_out)
+        -> dimse_result<std::monostate>;
+
+    /**
      * @brief Decode a DIMSE message from bytes
      * @param command_data The encoded command set (Implicit VR LE)
      * @param dataset_data The encoded data set (per transfer syntax)
@@ -511,6 +526,19 @@ public:
      */
     [[nodiscard]] static auto decode(
         std::span<const uint8_t> command_data,
+        std::span<const uint8_t> dataset_data,
+        const encoding::transfer_syntax& dataset_ts)
+        -> dimse_result<dimse_message>;
+
+    /**
+     * @brief Attach and decode the dataset onto an already-decoded command message
+     * @param command_msg Previously decoded command-only message
+     * @param dataset_data The encoded data set (per transfer syntax)
+     * @param dataset_ts The transfer syntax of the data set
+     * @return The complete decoded message or an error
+     */
+    [[nodiscard]] static auto decode_dataset(
+        dimse_message command_msg,
         std::span<const uint8_t> dataset_data,
         const encoding::transfer_syntax& dataset_ts)
         -> dimse_result<dimse_message>;

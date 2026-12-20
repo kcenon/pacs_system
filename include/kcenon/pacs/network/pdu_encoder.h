@@ -14,6 +14,7 @@
 #include "pdu_types.h"
 
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace kcenon::pacs::network {
@@ -147,6 +148,20 @@ public:
      */
     [[nodiscard]] static std::vector<uint8_t> encode_p_data_tf(
         const presentation_data_value& pdv);
+
+    /**
+     * @brief Appends a single PDV framed as a P-DATA-TF PDU into an output buffer.
+     * @param buffer Destination byte buffer to append to
+     * @param context_id Presentation Context ID
+     * @param is_command true if Command fragment, false if Data fragment
+     * @param is_last true if last fragment of message/dataset
+     * @param data PDV payload bytes
+     */
+    static void append_p_data_tf(std::vector<uint8_t>& buffer,
+                                   uint8_t context_id,
+                                   bool is_command,
+                                   bool is_last,
+                                   std::span<const uint8_t> data);
 
     /// @}
 

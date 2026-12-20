@@ -7,13 +7,19 @@
 
 #include <kcenon/pacs/storage/index_database.h>
 
+#include "../../src/storage/sqlite_statement_cache.h"
+
 #include <catch2/catch_test_macros.hpp>
 #include <kcenon/pacs/compat/format.h>
+#include <sqlite3.h>
 
 #include <algorithm>
+#include <atomic>
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <thread>
+#include <vector>
 
 using namespace kcenon::pacs::storage;
 
@@ -2258,4 +2264,305 @@ TEST_CASE("index_database: file-based database with WAL mode",
     std::filesystem::remove(test_path);
     std::filesystem::remove(test_path + "-wal");
     std::filesystem::remove(test_path + "-shm");
+}
+
+TEST_CASE("sqlite_statement_cache: LRU eviction, SQLITE_STATIC reset, and hit tracking",
+          "[storage][database][cache]") {
+    sqlite3* db = nullptr;
+    REQUIRE(sqlite3_open(":memory:", &db) == SQLITE_OK);
+    REQUIRE(sqlite3_exec(db, "CREATE TABLE items (id INTEGER PRIMARY KEY, val TEXT);",
+                         nullptr, nullptr, nullptr) == SQLITE_OK);
+
+    {
+        kcenon::pacs::storage::detail::sqlite_statement_cache cache(db, 2);
+        constexpr std::string_view kInsert = "INSERT INTO items (id, val) VALUES (?, ?);";
+
+        {
+            std::string key = "alpha";
+            auto [stmt, rc] = cache.acquire(kInsert);
+            REQUIRE(rc == SQLITE_OK);
+            REQUIRE(static_cast<bool>(stmt));
+            stmt.bind_int(1, 1);
+            stmt.bind_text_static(2, key);
+            REQUIRE(sqlite3_step(stmt.get()) == SQLITE_DONE);
+        }
+        CHECK(cache.misses() == 1);
+        CHECK(cache.hits() == 0);
+        CHECK(cache.size() == 1);
+
+        // Second execution hits cache; omit parameter 2 binding to verify
+        // sqlite3_clear_bindings cleared the prior SQLITE_STATIC pointer.
+        {
+            auto [stmt, rc] = cache.acquire(kInsert);
+            REQUIRE(rc == SQLITE_OK);
+            stmt.bind_int(1, 2);
+            REQUIRE(sqlite3_step(stmt.get()) == SQLITE_DONE);
+        }
+        CHECK(cache.hits() == 1);
+
+        // Verify row 2 stored NULL for val (not stale 'alpha')
+        {
+            auto [stmt, rc] = cache.acquire("SELECT val FROM items WHERE id = 2;");
+            REQUIRE(rc == SQLITE_OK);
+            REQUIRE(sqlite3_step(stmt.get()) == SQLITE_ROW);
+            CHECK(sqlite3_column_type(stmt.get(), 0) == SQLITE_NULL);
+        }
+
+        // Trigger LRU eviction with a third distinct statement (max_entries = 2)
+        {
+            auto [stmt, rc] = cache.acquire("SELECT COUNT(*) FROM items;");
+            REQUIRE(rc == SQLITE_OK);
+            REQUIRE(sqlite3_step(stmt.get()) == SQLITE_ROW);
+            CHECK(sqlite3_column_int(stmt.get(), 0) == 2);
+        }
+        CHECK(cache.size() == 2);
+
+        cache.finalize_all();
+        CHECK(cache.size() == 0);
+    }
+
+    CHECK(sqlite3_close(db) == SQLITE_OK);
+}
+
+TEST_CASE("index_database: explicit transactions, modality update, and concurrent WAL reads",
+          "[storage][database][concurrency]") {
+    const auto base_dir =
+        std::filesystem::temp_directory_path() / "pacs_test_wal_pool_stress";
+    std::filesystem::remove_all(base_dir);
+    std::filesystem::create_directories(base_dir);
+    const auto db_path = (base_dir / "index.sqlite").string();
+
+    {
+        index_config config;
+        config.wal_mode = true;
+        config.busy_timeout_ms = 5000;
+        config.read_pool_size = 4;
+
+        auto open_res = index_database::open(db_path, config);
+        REQUIRE(open_res.is_ok());
+        auto db = std::move(open_res.value());
+
+        // Transaction commit and rollback semantics
+        REQUIRE(db->begin_transaction().is_ok());
+        CHECK(db->in_transaction());
+        auto p_rollback = db->upsert_patient("ROLLED_BACK", "Rollback^Pat");
+        REQUIRE(p_rollback.is_ok());
+        CHECK(db->find_patient("ROLLED_BACK").has_value());  // Visible in writer tx
+        REQUIRE(db->rollback().is_ok());
+        CHECK_FALSE(db->in_transaction());
+        CHECK_FALSE(db->find_patient("ROLLED_BACK").has_value());
+
+        // Committed transaction + modality transition update
+        REQUIRE(db->begin_transaction().is_ok());
+        auto pat_pk = db->upsert_patient("PAT_WAL", "WAL^Patient", "19800101", "M");
+        REQUIRE(pat_pk.is_ok());
+        auto st_pk = db->upsert_study(pat_pk.value(), "1.2.840.555.1", "ST1");
+        REQUIRE(st_pk.is_ok());
+        auto sr_pk = db->upsert_series(st_pk.value(), "1.2.840.555.1.1", "MR");
+        REQUIRE(sr_pk.is_ok());
+        auto sr_pk2 = db->upsert_series(st_pk.value(), "1.2.840.555.1.1", "CT");
+        REQUIRE(sr_pk2.is_ok());
+        for (int i = 0; i < 20; ++i) {
+            auto inst = db->upsert_instance(
+                sr_pk2.value(), "1.2.840.555.1.1." + std::to_string(i),
+                "1.2.840.10008.5.1.4.1.1.2", "/tmp/slice_" + std::to_string(i) + ".dcm",
+                4096);
+            REQUIRE(inst.is_ok());
+        }
+        REQUIRE(db->commit().is_ok());
+
+        auto st_rec = db->find_study("1.2.840.555.1");
+        REQUIRE(st_rec.has_value());
+        CHECK(st_rec->modalities_in_study == "CT");
+
+        // Concurrent WAL readers + concurrent writer inside transactions
+        std::atomic<bool> start{false};
+        std::atomic<bool> stop_writer{false};
+        std::atomic<size_t> write_failures{0};
+        std::atomic<size_t> read_successes{0};
+
+        std::thread writer([&]() {
+            while (!start.load(std::memory_order_acquire)) {
+                std::this_thread::yield();
+            }
+            for (int iter = 0; iter < 30; ++iter) {
+                if (db->begin_transaction().is_err()) {
+                    write_failures.fetch_add(1, std::memory_order_relaxed);
+                    continue;
+                }
+                auto in_res = db->upsert_instance(
+                    sr_pk2.value(),
+                    "1.2.840.555.1.1." + std::to_string(100 + iter),
+                    "1.2.840.10008.5.1.4.1.1.2",
+                    "/tmp/extra_" + std::to_string(iter) + ".dcm", 2048);
+                if (in_res.is_err() || db->commit().is_err()) {
+                    write_failures.fetch_add(1, std::memory_order_relaxed);
+                }
+            }
+            stop_writer.store(true, std::memory_order_release);
+        });
+
+        std::vector<std::thread> readers;
+        for (int r = 0; r < 6; ++r) {
+            readers.emplace_back([&, r]() {
+                while (!start.load(std::memory_order_acquire)) {
+                    std::this_thread::yield();
+                }
+                study_query q;
+                q.limit = 10;
+                for (int i = 0; i < 80; ++i) {
+                    auto fi = db->find_instance(
+                        "1.2.840.555.1.1." + std::to_string((r + i) % 20));
+                    auto ss = db->search_studies(q);
+                    auto cnt = db->instance_count();
+                    if (fi.has_value() && ss.is_ok() && !ss.value().empty() &&
+                        cnt.is_ok() && cnt.value() >= 20) {
+                        read_successes.fetch_add(1, std::memory_order_relaxed);
+                    }
+                }
+            });
+        }
+
+        start.store(true, std::memory_order_release);
+        writer.join();
+        for (auto& rd : readers) {
+            rd.join();
+        }
+
+        CHECK(write_failures.load() == 0);
+        CHECK(read_successes.load() == static_cast<size_t>(6) * 80);
+    }
+
+    std::filesystem::remove_all(base_dir);
+}
+
+TEST_CASE("index_database: schema fault error propagation and statement cache recovery",
+          "[storage][database][fault]") {
+    const auto base_dir =
+        std::filesystem::temp_directory_path() / "pacs_test_schema_fault_recovery";
+    std::filesystem::remove_all(base_dir);
+    std::filesystem::create_directories(base_dir);
+    const auto db_path = (base_dir / "index.sqlite").string();
+
+    {
+        index_config config;
+        config.wal_mode = true;
+        config.busy_timeout_ms = 5000;
+        config.read_pool_size = 4;
+
+        auto open_res = index_database::open(db_path, config);
+        REQUIRE(open_res.is_ok());
+        auto db = std::move(open_res.value());
+
+        auto pat_pk = db->upsert_patient("PAT_FAULT", "Fault^Patient", "19850203", "F");
+        REQUIRE(pat_pk.is_ok());
+        auto st_pk = db->upsert_study(pat_pk.value(), "1.2.840.777.1", "ST_FAULT");
+        REQUIRE(st_pk.is_ok());
+        auto sr_pk = db->upsert_series(st_pk.value(), "1.2.840.777.1.1", "CT");
+        REQUIRE(sr_pk.is_ok());
+        auto in_pk = db->upsert_instance(
+            sr_pk.value(), "1.2.840.777.1.1.1",
+            "1.2.840.10008.5.1.4.1.1.2", "/tmp/fault_slice.dcm", 8192);
+        REQUIRE(in_pk.is_ok());
+
+        // Warm all 4 read_pool slots for patient queries while keeping study/instance queries
+        // cold after schema load (only find_series runs across slots for schema warm-up).
+        patient_query pq;
+        for (int i = 0; i < 4; ++i) {
+            auto p_res = db->search_patients(pq);
+            REQUIRE(p_res.is_ok());
+            REQUIRE(p_res.value().size() == 1);
+            auto pc_res = db->patient_count();
+            REQUIRE(pc_res.is_ok());
+            REQUIRE(pc_res.value() == 1);
+            CHECK(db->find_series("1.2.840.777.1.1").has_value());
+        }
+
+        sqlite3* ext_db = nullptr;
+        REQUIRE(sqlite3_open_v2(db_path.c_str(), &ext_db,
+                                SQLITE_OPEN_READWRITE | SQLITE_OPEN_URI,
+                                nullptr) == SQLITE_OK);
+        (void)sqlite3_busy_timeout(ext_db, 5000);
+
+        auto exec_ext = [&](const char* sql) {
+            char* err = nullptr;
+            const int rc = sqlite3_exec(ext_db, sql, nullptr, nullptr, &err);
+            if (err != nullptr) {
+                INFO("SQLite error: " << err);
+                sqlite3_free(err);
+            }
+            REQUIRE(rc == SQLITE_OK);
+        };
+
+        // 1. Patients table renamed (hits primed statement cache on read_pool slots)
+        exec_ext("ALTER TABLE patients RENAME TO patients_gone;");
+        CHECK(db->search_patients(pq).is_err());
+        CHECK(db->patient_count().is_err());
+
+        exec_ext("ALTER TABLE patients_gone RENAME TO patients;");
+        for (int i = 0; i < 4; ++i) {
+            auto p_res = db->search_patients(pq);
+            REQUIRE(p_res.is_ok());
+            REQUIRE(p_res.value().size() == 1);
+            CHECK(p_res.value().front().patient_id == "PAT_FAULT");
+            auto pc_res = db->patient_count();
+            REQUIRE(pc_res.is_ok());
+            CHECK(pc_res.value() == 1);
+        }
+
+        // 2. Studies table renamed (unprimed queries on schema-loaded pool slots)
+        study_query sq;
+        exec_ext("ALTER TABLE studies RENAME TO studies_gone;");
+        CHECK(db->search_studies(sq).is_err());
+        CHECK(db->study_count().is_err());
+
+        exec_ext("ALTER TABLE studies_gone RENAME TO studies;");
+        auto s_res = db->search_studies(sq);
+        REQUIRE(s_res.is_ok());
+        REQUIRE(s_res.value().size() == 1);
+        CHECK(s_res.value().front().study_uid == "1.2.840.777.1");
+        auto sc_res = db->study_count();
+        REQUIRE(sc_res.is_ok());
+        CHECK(sc_res.value() == 1);
+
+        // 3. Instances table renamed (all instance query & stats helpers must report error)
+        instance_query iq;
+        exec_ext("ALTER TABLE instances RENAME TO instances_gone;");
+        CHECK(db->list_instances("1.2.840.777.1.1").is_err());
+        CHECK(db->search_instances(iq).is_err());
+        CHECK(db->get_file_path("1.2.840.777.1.1.1").is_err());
+        CHECK(db->get_study_files("1.2.840.777.1").is_err());
+        CHECK(db->get_series_files("1.2.840.777.1.1").is_err());
+        CHECK(db->instance_count().is_err());
+        CHECK(db->get_storage_stats().is_err());
+
+        exec_ext("ALTER TABLE instances_gone RENAME TO instances;");
+        auto li_res = db->list_instances("1.2.840.777.1.1");
+        REQUIRE(li_res.is_ok());
+        REQUIRE(li_res.value().size() == 1);
+        auto si_res = db->search_instances(iq);
+        REQUIRE(si_res.is_ok());
+        REQUIRE(si_res.value().size() == 1);
+        auto fp_res = db->get_file_path("1.2.840.777.1.1.1");
+        REQUIRE(fp_res.is_ok());
+        REQUIRE(fp_res.value().has_value());
+        CHECK(*fp_res.value() == "/tmp/fault_slice.dcm");
+        auto sf_res = db->get_study_files("1.2.840.777.1");
+        REQUIRE(sf_res.is_ok());
+        REQUIRE(sf_res.value().size() == 1);
+        auto srf_res = db->get_series_files("1.2.840.777.1.1");
+        REQUIRE(srf_res.is_ok());
+        REQUIRE(srf_res.value().size() == 1);
+        auto ic_res = db->instance_count();
+        REQUIRE(ic_res.is_ok());
+        CHECK(ic_res.value() == 1);
+        auto stats_res = db->get_storage_stats();
+        REQUIRE(stats_res.is_ok());
+        CHECK(stats_res.value().total_instances == 1);
+        CHECK(stats_res.value().total_file_size == 8192);
+
+        REQUIRE(sqlite3_close(ext_db) == SQLITE_OK);
+    }
+
+    std::filesystem::remove_all(base_dir);
 }
