@@ -1,7 +1,7 @@
 ---
 doc_id: "PAC-PERF-003"
 doc_title: "Performance Baseline for Thread Migration"
-doc_version: "0.2.0"
+doc_version: "0.3.0"
 doc_date: "2026-12-20"
 doc_status: "Released"
 project: "pacs_system"
@@ -251,6 +251,31 @@ Measured out-of-tree on macOS ARM64 (AppleClang 21.0.0, Release `-O3 -DNDEBUG -s
 - **#1367 (Dictionary / Codec Hot Paths)**: Lock-free lookup table for immutable PS3.6 standard dictionary tags in `dicom_dictionary::find`, direct `vr_type` cast in `decode_implicit_vr_le`, stack `std::array<uint8_t, 128>` + bounds-clamped bulk `insert` in `rle_codec`, and bounded `opj_codec_set_threads` with hoisted per-pixel format loops in `jpeg2000_codec`.
 - **#1368 (SQLite Statement Caching & WAL Pooling)**: `sqlite3_busy_timeout` configuration, per-connection thread-safe `sqlite_statement_cache` LRU with `SQLITE_STATIC` bindings and RAII `sqlite3_clear_bindings` reset, bounded WAL read-only connection pool (`SQLITE_OPEN_READONLY | SQLITE_OPEN_URI | SQLITE_OPEN_NOMUTEX`), single-transaction batching in `instance_archive`, and skip of redundant `update_modalities_in_study` updates across unchanged series.
 
+### Post-Tier-4 / `thread_system` P0-P3 (`1e025c97`) Re-measurement
+
+Clean Release (`-O3 -DNDEBUG -std=c++20`) re-measurement after updating all Tier 0-4 dependencies (`common_system` `31978e90`, `thread_system` `1e025c97`, `container_system` `6d315e3e`, `logger_system` `aa67751e`, `database_system` `720ddf57`, `monitoring_system` `d6a8a073`, `network_system` `6cfb13a4`) and switching `thread_pool_adapter` and `executor_adapter` to `kcenon::thread::make_callable_job`:
+
+| Benchmark | Pre-Optimization (`origin/main`) | Post-Tier-4 (`HEAD`, `1e025c97`) | Speedup | Notes |
+|-----------|----------------------------------|----------------------------------|---------|-------|
+| `dimse_encode_explicit_1mb` | 125.188 us | 24.960 us | 5.02x | #1366 zero-copy `encode_into` |
+| `dimse_encode_pdus_1mb` | 250.534 us | 52.326 us | 4.79x | #1366 `pdu_buffer_pool` + direct append |
+| `dimse_reassemble_1mb` | 162.953 us | 155.841 us | 1.05x | #1366 PDU decode + reassembly |
+| `file_storage_store_512kb` | 312.486 us | 316.892 us | 0.99x | APFS write variance |
+| `file_storage_retrieve_512kb` | 68.608 us | 51.571 us | 1.33x | #1366 move return |
+| `c_echo_single_eps` (`thread_performance_benchmarks`) | 42,442.7 echo/s | 156,891 echo/s | 3.70x | 0.005416 ms mean latency |
+| `c_echo_sustained_mps` (`thread_performance_benchmarks`) | 191,364 msg/s | 177,996 msg/s | 0.93x | Sustained 10s loop |
+| `dict_find_20tags_single` | 0.376 us | 0.073 us | 5.15x | #1367 lock-free standard table |
+| `dict_find_8threads_total_ms` (8T x 50K x 20 lookups) | 564,255.875 us (14.178 Mlookups/s) | 8,900.750 us (898.801 Mlookups/s) | 63.39x | #1367 lock-free standard table |
+| `dicom_file_from_bytes_implicit_vr` | 18.524 us | 16.922 us | 1.09x | #1367 direct VR cast |
+| `rle_encode_512x512_16b` | 351.631 us | 312.496 us | 1.13x | #1367 stack literal buffer |
+| `rle_decode_512x512_16b` | 457.042 us | 135.711 us | 3.37x | #1367 bulk insert decode |
+| `jp2k_lossless_encode_1024x1024_16b` | 36,513.417 us | 10,140.442 us | 3.60x | #1367 bounded OpenJPEG threads |
+| `jp2k_lossless_decode_1024x1024_16b` | 34,341.650 us | 9,417.250 us | 3.65x | #1367 bounded OpenJPEG threads |
+| `archive_200_instances_mean_us` | 611.464 us (1,635.419 inst/s) | 430.729 us (2,321.647 inst/s) | 1.42x | #1368 single-tx batch + cache |
+| `sqlite_wal_8r_1w_total_us` (8 readers + 1 writer) | 396,771.042 us (6,048.829 queries/s) | 365,038.667 us (6,574.646 queries/s) | 1.09x | #1368 WAL read pool |
+| `thread_pool_adapter_4k_tasks_us` (`make_callable_job`) | N/A (new metric) | 2,288.417 us (1,747.933 Ktasks/s) | -- | 4,000 tasks across 4 workers |
+| `executor_adapter_4k_tasks_us` (`make_callable_job`) | N/A (new metric) | 2,235.014 us (1,789.698 Ktasks/s) | -- | 4,000 IJob tasks across 4 workers |
+
 ## Related Issues
 
 - #153 - Epic: Migrate from std::thread to thread_system/network_system
@@ -267,6 +292,7 @@ Measured out-of-tree on macOS ARM64 (AppleClang 21.0.0, Release `-O3 -DNDEBUG -s
 | 1.0.0 | 2024-12-04 | Initial baseline document |
 | 1.1.0 | 2024-12-05 | Added post-migration comparison results |
 | 0.2.0 | 2026-12-20 | Added Tier 5 optimization results (#1366, #1367, #1368) |
+| 0.3.0 | 2026-12-20 | Added post-Tier-4 and thread_system P0-P3 (1e025c97) re-measurement |
 
 ---
 

@@ -21,6 +21,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <kcenon/pacs/integration/executor_adapter.h>
+#include <kcenon/pacs/integration/thread_pool_adapter.h>
+
 #include <kcenon/thread/core/thread_pool.h>
 #include <kcenon/thread/core/thread_worker.h>
 #include <kcenon/thread/interfaces/thread_context.h>
@@ -325,4 +328,53 @@ TEST_CASE("platform information", "[thread_system][platform][info]") {
 
         SUCCEED("Platform info logged");
     }
+}
+
+TEST_CASE("thread_pool_executor_adapter execute and execute_delayed via make_callable_job",
+          "[integration][executor_adapter]") {
+    kcenon::pacs::integration::thread_pool_executor_adapter executor(2);
+    REQUIRE(executor.is_running());
+
+    std::atomic<int> completed{0};
+    auto f1 = executor.execute(
+        std::make_unique<kcenon::pacs::integration::lambda_job>(
+            [&completed]() { completed.fetch_add(1, std::memory_order_relaxed); },
+            "exec_ok"));
+    REQUIRE(f1.is_ok());
+    f1.value().get();
+    CHECK(completed.load() == 1);
+
+    auto f_err = executor.execute(
+        std::make_unique<kcenon::pacs::integration::lambda_job>(
+            []() -> kcenon::common::VoidResult {
+                return kcenon::common::error_info{-10, "intentional failure", "test"};
+            },
+            "exec_err"));
+    REQUIRE(f_err.is_ok());
+    CHECK_THROWS_AS(f_err.value().get(), std::runtime_error);
+
+    auto f_delayed = executor.execute_delayed(
+        std::make_unique<kcenon::pacs::integration::lambda_job>(
+            [&completed]() { completed.fetch_add(1, std::memory_order_relaxed); },
+            "exec_delayed"),
+        std::chrono::milliseconds{15});
+    REQUIRE(f_delayed.is_ok());
+    f_delayed.value().get();
+    CHECK(completed.load() == 2);
+
+    executor.shutdown(true);
+    CHECK_FALSE(executor.is_running());
+
+    kcenon::pacs::integration::thread_pool_config cfg;
+    cfg.pool_name = "adapter_dispatch_test";
+    cfg.min_threads = 2;
+    cfg.max_threads = 2;
+    kcenon::pacs::integration::thread_pool_adapter adapter(cfg);
+    REQUIRE(adapter.start());
+    auto fut = adapter.submit([&completed]() {
+        completed.fetch_add(1, std::memory_order_relaxed);
+    });
+    fut.get();
+    CHECK(completed.load() == 3);
+    adapter.shutdown(true);
 }
