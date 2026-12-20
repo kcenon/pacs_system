@@ -422,3 +422,54 @@ TEST_CASE("C-CANCEL wire command uses MessageIDBeingRespondedTo", "[network][dim
     REQUIRE(encoded.is_ok());
     CHECK(dimse_message::decode(encoded.value().first, {}, transfer_syntax::implicit_vr_little_endian).is_err());
 }
+
+TEST_CASE("dimse_message encode_into and decode_dataset match encode/decode",
+          "[network][dimse][encode_into]") {
+    using namespace kcenon::pacs::network::dimse;
+
+    auto request = make_c_store_rq(42, "1.2.840.10008.5.1.4.1.1.2", "1.2.3.4.5.99");
+    dicom_dataset dataset;
+    dataset.set_string(tags::patient_id, vr_type::LO, "ENC_INTO_PAT");
+    dataset.set_string(tags::patient_name, vr_type::PN, "DOE^JANE");
+    dataset.set_numeric<uint16_t>(tags::rows, vr_type::US, 16);
+    dataset.set_numeric<uint16_t>(tags::columns, vr_type::US, 16);
+    std::vector<uint8_t> pixels(512, 0x3C);
+    dataset.insert(dicom_element{tags::pixel_data, vr_type::OW, std::move(pixels)});
+    request.set_dataset(dataset);
+
+    std::vector<uint8_t> reused_cmd(256, 0xAA);
+    std::vector<uint8_t> reused_ds(256, 0xBB);
+
+    for (const auto& syntax : {transfer_syntax::explicit_vr_little_endian,
+                               transfer_syntax::implicit_vr_little_endian}) {
+        auto direct = dimse_message::encode(request, syntax);
+        REQUIRE(direct.is_ok());
+
+        auto into_res = dimse_message::encode_into(
+            request, syntax, reused_cmd, reused_ds);
+        REQUIRE(into_res.is_ok());
+        CHECK(reused_cmd == direct.value().first);
+        CHECK(reused_ds == direct.value().second);
+
+        auto cmd_only = dimse_message::decode(reused_cmd, {}, syntax);
+        REQUIRE(cmd_only.is_ok());
+        auto full = dimse_message::decode_dataset(
+            std::move(cmd_only.value()), reused_ds, syntax);
+        REQUIRE(full.is_ok());
+        CHECK(full.value().message_id() == 42);
+        REQUIRE(full.value().has_dataset());
+        CHECK(full.value().dataset().value().get().get_string(tags::patient_id) == "ENC_INTO_PAT");
+    }
+
+    // C-CANCEL must fail in decode_dataset if unexpected dataset bytes exist
+    dimse_message cancel{command_field::c_cancel_rq, 77};
+    auto cancel_enc = dimse_message::encode(cancel, transfer_syntax::implicit_vr_little_endian);
+    REQUIRE(cancel_enc.is_ok());
+    auto cancel_cmd = dimse_message::decode(
+        cancel_enc.value().first, {}, transfer_syntax::implicit_vr_little_endian);
+    REQUIRE(cancel_cmd.is_ok());
+    std::vector<uint8_t> bogus{0x01, 0x02};
+    CHECK(dimse_message::decode_dataset(
+        std::move(cancel_cmd.value()), bogus,
+        transfer_syntax::explicit_vr_little_endian).is_err());
+}

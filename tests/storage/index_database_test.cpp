@@ -7,13 +7,19 @@
 
 #include <kcenon/pacs/storage/index_database.h>
 
+#include "../../src/storage/sqlite_statement_cache.h"
+
 #include <catch2/catch_test_macros.hpp>
 #include <kcenon/pacs/compat/format.h>
+#include <sqlite3.h>
 
 #include <algorithm>
+#include <atomic>
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <thread>
+#include <vector>
 
 using namespace kcenon::pacs::storage;
 
@@ -2258,4 +2264,174 @@ TEST_CASE("index_database: file-based database with WAL mode",
     std::filesystem::remove(test_path);
     std::filesystem::remove(test_path + "-wal");
     std::filesystem::remove(test_path + "-shm");
+}
+
+TEST_CASE("sqlite_statement_cache: LRU eviction, SQLITE_STATIC reset, and hit tracking",
+          "[storage][database][cache]") {
+    sqlite3* db = nullptr;
+    REQUIRE(sqlite3_open(":memory:", &db) == SQLITE_OK);
+    REQUIRE(sqlite3_exec(db, "CREATE TABLE items (id INTEGER PRIMARY KEY, val TEXT);",
+                         nullptr, nullptr, nullptr) == SQLITE_OK);
+
+    {
+        kcenon::pacs::storage::detail::sqlite_statement_cache cache(db, 2);
+        constexpr std::string_view kInsert = "INSERT INTO items (id, val) VALUES (?, ?);";
+
+        {
+            std::string key = "alpha";
+            auto [stmt, rc] = cache.acquire(kInsert);
+            REQUIRE(rc == SQLITE_OK);
+            REQUIRE(static_cast<bool>(stmt));
+            stmt.bind_int(1, 1);
+            stmt.bind_text_static(2, key);
+            REQUIRE(sqlite3_step(stmt.get()) == SQLITE_DONE);
+        }
+        CHECK(cache.misses() == 1);
+        CHECK(cache.hits() == 0);
+        CHECK(cache.size() == 1);
+
+        // Second execution hits cache; omit parameter 2 binding to verify
+        // sqlite3_clear_bindings cleared the prior SQLITE_STATIC pointer.
+        {
+            auto [stmt, rc] = cache.acquire(kInsert);
+            REQUIRE(rc == SQLITE_OK);
+            stmt.bind_int(1, 2);
+            REQUIRE(sqlite3_step(stmt.get()) == SQLITE_DONE);
+        }
+        CHECK(cache.hits() == 1);
+
+        // Verify row 2 stored NULL for val (not stale 'alpha')
+        {
+            auto [stmt, rc] = cache.acquire("SELECT val FROM items WHERE id = 2;");
+            REQUIRE(rc == SQLITE_OK);
+            REQUIRE(sqlite3_step(stmt.get()) == SQLITE_ROW);
+            CHECK(sqlite3_column_type(stmt.get(), 0) == SQLITE_NULL);
+        }
+
+        // Trigger LRU eviction with a third distinct statement (max_entries = 2)
+        {
+            auto [stmt, rc] = cache.acquire("SELECT COUNT(*) FROM items;");
+            REQUIRE(rc == SQLITE_OK);
+            REQUIRE(sqlite3_step(stmt.get()) == SQLITE_ROW);
+            CHECK(sqlite3_column_int(stmt.get(), 0) == 2);
+        }
+        CHECK(cache.size() == 2);
+
+        cache.finalize_all();
+        CHECK(cache.size() == 0);
+    }
+
+    CHECK(sqlite3_close(db) == SQLITE_OK);
+}
+
+TEST_CASE("index_database: explicit transactions, modality update, and concurrent WAL reads",
+          "[storage][database][concurrency]") {
+    const auto base_dir =
+        std::filesystem::temp_directory_path() / "pacs_test_wal_pool_stress";
+    std::filesystem::remove_all(base_dir);
+    std::filesystem::create_directories(base_dir);
+    const auto db_path = (base_dir / "index.sqlite").string();
+
+    {
+        index_config config;
+        config.wal_mode = true;
+        config.busy_timeout_ms = 5000;
+        config.read_pool_size = 4;
+
+        auto open_res = index_database::open(db_path, config);
+        REQUIRE(open_res.is_ok());
+        auto db = std::move(open_res.value());
+
+        // Transaction commit and rollback semantics
+        REQUIRE(db->begin_transaction().is_ok());
+        CHECK(db->in_transaction());
+        auto p_rollback = db->upsert_patient("ROLLED_BACK", "Rollback^Pat");
+        REQUIRE(p_rollback.is_ok());
+        CHECK(db->find_patient("ROLLED_BACK").has_value());  // Visible in writer tx
+        REQUIRE(db->rollback().is_ok());
+        CHECK_FALSE(db->in_transaction());
+        CHECK_FALSE(db->find_patient("ROLLED_BACK").has_value());
+
+        // Committed transaction + modality transition update
+        REQUIRE(db->begin_transaction().is_ok());
+        auto pat_pk = db->upsert_patient("PAT_WAL", "WAL^Patient", "19800101", "M");
+        REQUIRE(pat_pk.is_ok());
+        auto st_pk = db->upsert_study(pat_pk.value(), "1.2.840.555.1", "ST1");
+        REQUIRE(st_pk.is_ok());
+        auto sr_pk = db->upsert_series(st_pk.value(), "1.2.840.555.1.1", "MR");
+        REQUIRE(sr_pk.is_ok());
+        auto sr_pk2 = db->upsert_series(st_pk.value(), "1.2.840.555.1.1", "CT");
+        REQUIRE(sr_pk2.is_ok());
+        for (int i = 0; i < 20; ++i) {
+            auto inst = db->upsert_instance(
+                sr_pk2.value(), "1.2.840.555.1.1." + std::to_string(i),
+                "1.2.840.10008.5.1.4.1.1.2", "/tmp/slice_" + std::to_string(i) + ".dcm",
+                4096);
+            REQUIRE(inst.is_ok());
+        }
+        REQUIRE(db->commit().is_ok());
+
+        auto st_rec = db->find_study("1.2.840.555.1");
+        REQUIRE(st_rec.has_value());
+        CHECK(st_rec->modalities_in_study == "CT");
+
+        // Concurrent WAL readers + concurrent writer inside transactions
+        std::atomic<bool> start{false};
+        std::atomic<bool> stop_writer{false};
+        std::atomic<size_t> write_failures{0};
+        std::atomic<size_t> read_successes{0};
+
+        std::thread writer([&]() {
+            while (!start.load(std::memory_order_acquire)) {
+                std::this_thread::yield();
+            }
+            for (int iter = 0; iter < 30; ++iter) {
+                if (db->begin_transaction().is_err()) {
+                    write_failures.fetch_add(1, std::memory_order_relaxed);
+                    continue;
+                }
+                auto in_res = db->upsert_instance(
+                    sr_pk2.value(),
+                    "1.2.840.555.1.1." + std::to_string(100 + iter),
+                    "1.2.840.10008.5.1.4.1.1.2",
+                    "/tmp/extra_" + std::to_string(iter) + ".dcm", 2048);
+                if (in_res.is_err() || db->commit().is_err()) {
+                    write_failures.fetch_add(1, std::memory_order_relaxed);
+                }
+            }
+            stop_writer.store(true, std::memory_order_release);
+        });
+
+        std::vector<std::thread> readers;
+        for (int r = 0; r < 6; ++r) {
+            readers.emplace_back([&, r]() {
+                while (!start.load(std::memory_order_acquire)) {
+                    std::this_thread::yield();
+                }
+                study_query q;
+                q.limit = 10;
+                for (int i = 0; i < 80; ++i) {
+                    auto fi = db->find_instance(
+                        "1.2.840.555.1.1." + std::to_string((r + i) % 20));
+                    auto ss = db->search_studies(q);
+                    auto cnt = db->instance_count();
+                    if (fi.has_value() && ss.is_ok() && !ss.value().empty() &&
+                        cnt.is_ok() && cnt.value() >= 20) {
+                        read_successes.fetch_add(1, std::memory_order_relaxed);
+                    }
+                }
+            });
+        }
+
+        start.store(true, std::memory_order_release);
+        writer.join();
+        for (auto& rd : readers) {
+            rd.join();
+        }
+
+        CHECK(write_failures.load() == 0);
+        CHECK(read_successes.load() == static_cast<size_t>(6) * 80);
+    }
+
+    std::filesystem::remove_all(base_dir);
 }

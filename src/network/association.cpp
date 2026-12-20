@@ -17,8 +17,10 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstring>
 #include <deque>
 #include <condition_variable>
+#include <span>
 #include <sstream>
 #include <stdexcept>
 
@@ -277,6 +279,9 @@ struct association::transport {
     /// Bytes read but not yet framed into a PDU
     std::vector<uint8_t> received;
 
+    /// Read offset cursor within received
+    std::size_t received_offset{0};
+
     /// Scratch buffer for socket reads
     std::vector<uint8_t> chunk;
 
@@ -324,16 +329,19 @@ struct association::transport {
             chunk.resize(read_chunk_size);
         }
         for (;;) {
-            if (received.size() >= pdu_header_size) {
-                const uint8_t type = received[0];
-                if (!pdu_decoder::peek_pdu_type(received)) {
+            if (received.size() - received_offset >= pdu_header_size) {
+                const std::span<const uint8_t> unread(
+                    received.data() + received_offset,
+                    received.size() - received_offset);
+                const uint8_t type = unread[0];
+                if (!pdu_decoder::peek_pdu_type(unread)) {
                     return error_info{kcenon::pacs::error_codes::invalid_pdu_type,
                         "Unrecognized PDU type " + std::to_string(type), "network"};
                 }
-                const uint32_t length = (static_cast<uint32_t>(received[2]) << 24) |
-                                        (static_cast<uint32_t>(received[3]) << 16) |
-                                        (static_cast<uint32_t>(received[4]) << 8) |
-                                        static_cast<uint32_t>(received[5]);
+                const uint32_t length = (static_cast<uint32_t>(unread[2]) << 24) |
+                                        (static_cast<uint32_t>(unread[3]) << 16) |
+                                        (static_cast<uint32_t>(unread[4]) << 8) |
+                                        static_cast<uint32_t>(unread[5]);
                 const uint32_t limit = type == static_cast<uint8_t>(pdu_type::p_data_tf)
                     ? receive_limit
                     : detail::max_accepted_pdu_length;
@@ -343,14 +351,36 @@ struct association::transport {
                         " exceeds the limit " + std::to_string(limit), "network"};
                 }
                 const std::size_t total = pdu_header_size + length;
-                if (received.size() >= total) {
+                if (unread.size() >= total) {
                     received_pdu pdu{static_cast<pdu_type>(type),
-                        std::vector<uint8_t>(received.begin(),
-                            received.begin() + static_cast<std::ptrdiff_t>(total))};
-                    received.erase(received.begin(),
-                                   received.begin() + static_cast<std::ptrdiff_t>(total));
+                        std::vector<uint8_t>(unread.begin(),
+                            unread.begin() + static_cast<std::ptrdiff_t>(total))};
+                    received_offset += total;
+                    if (received_offset >= received.size()) {
+                        received.clear();
+                        received_offset = 0;
+                    } else if (received_offset >= received.size() / 2) {
+                        const std::size_t remaining = received.size() - received_offset;
+                        std::memmove(received.data(),
+                                     received.data() + received_offset,
+                                     remaining);
+                        received.resize(remaining);
+                        received_offset = 0;
+                    }
                     return pdu;
                 }
+            }
+
+            if (received_offset > 0 && received_offset >= received.size()) {
+                received.clear();
+                received_offset = 0;
+            } else if (received_offset > 0 && received_offset >= received.size() / 2) {
+                const std::size_t remaining = received.size() - received_offset;
+                std::memmove(received.data(),
+                             received.data() + received_offset,
+                             remaining);
+                received.resize(remaining);
+                received_offset = 0;
             }
 
             const auto left = std::chrono::duration_cast<duration>(deadline - clock::now());
@@ -1629,15 +1659,16 @@ Result<std::pair<uint8_t, dimse::dimse_message>> association::receive_over_tcp(
         auto& received = pdu.value();
         switch (received.type) {
             case pdu_type::p_data_tf: {
-                auto data = pdu_decoder::decode_p_data_tf(received.bytes);
+                auto data = pdu_decoder::decode_p_data_tf_views(received.bytes);
                 if (data.is_err()) {
                     abort_transport(link, abort_source::service_provider,
                                     abort_reason::invalid_pdu_parameter);
                     return error_info{pdu_decoding_error,
                         "Malformed P-DATA-TF: " + data.error().message, "network"};
                 }
-                for (auto& pdv : data.value().pdvs) {
-                    auto added = link.assembler->add(std::move(pdv));
+                for (const auto& pdv : data.value()) {
+                    auto added = link.assembler->add_fragment(
+                        pdv.context_id, pdv.is_command, pdv.is_last, pdv.data);
                     if (added.is_err()) {
                         abort_transport(link, abort_source::service_provider,
                                         abort_reason::unexpected_pdu_parameter);

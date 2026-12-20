@@ -16,12 +16,18 @@
 
 #ifdef PACS_WITH_DATABASE_SYSTEM
 
+#include "sqlite_statement_cache.h"
+
 #include <sqlite3.h>
 
+#include <algorithm>
 #include <array>
+#include <atomic>
+#include <cctype>
 #include <chrono>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <kcenon/pacs/compat/format.h>
 #include <kcenon/pacs/compat/factory_result.h>
@@ -36,12 +42,29 @@ using kcenon::common::ok;
 // Implementation Details
 // ============================================================================
 
+inline auto next_adapter_id() noexcept -> uint64_t {
+    static std::atomic<uint64_t> counter{1};
+    return counter.fetch_add(1, std::memory_order_relaxed);
+}
+
 struct pacs_database_adapter::impl {
+    /// Monotonic adapter identifier preventing thread-local ABA collisions on heap address reuse
+    uint64_t id{next_adapter_id()};
+
     /// Database system instance
     std::unique_ptr<database::integrated::unified_database_system> db;
 
     /// Native SQLite handle used when unified_database_system lacks SQLite support
     sqlite3* native_sqlite_db{nullptr};
+
+    /// Per-connection prepared statement LRU cache for writer handle
+    detail::sqlite_statement_cache writer_stmt_cache;
+
+    /// Bounded WAL read-only connection pool for concurrent queries
+    detail::sqlite_read_pool read_pool;
+
+    /// Resolved target path when native SQLite is connected
+    std::string native_sqlite_path;
 
     /// True when native SQLite fallback is active
     bool use_native_sqlite{false};
@@ -53,7 +76,12 @@ struct pacs_database_adapter::impl {
     std::string connection_string;
 
     /// Transaction state
-    bool in_transaction{false};
+    std::atomic<bool> in_transaction{false};
+    std::mutex tx_state_mutex;
+    std::thread::id tx_thread_id{};
+
+    /// Shared context exposed to storage repositories
+    detail::sqlite_access_context sqlite_ctx;
 
     /// Held from an INSERT until its rowid is read: the connection keeps only the latest rowid,
     /// whichever thread inserted last.
@@ -63,6 +91,27 @@ struct pacs_database_adapter::impl {
 
     impl(database::database_types type, std::string conn_str)
         : db_type(type), connection_string(std::move(conn_str)) {}
+
+    void refresh_context() noexcept {
+        sqlite_ctx.writer_db = native_sqlite_db;
+        sqlite_ctx.writer_cache = native_sqlite_db ? &writer_stmt_cache : nullptr;
+        sqlite_ctx.read_pool = (native_sqlite_db && read_pool.size() > 0) ? &read_pool : nullptr;
+        sqlite_ctx.in_tx = &in_transaction;
+        sqlite_ctx.tx_mutex = &tx_state_mutex;
+        sqlite_ctx.tx_thread = &tx_thread_id;
+    }
+
+    void close_native_sqlite() noexcept {
+        read_pool.close_all();
+        writer_stmt_cache.finalize_all();
+        refresh_context();
+        if (native_sqlite_db != nullptr) {
+            sqlite3_close(native_sqlite_db);
+            native_sqlite_db = nullptr;
+        }
+        native_sqlite_path.clear();
+        use_native_sqlite = false;
+    }
 };
 
 // ============================================================================
@@ -78,14 +127,14 @@ struct thread_state {
     std::string error;
 };
 
-thread_local std::unordered_map<const void*, thread_state> state_by_adapter;
+thread_local std::unordered_map<uint64_t, thread_state> state_by_adapter;
 
-void remember_error(const void* adapter, std::string message) {
-    state_by_adapter[adapter].error = std::move(message);
+void remember_error(uint64_t adapter_id, std::string message) {
+    state_by_adapter[adapter_id].error = std::move(message);
 }
 
-void remember_rowid(const void* adapter, int64_t rowid) {
-    state_by_adapter[adapter].rowid = rowid;
+void remember_rowid(uint64_t adapter_id, int64_t rowid) {
+    state_by_adapter[adapter_id].rowid = rowid;
 }
 
 }  // namespace
@@ -215,6 +264,22 @@ auto execute_native_sqlite(sqlite3* db, const std::string& query)
         return make_void_error(rc, message, "storage");
     }
 
+    return ok();
+}
+
+auto execute_cached_sqlite(sqlite3* db,
+                           detail::sqlite_statement_cache& cache,
+                           std::string_view sql) -> VoidResult {
+    auto [stmt, rc] = cache.acquire(sql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_void_error(
+            rc, sqlite_error_message(db, "SQLite prepare failed"), "storage");
+    }
+    rc = sqlite3_step(stmt.get());
+    if (rc != SQLITE_DONE && rc != SQLITE_ROW) {
+        return make_void_error(
+            rc, sqlite_error_message(db, "SQLite execution failed"), "storage");
+    }
     return ok();
 }
 
@@ -437,12 +502,13 @@ pacs_database_adapter::~pacs_database_adapter() {
         return;
     }
 
+    state_by_adapter.erase(impl_->id);
+
     if (impl_->use_native_sqlite && impl_->native_sqlite_db != nullptr) {
-        if (impl_->in_transaction) {
+        if (impl_->in_transaction.load(std::memory_order_acquire)) {
             (void)execute_native_sqlite(impl_->native_sqlite_db, "ROLLBACK");
         }
-        sqlite3_close(impl_->native_sqlite_db);
-        impl_->native_sqlite_db = nullptr;
+        impl_->close_native_sqlite();
         return;
     }
 
@@ -487,7 +553,7 @@ auto pacs_database_adapter::connect() -> VoidResult {
                 sqlite3_close(impl_->native_sqlite_db);
                 impl_->native_sqlite_db = nullptr;
             }
-            remember_error(impl_.get(), message);
+            remember_error(impl_->id, message);
             return make_void_error(
                 rc, kcenon::pacs::compat::format("Failed to connect: {}", message),
                 "storage");
@@ -497,14 +563,33 @@ auto pacs_database_adapter::connect() -> VoidResult {
         auto pragma_result =
             execute_native_sqlite(impl_->native_sqlite_db, "PRAGMA foreign_keys = ON");
         if (pragma_result.is_err()) {
-            remember_error(impl_.get(), pragma_result.error().message);
+            remember_error(impl_->id, pragma_result.error().message);
             sqlite3_close(impl_->native_sqlite_db);
             impl_->native_sqlite_db = nullptr;
             return pragma_result;
         }
+        (void)execute_native_sqlite(impl_->native_sqlite_db, "PRAGMA synchronous = NORMAL");
 
         impl_->use_native_sqlite = true;
-        remember_error(impl_.get(), {});
+        impl_->native_sqlite_path = target;
+        impl_->writer_stmt_cache.reset_handle(impl_->native_sqlite_db);
+
+        auto jm_res = select_native_sqlite(impl_->native_sqlite_db, "PRAGMA journal_mode;");
+        if (jm_res.is_ok() && !jm_res.value().empty()) {
+            auto it = jm_res.value()[0].find("journal_mode");
+            if (it != jm_res.value()[0].end()) {
+                std::string mode = it->second;
+                for (char& ch : mode) {
+                    ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                }
+                if (mode == "wal") {
+                    (void)impl_->read_pool.open(
+                        target, 4, 5000, 64, true, 1024ULL * 1024 * 1024);
+                }
+            }
+        }
+        impl_->refresh_context();
+        remember_error(impl_->id, {});
         return ok();
     }
 
@@ -516,7 +601,7 @@ auto pacs_database_adapter::connect() -> VoidResult {
                 .enable_logging(database::integrated::db_log_level::warning)
                 .build());
         if (database_result.is_err()) {
-            remember_error(impl_.get(), database_result.error().message);
+            remember_error(impl_->id, database_result.error().message);
             return make_void_error(database_result.error().code,
                                    database_result.error().message, "storage");
         }
@@ -528,7 +613,7 @@ auto pacs_database_adapter::connect() -> VoidResult {
                                impl_->connection_string);
 
         if (result.is_err()) {
-            remember_error(impl_.get(), result.error().message);
+            remember_error(impl_->id, result.error().message);
             return make_void_error(
                 result.error().code,
                 kcenon::pacs::compat::format("Failed to connect: {}",
@@ -536,10 +621,10 @@ auto pacs_database_adapter::connect() -> VoidResult {
                 "storage");
         }
 
-        remember_error(impl_.get(), {});
+        remember_error(impl_->id, {});
         return ok();
     } catch (const std::exception& e) {
-        remember_error(impl_.get(), e.what());
+        remember_error(impl_->id, e.what());
         return make_void_error(
             -1, kcenon::pacs::compat::format("Connection failed: {}", e.what()),
             "storage");
@@ -552,19 +637,14 @@ auto pacs_database_adapter::disconnect() -> VoidResult {
     }
 
     if (impl_->use_native_sqlite) {
-        if (impl_->in_transaction) {
+        if (impl_->in_transaction.load(std::memory_order_acquire)) {
             auto rollback_result = rollback();
             if (rollback_result.is_err()) {
                 // Log warning but continue with disconnect
             }
         }
 
-        if (impl_->native_sqlite_db != nullptr) {
-            sqlite3_close(impl_->native_sqlite_db);
-            impl_->native_sqlite_db = nullptr;
-        }
-
-        impl_->use_native_sqlite = false;
+        impl_->close_native_sqlite();
         return ok();
     }
 
@@ -581,7 +661,7 @@ auto pacs_database_adapter::disconnect() -> VoidResult {
 
     auto result = impl_->db->disconnect();
     if (result.is_err()) {
-        remember_error(impl_.get(), result.error().message);
+        remember_error(impl_->id, result.error().message);
         return make_void_error(
             result.error().code,
             kcenon::pacs::compat::format("Failed to disconnect: {}",
@@ -638,9 +718,11 @@ auto pacs_database_adapter::run_select(const std::string& query)
     }
 
     if (impl_->use_native_sqlite) {
-        auto result = select_native_sqlite(impl_->native_sqlite_db, query);
+        auto reader = impl_->sqlite_ctx.acquire_reader();
+        sqlite3* db_to_use = reader.db != nullptr ? reader.db : impl_->native_sqlite_db;
+        auto result = select_native_sqlite(db_to_use, query);
         if (result.is_err()) {
-            remember_error(impl_.get(), result.error().message);
+            remember_error(impl_->id, result.error().message);
             return make_error<database_result>(
                 result.error().code,
                 kcenon::pacs::compat::format("SELECT failed: {}", result.error().message),
@@ -652,7 +734,7 @@ auto pacs_database_adapter::run_select(const std::string& query)
 
     auto result = impl_->db->select(query);
     if (result.is_err()) {
-        remember_error(impl_.get(), result.error().message);
+        remember_error(impl_->id, result.error().message);
         return make_error<database_result>(
             result.error().code,
             kcenon::pacs::compat::format("SELECT failed: {}", result.error().message),
@@ -673,20 +755,20 @@ auto pacs_database_adapter::run_insert(const std::string& query)
     if (impl_->use_native_sqlite) {
         auto result = mutate_native_sqlite(impl_->native_sqlite_db, query);
         if (result.is_err()) {
-            remember_error(impl_.get(), result.error().message);
+            remember_error(impl_->id, result.error().message);
             return make_error<uint64_t>(
                 result.error().code,
                 kcenon::pacs::compat::format("INSERT failed: {}", result.error().message),
                 "storage");
         }
 
-        remember_rowid(impl_.get(), sqlite3_last_insert_rowid(impl_->native_sqlite_db));
+        remember_rowid(impl_->id, sqlite3_last_insert_rowid(impl_->native_sqlite_db));
         return result;
     }
 
     auto result = impl_->db->insert(query);
     if (result.is_err()) {
-        remember_error(impl_.get(), result.error().message);
+        remember_error(impl_->id, result.error().message);
         return make_error<uint64_t>(
             result.error().code,
             kcenon::pacs::compat::format("INSERT failed: {}", result.error().message),
@@ -700,7 +782,7 @@ auto pacs_database_adapter::run_insert(const std::string& query)
             impl_->db->select("SELECT last_insert_rowid() as rowid");
         if (rowid_result.is_ok() && !rowid_result.value().empty()) {
             try {
-                remember_rowid(impl_.get(),
+                remember_rowid(impl_->id,
                                std::stoll(rowid_result.value()[0].at("rowid")));
             } catch (...) {
                 // Ignore conversion errors
@@ -721,7 +803,7 @@ auto pacs_database_adapter::run_update(const std::string& query)
     if (impl_->use_native_sqlite) {
         auto result = mutate_native_sqlite(impl_->native_sqlite_db, query);
         if (result.is_err()) {
-            remember_error(impl_.get(), result.error().message);
+            remember_error(impl_->id, result.error().message);
             return make_error<uint64_t>(
                 result.error().code,
                 kcenon::pacs::compat::format("UPDATE failed: {}", result.error().message),
@@ -733,7 +815,7 @@ auto pacs_database_adapter::run_update(const std::string& query)
 
     auto result = impl_->db->update(query);
     if (result.is_err()) {
-        remember_error(impl_.get(), result.error().message);
+        remember_error(impl_->id, result.error().message);
         return make_error<uint64_t>(
             result.error().code,
             kcenon::pacs::compat::format("UPDATE failed: {}", result.error().message),
@@ -753,7 +835,7 @@ auto pacs_database_adapter::run_remove(const std::string& query)
     if (impl_->use_native_sqlite) {
         auto result = mutate_native_sqlite(impl_->native_sqlite_db, query);
         if (result.is_err()) {
-            remember_error(impl_.get(), result.error().message);
+            remember_error(impl_->id, result.error().message);
             return make_error<uint64_t>(
                 result.error().code,
                 kcenon::pacs::compat::format("DELETE failed: {}", result.error().message),
@@ -765,7 +847,7 @@ auto pacs_database_adapter::run_remove(const std::string& query)
 
     auto result = impl_->db->remove(query);
     if (result.is_err()) {
-        remember_error(impl_.get(), result.error().message);
+        remember_error(impl_->id, result.error().message);
         return make_error<uint64_t>(
             result.error().code,
             kcenon::pacs::compat::format("DELETE failed: {}", result.error().message),
@@ -785,7 +867,7 @@ auto pacs_database_adapter::run_execute(const std::string& query)
     if (impl_->use_native_sqlite) {
         auto result = execute_native_sqlite(impl_->native_sqlite_db, query);
         if (result.is_err()) {
-            remember_error(impl_.get(), result.error().message);
+            remember_error(impl_->id, result.error().message);
             return make_void_error(
                 result.error().code,
                 kcenon::pacs::compat::format("Execute failed: {}", result.error().message),
@@ -797,7 +879,7 @@ auto pacs_database_adapter::run_execute(const std::string& query)
 
     auto result = impl_->db->execute(query);
     if (result.is_err()) {
-        remember_error(impl_.get(), result.error().message);
+        remember_error(impl_->id, result.error().message);
         return make_void_error(
             result.error().code,
             kcenon::pacs::compat::format("Execute failed: {}", result.error().message),
@@ -840,15 +922,16 @@ auto pacs_database_adapter::begin_transaction_internal() -> VoidResult {
         return make_void_error(-1, "Not connected to database", "storage");
     }
 
-    if (impl_->in_transaction) {
+    if (impl_->in_transaction.load(std::memory_order_acquire)) {
         return make_void_error(-1, "Transaction already in progress",
                                "storage");
     }
 
     auto result = [&]() -> VoidResult {
         if (impl_->use_native_sqlite) {
-            return execute_native_sqlite(impl_->native_sqlite_db,
-                                         "BEGIN TRANSACTION");
+            return execute_cached_sqlite(impl_->native_sqlite_db,
+                                         impl_->writer_stmt_cache,
+                                         "BEGIN IMMEDIATE;");
         }
 
         auto native_result = impl_->db->execute("BEGIN TRANSACTION");
@@ -861,7 +944,7 @@ auto pacs_database_adapter::begin_transaction_internal() -> VoidResult {
         return ok();
     }();
     if (result.is_err()) {
-        remember_error(impl_.get(), result.error().message);
+        remember_error(impl_->id, result.error().message);
         return make_void_error(
             result.error().code,
             kcenon::pacs::compat::format("BEGIN TRANSACTION failed: {}",
@@ -869,7 +952,11 @@ auto pacs_database_adapter::begin_transaction_internal() -> VoidResult {
             "storage");
     }
 
-    impl_->in_transaction = true;
+    {
+        std::lock_guard<std::mutex> lock(impl_->tx_state_mutex);
+        impl_->tx_thread_id = std::this_thread::get_id();
+        impl_->in_transaction.store(true, std::memory_order_release);
+    }
     return ok();
 }
 
@@ -878,13 +965,15 @@ auto pacs_database_adapter::commit_internal() -> VoidResult {
         return make_void_error(-1, "Not connected to database", "storage");
     }
 
-    if (!impl_->in_transaction) {
+    if (!impl_->in_transaction.load(std::memory_order_acquire)) {
         return make_void_error(-1, "No transaction in progress", "storage");
     }
 
     auto result = [&]() -> VoidResult {
         if (impl_->use_native_sqlite) {
-            return execute_native_sqlite(impl_->native_sqlite_db, "COMMIT");
+            return execute_cached_sqlite(impl_->native_sqlite_db,
+                                         impl_->writer_stmt_cache,
+                                         "COMMIT;");
         }
 
         auto native_result = impl_->db->execute("COMMIT");
@@ -896,10 +985,14 @@ auto pacs_database_adapter::commit_internal() -> VoidResult {
 
         return ok();
     }();
-    impl_->in_transaction = false;
+    {
+        std::lock_guard<std::mutex> lock(impl_->tx_state_mutex);
+        impl_->tx_thread_id = std::thread::id{};
+        impl_->in_transaction.store(false, std::memory_order_release);
+    }
 
     if (result.is_err()) {
-        remember_error(impl_.get(), result.error().message);
+        remember_error(impl_->id, result.error().message);
         return make_void_error(
             result.error().code,
             kcenon::pacs::compat::format("COMMIT failed: {}", result.error().message),
@@ -914,13 +1007,15 @@ auto pacs_database_adapter::rollback_internal() -> VoidResult {
         return ok();  // No-op if not connected
     }
 
-    if (!impl_->in_transaction) {
+    if (!impl_->in_transaction.load(std::memory_order_acquire)) {
         return ok();  // No-op if not in transaction
     }
 
     auto result = [&]() -> VoidResult {
         if (impl_->use_native_sqlite) {
-            return execute_native_sqlite(impl_->native_sqlite_db, "ROLLBACK");
+            return execute_cached_sqlite(impl_->native_sqlite_db,
+                                         impl_->writer_stmt_cache,
+                                         "ROLLBACK;");
         }
 
         auto native_result = impl_->db->execute("ROLLBACK");
@@ -932,10 +1027,14 @@ auto pacs_database_adapter::rollback_internal() -> VoidResult {
 
         return ok();
     }();
-    impl_->in_transaction = false;
+    {
+        std::lock_guard<std::mutex> lock(impl_->tx_state_mutex);
+        impl_->tx_thread_id = std::thread::id{};
+        impl_->in_transaction.store(false, std::memory_order_release);
+    }
 
     if (result.is_err()) {
-        remember_error(impl_.get(), result.error().message);
+        remember_error(impl_->id, result.error().message);
         return make_void_error(
             result.error().code,
             kcenon::pacs::compat::format("ROLLBACK failed: {}",
@@ -959,7 +1058,48 @@ auto pacs_database_adapter::rollback() -> VoidResult {
 }
 
 auto pacs_database_adapter::in_transaction() const noexcept -> bool {
-    return impl_ && impl_->in_transaction;
+    return impl_ && impl_->in_transaction.load(std::memory_order_acquire);
+}
+
+void pacs_database_adapter::configure_sqlite_pool(int busy_timeout_ms,
+                                                  std::size_t read_pool_size,
+                                                  std::size_t cache_size_mb,
+                                                  bool mmap_enabled,
+                                                  std::size_t mmap_size) {
+    if (!impl_ || !impl_->use_native_sqlite || impl_->native_sqlite_db == nullptr) {
+        return;
+    }
+
+    if (busy_timeout_ms > 0) {
+        (void)sqlite3_busy_timeout(impl_->native_sqlite_db, busy_timeout_ms);
+    }
+    if (cache_size_mb > 0) {
+        const auto cache_sql = kcenon::pacs::compat::format(
+            "PRAGMA cache_size = -{};", cache_size_mb * 1024);
+        (void)execute_native_sqlite(impl_->native_sqlite_db, cache_sql);
+    }
+    if (mmap_enabled && mmap_size > 0) {
+        const auto mmap_sql = kcenon::pacs::compat::format(
+            "PRAGMA mmap_size = {};", mmap_size);
+        (void)execute_native_sqlite(impl_->native_sqlite_db, mmap_sql);
+    }
+
+    if (read_pool_size > 0) {
+        (void)impl_->read_pool.open(impl_->native_sqlite_path, read_pool_size,
+                                    busy_timeout_ms, cache_size_mb,
+                                    mmap_enabled, mmap_size);
+    } else {
+        impl_->read_pool.close_all();
+    }
+    impl_->refresh_context();
+}
+
+auto pacs_database_adapter::sqlite_context() const noexcept
+    -> const detail::sqlite_access_context* {
+    if (!impl_ || !impl_->use_native_sqlite || impl_->native_sqlite_db == nullptr) {
+        return nullptr;
+    }
+    return &impl_->sqlite_ctx;
 }
 
 // ============================================================================
@@ -970,7 +1110,7 @@ auto pacs_database_adapter::last_insert_rowid() const -> int64_t {
     if (!impl_) {
         return 0;
     }
-    const auto found = state_by_adapter.find(impl_.get());
+    const auto found = state_by_adapter.find(impl_->id);
     return found == state_by_adapter.end() ? 0 : found->second.rowid;
 }
 
@@ -978,7 +1118,7 @@ auto pacs_database_adapter::last_error() const -> std::string {
     if (!impl_) {
         return "";
     }
-    const auto found = state_by_adapter.find(impl_.get());
+    const auto found = state_by_adapter.find(impl_->id);
     return found == state_by_adapter.end() ? std::string{} : found->second.error;
 }
 

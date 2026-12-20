@@ -36,6 +36,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -419,20 +420,20 @@ private:
     /// Process accumulated buffer for complete PDUs
     void process_buffer();
 
-    /// Process a complete PDU
-    void process_pdu(const integration::pdu_data& pdu);
+    /// Process a complete PDU from a zero-copy span (including 6-byte header)
+    void process_pdu(pdu_type type, std::span<const uint8_t> full_pdu);
 
-    /// Handle A-ASSOCIATE-RQ PDU
-    void handle_associate_rq(const std::vector<uint8_t>& payload);
+    /// Handle A-ASSOCIATE-RQ PDU (including 6-byte header)
+    void handle_associate_rq(std::span<const uint8_t> full_pdu);
 
-    /// Handle P-DATA-TF PDU
-    void handle_p_data_tf(const std::vector<uint8_t>& payload);
+    /// Handle P-DATA-TF PDU (including 6-byte header)
+    void handle_p_data_tf(std::span<const uint8_t> full_pdu);
 
     /// Handle A-RELEASE-RQ PDU
     void handle_release_rq();
 
-    /// Handle A-ABORT PDU
-    void handle_abort(const std::vector<uint8_t>& payload);
+    /// Handle A-ABORT PDU payload (bytes after 6-byte header)
+    void handle_abort(std::span<const uint8_t> payload);
 
     // =========================================================================
     // Response Sending
@@ -445,7 +446,7 @@ private:
     void send_associate_rj(reject_result result, uint8_t source, uint8_t reason);
 
     /// Send P-DATA-TF PDU
-    void send_p_data_tf(const std::vector<uint8_t>& payload);
+    void send_p_data_tf(std::vector<uint8_t> payload);
 
     /// Send A-RELEASE-RP response
     void send_release_rp();
@@ -454,7 +455,7 @@ private:
     void send_abort(abort_source source, abort_reason reason);
 
     /// Send raw PDU data
-    void send_pdu(pdu_type type, const std::vector<uint8_t>& payload);
+    void send_pdu(pdu_type type, std::vector<uint8_t> encoded_pdu);
 
     // =========================================================================
     // Service Dispatching
@@ -523,6 +524,9 @@ private:
 
     /// PDU receive buffer
     std::vector<uint8_t> receive_buffer_;
+
+    /// Read offset cursor within receive_buffer_
+    size_t receive_offset_{0};
 
     /// Expected PDU length (0 if waiting for header)
     [[maybe_unused]] uint32_t expected_pdu_length_{0};

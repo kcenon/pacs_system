@@ -183,6 +183,11 @@ struct sqlite3;
 
 namespace kcenon::pacs::storage {
 
+namespace detail {
+class sqlite_statement_cache;
+struct sqlite_access_context;
+}  // namespace detail
+
 template <typename T>
 using Result = kcenon::common::Result<T>;
 
@@ -313,11 +318,17 @@ public:
         -> Result<std::vector<std::string>>;
 
 private:
+    friend class index_database;
+
+    void attach_sqlite_context(const detail::sqlite_access_context* ctx) noexcept;
+
     [[nodiscard]] auto parse_instance_row(void* stmt) const -> instance_record;
     [[nodiscard]] static auto parse_timestamp(const std::string& str)
         -> std::chrono::system_clock::time_point;
 
     sqlite3* db_{nullptr};
+    std::unique_ptr<detail::sqlite_statement_cache> owned_stmt_cache_;
+    const detail::sqlite_access_context* external_ctx_{nullptr};
 };
 
 }  // namespace kcenon::pacs::storage

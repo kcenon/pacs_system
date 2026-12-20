@@ -31,6 +31,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -137,6 +138,21 @@ public:
      */
     [[nodiscard]] kcenon::pacs::Result<std::optional<message>> add(
         presentation_data_value pdv);
+
+    /**
+     * @brief Add the next PDV fragment from a non-owning byte span.
+     * @param context_id Presentation context ID
+     * @param is_command true for Command fragment, false for Data fragment
+     * @param is_last true if this is the final fragment
+     * @param data PDV payload bytes
+     * @return A message when this fragment completes one, std::nullopt when
+     *         more fragments are needed, or an error
+     */
+    [[nodiscard]] kcenon::pacs::Result<std::optional<message>> add_fragment(
+        uint8_t context_id,
+        bool is_command,
+        bool is_last,
+        std::span<const uint8_t> data);
 
     /**
      * @brief Whether part of a message has arrived.

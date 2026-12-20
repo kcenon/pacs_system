@@ -8,6 +8,10 @@
 #include "kcenon/pacs/core/dicom_dictionary.h"
 #include "kcenon/pacs/encoding/vr_type.h"
 
+#include <atomic>
+#include <thread>
+#include <vector>
+
 using namespace kcenon::pacs::core;
 using kcenon::pacs::encoding::vr_type;
 
@@ -312,4 +316,71 @@ TEST_CASE("dicom_dictionary common clinical tags", "[dicom_dictionary]") {
         CHECK(dict.contains_keyword("ScheduledProcedureStepStartTime"));
         CHECK(dict.contains_keyword("RequestedProcedureID"));
     }
+}
+
+TEST_CASE("dicom_dictionary concurrent lock-free standard reads with private writes",
+          "[dicom_dictionary][concurrency]") {
+    auto& dict = dicom_dictionary::instance();
+
+    const std::vector<dicom_tag> standard_tags{
+        dicom_tag{0x0010, 0x0010},
+        dicom_tag{0x0010, 0x0020},
+        dicom_tag{0x0020, 0x000D},
+        dicom_tag{0x0020, 0x000E},
+        dicom_tag{0x0008, 0x0018},
+        dicom_tag{0x0008, 0x0060},
+        dicom_tag{0x0028, 0x0010},
+        dicom_tag{0x7FE0, 0x0010},
+    };
+
+    std::atomic<bool> start{false};
+    std::atomic<size_t> hits{0};
+
+    std::vector<std::thread> readers;
+    for (int t = 0; t < 8; ++t) {
+        readers.emplace_back([&]() {
+            while (!start.load(std::memory_order_acquire)) {
+                std::this_thread::yield();
+            }
+            size_t local_hits = 0;
+            for (int iter = 0; iter < 5000; ++iter) {
+                for (const auto& tag : standard_tags) {
+                    if (dict.contains(tag) && dict.find(tag).has_value()) {
+                        ++local_hits;
+                    }
+                }
+                if (dict.contains_keyword("PatientName") &&
+                    dict.find_by_keyword("SOPInstanceUID").has_value()) {
+                    ++local_hits;
+                }
+            }
+            hits.fetch_add(local_hits, std::memory_order_relaxed);
+        });
+    }
+
+    std::thread writer([&]() {
+        while (!start.load(std::memory_order_acquire)) {
+            std::this_thread::yield();
+        }
+        for (uint16_t elem = 0x1000; elem < 0x1040; ++elem) {
+            tag_info priv{
+                dicom_tag{0x7777, elem},
+                static_cast<uint16_t>(vr_type::LO),
+                value_multiplicity{1, 1},
+                "TestPrivateConcurrency",
+                "Test Private Concurrency",
+                false
+            };
+            (void)dict.register_private_tag(priv);
+        }
+    });
+
+    start.store(true, std::memory_order_release);
+    writer.join();
+    for (auto& r : readers) {
+        r.join();
+    }
+
+    CHECK(hits.load() == static_cast<size_t>(8) * 5000 * (standard_tags.size() + 1));
+    CHECK(dict.find(dicom_tag{0x7777, 0x1020}).has_value());
 }

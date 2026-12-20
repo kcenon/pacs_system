@@ -13,10 +13,517 @@
 #include "kcenon/pacs/storage/instance_repository.h"
 #include "kcenon/pacs/storage/sql_literal.h"
 
+#include "sqlite_statement_cache.h"
+
+#include <kcenon/pacs/compat/format.h>
+#include <kcenon/pacs/core/result.h>
+#include <sqlite3.h>
+
 #include <chrono>
 #include <ctime>
 #include <iomanip>
 #include <sstream>
+
+namespace kcenon::pacs::storage {
+namespace {
+
+using kcenon::common::make_error;
+using kcenon::common::ok;
+using namespace kcenon::pacs::error_codes;
+
+[[nodiscard]] auto parse_instance_stmt_row(sqlite3_stmt* stmt)
+    -> instance_record {
+    instance_record record;
+    record.pk = sqlite3_column_int64(stmt, 0);
+    record.series_pk = sqlite3_column_int64(stmt, 1);
+    record.sop_uid = detail::column_text(stmt, 2);
+    record.sop_class_uid = detail::column_text(stmt, 3);
+    if (sqlite3_column_type(stmt, 4) != SQLITE_NULL) {
+        record.instance_number = sqlite3_column_int(stmt, 4);
+    }
+    record.transfer_syntax = detail::column_text(stmt, 5);
+    record.content_date = detail::column_text(stmt, 6);
+    record.content_time = detail::column_text(stmt, 7);
+    if (sqlite3_column_type(stmt, 8) != SQLITE_NULL) {
+        record.rows = sqlite3_column_int(stmt, 8);
+    }
+    if (sqlite3_column_type(stmt, 9) != SQLITE_NULL) {
+        record.columns = sqlite3_column_int(stmt, 9);
+    }
+    if (sqlite3_column_type(stmt, 10) != SQLITE_NULL) {
+        record.bits_allocated = sqlite3_column_int(stmt, 10);
+    }
+    if (sqlite3_column_type(stmt, 11) != SQLITE_NULL) {
+        record.number_of_frames = sqlite3_column_int(stmt, 11);
+    }
+    record.file_path = detail::column_text(stmt, 12);
+    record.file_size = sqlite3_column_int64(stmt, 13);
+    record.file_hash = detail::column_text(stmt, 14);
+    record.created_at =
+        detail::parse_utc_datetime(detail::column_text(stmt, 15).c_str());
+    return record;
+}
+
+[[nodiscard]] auto sqlite_upsert_instance(
+    const detail::sqlite_access_context& ctx,
+    const instance_record& record) -> Result<int64_t> {
+    if (record.sop_uid.empty()) {
+        return make_error<int64_t>(-1, "SOP Instance UID is required",
+                                   "storage");
+    }
+    if (record.sop_uid.length() > 64) {
+        return make_error<int64_t>(
+            -1, "SOP Instance UID exceeds maximum length of 64 characters",
+            "storage");
+    }
+    if (record.series_pk <= 0) {
+        return make_error<int64_t>(-1, "Valid series_pk is required",
+                                   "storage");
+    }
+    if (record.file_path.empty()) {
+        return make_error<int64_t>(-1, "File path is required", "storage");
+    }
+    if (record.file_size < 0) {
+        return make_error<int64_t>(-1, "File size must be non-negative",
+                                   "storage");
+    }
+    if (ctx.writer_db == nullptr || ctx.writer_cache == nullptr) {
+        return make_error<int64_t>(-1, "Database not connected", "storage");
+    }
+
+    static constexpr std::string_view kSql = R"(
+        INSERT INTO instances (
+            series_pk, sop_uid, sop_class_uid, instance_number,
+            transfer_syntax, content_date, content_time,
+            rows, columns, bits_allocated, number_of_frames,
+            file_path, file_size, file_hash
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(sop_uid) DO UPDATE SET
+            series_pk = excluded.series_pk,
+            sop_class_uid = excluded.sop_class_uid,
+            instance_number = excluded.instance_number,
+            transfer_syntax = excluded.transfer_syntax,
+            content_date = excluded.content_date,
+            content_time = excluded.content_time,
+            rows = excluded.rows,
+            columns = excluded.columns,
+            bits_allocated = excluded.bits_allocated,
+            number_of_frames = excluded.number_of_frames,
+            file_path = excluded.file_path,
+            file_size = excluded.file_size,
+            file_hash = excluded.file_hash
+        RETURNING instance_pk;
+    )";
+
+    auto [stmt, rc] = ctx.writer_cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<int64_t>(
+            rc,
+            kcenon::pacs::compat::format("Failed to prepare statement: {}",
+                                 sqlite3_errmsg(ctx.writer_db)),
+            "storage");
+    }
+
+    stmt.bind_int64(1, record.series_pk);
+    stmt.bind_text_static(2, record.sop_uid);
+    stmt.bind_text_static(3, record.sop_class_uid);
+    stmt.bind_opt_int(4, record.instance_number);
+    stmt.bind_text_static(5, record.transfer_syntax);
+    stmt.bind_text_static(6, record.content_date);
+    stmt.bind_text_static(7, record.content_time);
+    stmt.bind_opt_int(8, record.rows);
+    stmt.bind_opt_int(9, record.columns);
+    stmt.bind_opt_int(10, record.bits_allocated);
+    stmt.bind_opt_int(11, record.number_of_frames);
+    stmt.bind_text_static(12, record.file_path);
+    stmt.bind_int64(13, record.file_size);
+    stmt.bind_text_static(14, record.file_hash);
+
+    rc = sqlite3_step(stmt.get());
+    if (rc != SQLITE_ROW) {
+        return make_error<int64_t>(
+            rc,
+            kcenon::pacs::compat::format("Failed to upsert instance: {}",
+                                 sqlite3_errmsg(ctx.writer_db)),
+            "storage");
+    }
+
+    return sqlite3_column_int64(stmt.get(), 0);
+}
+
+[[nodiscard]] auto sqlite_find_instance(
+    const detail::sqlite_access_context& ctx,
+    std::string_view sop_uid) -> std::optional<instance_record> {
+    auto reader = ctx.acquire_reader();
+    if (reader.db == nullptr || reader.cache == nullptr) {
+        return std::nullopt;
+    }
+
+    static constexpr std::string_view kSql = R"(
+        SELECT instance_pk, series_pk, sop_uid, sop_class_uid, instance_number,
+               transfer_syntax, content_date, content_time,
+               rows, columns, bits_allocated, number_of_frames,
+               file_path, file_size, file_hash, created_at
+        FROM instances
+        WHERE sop_uid = ?;
+    )";
+
+    auto [stmt, rc] = reader.cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return std::nullopt;
+    }
+    stmt.bind_text_static(1, sop_uid);
+
+    if (sqlite3_step(stmt.get()) != SQLITE_ROW) {
+        return std::nullopt;
+    }
+    return parse_instance_stmt_row(stmt.get());
+}
+
+[[nodiscard]] auto sqlite_find_instance_by_pk(
+    const detail::sqlite_access_context& ctx,
+    int64_t pk) -> std::optional<instance_record> {
+    auto reader = ctx.acquire_reader();
+    if (reader.db == nullptr || reader.cache == nullptr) {
+        return std::nullopt;
+    }
+
+    static constexpr std::string_view kSql = R"(
+        SELECT instance_pk, series_pk, sop_uid, sop_class_uid, instance_number,
+               transfer_syntax, content_date, content_time,
+               rows, columns, bits_allocated, number_of_frames,
+               file_path, file_size, file_hash, created_at
+        FROM instances
+        WHERE instance_pk = ?;
+    )";
+
+    auto [stmt, rc] = reader.cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return std::nullopt;
+    }
+    stmt.bind_int64(1, pk);
+
+    if (sqlite3_step(stmt.get()) != SQLITE_ROW) {
+        return std::nullopt;
+    }
+    return parse_instance_stmt_row(stmt.get());
+}
+
+[[nodiscard]] auto sqlite_list_instances(
+    const detail::sqlite_access_context& ctx,
+    std::string_view series_uid) -> Result<std::vector<instance_record>> {
+    auto reader = ctx.acquire_reader();
+    if (reader.db == nullptr || reader.cache == nullptr) {
+        return make_error<std::vector<instance_record>>(
+            -1, "Database not connected", "storage");
+    }
+
+    static constexpr std::string_view kSql = R"(
+        SELECT i.instance_pk, i.series_pk, i.sop_uid, i.sop_class_uid,
+               i.instance_number, i.transfer_syntax, i.content_date,
+               i.content_time, i.rows, i.columns, i.bits_allocated,
+               i.number_of_frames, i.file_path, i.file_size, i.file_hash,
+               i.created_at
+        FROM instances i
+        JOIN series s ON i.series_pk = s.series_pk
+        WHERE s.series_uid = ?
+        ORDER BY i.instance_number ASC, i.sop_uid ASC;
+    )";
+
+    auto [stmt, rc] = reader.cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<std::vector<instance_record>>(
+            database_query_error,
+            kcenon::pacs::compat::format("Failed to prepare query: {}",
+                                 sqlite3_errmsg(reader.db)),
+            "storage");
+    }
+    stmt.bind_text_static(1, series_uid);
+
+    std::vector<instance_record> results;
+    while (sqlite3_step(stmt.get()) == SQLITE_ROW) {
+        results.push_back(parse_instance_stmt_row(stmt.get()));
+    }
+    return ok(std::move(results));
+}
+
+[[nodiscard]] auto sqlite_search_instances(
+    const detail::sqlite_access_context& ctx,
+    const instance_query& query) -> Result<std::vector<instance_record>> {
+    auto reader = ctx.acquire_reader();
+    if (reader.db == nullptr || reader.cache == nullptr) {
+        return make_error<std::vector<instance_record>>(
+            -1, "Database not connected", "storage");
+    }
+
+    std::string sql = R"(
+        SELECT i.instance_pk, i.series_pk, i.sop_uid, i.sop_class_uid,
+               i.instance_number, i.transfer_syntax, i.content_date,
+               i.content_time, i.rows, i.columns, i.bits_allocated,
+               i.number_of_frames, i.file_path, i.file_size, i.file_hash,
+               i.created_at
+        FROM instances i
+        JOIN series s ON i.series_pk = s.series_pk
+        WHERE 1=1
+    )";
+
+    std::vector<std::string> params;
+    params.reserve(6);
+    if (query.series_uid.has_value()) {
+        sql += " AND s.series_uid = ?";
+        params.push_back(*query.series_uid);
+    }
+    if (query.sop_uid.has_value()) {
+        sql += " AND i.sop_uid = ?";
+        params.push_back(*query.sop_uid);
+    }
+    if (query.sop_class_uid.has_value()) {
+        sql += " AND i.sop_class_uid = ?";
+        params.push_back(*query.sop_class_uid);
+    }
+    if (query.content_date.has_value()) {
+        sql += " AND i.content_date = ?";
+        params.push_back(*query.content_date);
+    }
+    if (query.content_date_from.has_value()) {
+        sql += " AND i.content_date >= ?";
+        params.push_back(*query.content_date_from);
+    }
+    if (query.content_date_to.has_value()) {
+        sql += " AND i.content_date <= ?";
+        params.push_back(*query.content_date_to);
+    }
+    if (query.instance_number.has_value()) {
+        sql += " AND i.instance_number = ?";
+    }
+
+    sql += " ORDER BY i.instance_number ASC, i.sop_uid ASC";
+
+    if (query.limit > 0) {
+        sql += " LIMIT ?";
+    }
+    if (query.offset > 0) {
+        if (query.limit == 0) {
+            sql += " LIMIT -1";
+        }
+        sql += " OFFSET ?";
+    }
+
+    auto [stmt, rc] = reader.cache->acquire(sql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<std::vector<instance_record>>(
+            database_query_error,
+            kcenon::pacs::compat::format("Failed to prepare query: {}",
+                                 sqlite3_errmsg(reader.db)),
+            "storage");
+    }
+
+    int idx = 1;
+    for (const auto& p : params) {
+        stmt.bind_text_static(idx++, p);
+    }
+    if (query.instance_number.has_value()) {
+        stmt.bind_int(idx++, *query.instance_number);
+    }
+    if (query.limit > 0) {
+        stmt.bind_int64(idx++, static_cast<int64_t>(query.limit));
+    }
+    if (query.offset > 0) {
+        stmt.bind_int64(idx++, static_cast<int64_t>(query.offset));
+    }
+
+    std::vector<instance_record> results;
+    while (sqlite3_step(stmt.get()) == SQLITE_ROW) {
+        results.push_back(parse_instance_stmt_row(stmt.get()));
+    }
+    return ok(std::move(results));
+}
+
+[[nodiscard]] auto sqlite_delete_instance(
+    const detail::sqlite_access_context& ctx,
+    std::string_view sop_uid) -> VoidResult {
+    if (ctx.writer_db == nullptr || ctx.writer_cache == nullptr) {
+        return make_error<std::monostate>(
+            -1, "Database not connected", "storage");
+    }
+
+    static constexpr std::string_view kSql =
+        "DELETE FROM instances WHERE sop_uid = ?;";
+    auto [stmt, rc] = ctx.writer_cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<std::monostate>(
+            rc,
+            kcenon::pacs::compat::format("Failed to prepare delete: {}",
+                                 sqlite3_errmsg(ctx.writer_db)),
+            "storage");
+    }
+    stmt.bind_text_static(1, sop_uid);
+
+    rc = sqlite3_step(stmt.get());
+    if (rc != SQLITE_DONE) {
+        return make_error<std::monostate>(
+            rc,
+            kcenon::pacs::compat::format("Failed to delete instance: {}",
+                                 sqlite3_errmsg(ctx.writer_db)),
+            "storage");
+    }
+    return ok();
+}
+
+[[nodiscard]] auto sqlite_instance_count(
+    const detail::sqlite_access_context& ctx) -> Result<size_t> {
+    auto reader = ctx.acquire_reader();
+    if (reader.db == nullptr || reader.cache == nullptr) {
+        return make_error<size_t>(-1, "Database not connected", "storage");
+    }
+
+    static constexpr std::string_view kSql = "SELECT COUNT(*) FROM instances;";
+    auto [stmt, rc] = reader.cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<size_t>(
+            database_query_error,
+            kcenon::pacs::compat::format("Failed to prepare query: {}",
+                                 sqlite3_errmsg(reader.db)),
+            "storage");
+    }
+
+    size_t count = 0;
+    if (sqlite3_step(stmt.get()) == SQLITE_ROW) {
+        count = static_cast<size_t>(sqlite3_column_int64(stmt.get(), 0));
+    }
+    return ok(count);
+}
+
+[[nodiscard]] auto sqlite_instance_count_for_series(
+    const detail::sqlite_access_context& ctx,
+    std::string_view series_uid) -> Result<size_t> {
+    auto reader = ctx.acquire_reader();
+    if (reader.db == nullptr || reader.cache == nullptr) {
+        return make_error<size_t>(-1, "Database not connected", "storage");
+    }
+
+    static constexpr std::string_view kSql = R"(
+        SELECT COUNT(*) FROM instances i
+        JOIN series s ON i.series_pk = s.series_pk
+        WHERE s.series_uid = ?;
+    )";
+    auto [stmt, rc] = reader.cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<size_t>(
+            database_query_error,
+            kcenon::pacs::compat::format("Failed to prepare query: {}",
+                                 sqlite3_errmsg(reader.db)),
+            "storage");
+    }
+    stmt.bind_text_static(1, series_uid);
+
+    size_t count = 0;
+    if (sqlite3_step(stmt.get()) == SQLITE_ROW) {
+        count = static_cast<size_t>(sqlite3_column_int64(stmt.get(), 0));
+    }
+    return ok(count);
+}
+
+[[nodiscard]] auto sqlite_get_file_path(
+    const detail::sqlite_access_context& ctx,
+    std::string_view sop_instance_uid) -> Result<std::optional<std::string>> {
+    auto reader = ctx.acquire_reader();
+    if (reader.db == nullptr || reader.cache == nullptr) {
+        return make_error<std::optional<std::string>>(
+            -1, "Database not connected", "storage");
+    }
+
+    static constexpr std::string_view kSql =
+        "SELECT file_path FROM instances WHERE sop_uid = ?;";
+    auto [stmt, rc] = reader.cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<std::optional<std::string>>(
+            database_query_error,
+            kcenon::pacs::compat::format("Failed to prepare query: {}",
+                                 sqlite3_errmsg(reader.db)),
+            "storage");
+    }
+    stmt.bind_text_static(1, sop_instance_uid);
+
+    if (sqlite3_step(stmt.get()) != SQLITE_ROW) {
+        return ok(std::optional<std::string>(std::nullopt));
+    }
+    auto path = detail::column_text(stmt.get(), 0);
+    if (path.empty()) {
+        return ok(std::optional<std::string>(std::nullopt));
+    }
+    return ok(std::optional<std::string>(std::move(path)));
+}
+
+[[nodiscard]] auto sqlite_get_study_files(
+    const detail::sqlite_access_context& ctx,
+    std::string_view study_instance_uid) -> Result<std::vector<std::string>> {
+    auto reader = ctx.acquire_reader();
+    if (reader.db == nullptr || reader.cache == nullptr) {
+        return make_error<std::vector<std::string>>(
+            -1, "Database not connected", "storage");
+    }
+
+    static constexpr std::string_view kSql = R"(
+        SELECT i.file_path
+        FROM instances i
+        JOIN series se ON i.series_pk = se.series_pk
+        JOIN studies st ON se.study_pk = st.study_pk
+        WHERE st.study_uid = ?
+        ORDER BY se.series_number, i.instance_number;
+    )";
+    auto [stmt, rc] = reader.cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<std::vector<std::string>>(
+            database_query_error,
+            kcenon::pacs::compat::format("Failed to prepare query: {}",
+                                 sqlite3_errmsg(reader.db)),
+            "storage");
+    }
+    stmt.bind_text_static(1, study_instance_uid);
+
+    std::vector<std::string> results;
+    while (sqlite3_step(stmt.get()) == SQLITE_ROW) {
+        results.push_back(detail::column_text(stmt.get(), 0));
+    }
+    return ok(std::move(results));
+}
+
+[[nodiscard]] auto sqlite_get_series_files(
+    const detail::sqlite_access_context& ctx,
+    std::string_view series_instance_uid) -> Result<std::vector<std::string>> {
+    auto reader = ctx.acquire_reader();
+    if (reader.db == nullptr || reader.cache == nullptr) {
+        return make_error<std::vector<std::string>>(
+            -1, "Database not connected", "storage");
+    }
+
+    static constexpr std::string_view kSql = R"(
+        SELECT i.file_path
+        FROM instances i
+        JOIN series se ON i.series_pk = se.series_pk
+        WHERE se.series_uid = ?
+        ORDER BY i.instance_number;
+    )";
+    auto [stmt, rc] = reader.cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<std::vector<std::string>>(
+            database_query_error,
+            kcenon::pacs::compat::format("Failed to prepare query: {}",
+                                 sqlite3_errmsg(reader.db)),
+            "storage");
+    }
+    stmt.bind_text_static(1, series_instance_uid);
+
+    std::vector<std::string> results;
+    while (sqlite3_step(stmt.get()) == SQLITE_ROW) {
+        results.push_back(detail::column_text(stmt.get(), 0));
+    }
+    return ok(std::move(results));
+}
+
+}  // namespace
+}  // namespace kcenon::pacs::storage
 
 #ifdef PACS_WITH_DATABASE_SYSTEM
 
@@ -123,6 +630,10 @@ auto instance_repository::upsert_instance(const instance_record& record)
 
     if (!db() || !db()->is_connected()) {
         return make_error<int64_t>(-1, "Database not connected", "storage");
+    }
+
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_upsert_instance(*ctx, record);
     }
 
     auto builder = query_builder();
@@ -248,6 +759,10 @@ auto instance_repository::find_instance(std::string_view sop_uid)
         return std::nullopt;
     }
 
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_find_instance(*ctx, sop_uid);
+    }
+
     auto builder = query_builder();
     auto select_sql =
         builder.select(select_columns())
@@ -265,6 +780,11 @@ auto instance_repository::find_instance(std::string_view sop_uid)
 
 auto instance_repository::find_instance_by_pk(int64_t pk)
     -> std::optional<instance_record> {
+    if (db()) {
+        if (const auto* ctx = db()->sqlite_context()) {
+            return sqlite_find_instance_by_pk(*ctx, pk);
+        }
+    }
     auto result = find_by_id(pk);
     if (result.is_err()) {
         return std::nullopt;
@@ -277,6 +797,10 @@ auto instance_repository::list_instances(std::string_view series_uid)
     if (!db() || !db()->is_connected()) {
         return make_error<std::vector<instance_record>>(
             -1, "Database not connected", "storage");
+    }
+
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_list_instances(*ctx, series_uid);
     }
 
     auto sql = kcenon::pacs::compat::format(
@@ -313,6 +837,10 @@ auto instance_repository::search_instances(const instance_query& query)
     if (!db() || !db()->is_connected()) {
         return make_error<std::vector<instance_record>>(
             -1, "Database not connected", "storage");
+    }
+
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_search_instances(*ctx, query);
     }
 
     std::vector<std::string> where_clauses;
@@ -397,6 +925,10 @@ auto instance_repository::delete_instance(std::string_view sop_uid)
                                           "storage");
     }
 
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_delete_instance(*ctx, sop_uid);
+    }
+
     auto builder = query_builder();
     auto delete_sql =
         builder.delete_from(table_name())
@@ -416,6 +948,11 @@ auto instance_repository::delete_instance(std::string_view sop_uid)
 }
 
 auto instance_repository::instance_count() -> Result<size_t> {
+    if (db()) {
+        if (const auto* ctx = db()->sqlite_context()) {
+            return sqlite_instance_count(*ctx);
+        }
+    }
     return count();
 }
 
@@ -423,6 +960,10 @@ auto instance_repository::instance_count(std::string_view series_uid)
     -> Result<size_t> {
     if (!db() || !db()->is_connected()) {
         return make_error<size_t>(-1, "Database not connected", "storage");
+    }
+
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_instance_count_for_series(*ctx, series_uid);
     }
 
     auto sql = kcenon::pacs::compat::format(
@@ -468,6 +1009,10 @@ auto instance_repository::get_file_path(std::string_view sop_instance_uid)
             -1, "Database not connected", "storage");
     }
 
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_get_file_path(*ctx, sop_instance_uid);
+    }
+
     auto builder = query_builder();
     auto select_sql =
         builder.select(std::vector<std::string>{"file_path"})
@@ -494,6 +1039,10 @@ auto instance_repository::get_study_files(std::string_view study_instance_uid)
     if (!db() || !db()->is_connected()) {
         return make_error<std::vector<std::string>>(
             -1, "Database not connected", "storage");
+    }
+
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_get_study_files(*ctx, study_instance_uid);
     }
 
     auto sql = kcenon::pacs::compat::format(
@@ -531,6 +1080,10 @@ auto instance_repository::get_series_files(std::string_view series_instance_uid)
     if (!db() || !db()->is_connected()) {
         return make_error<std::vector<std::string>>(
             -1, "Database not connected", "storage");
+    }
+
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_get_series_files(*ctx, series_instance_uid);
     }
 
     auto sql = kcenon::pacs::compat::format(
@@ -680,44 +1233,28 @@ auto instance_repository::select_columns() const -> std::vector<std::string> {
 
 #else  // !PACS_WITH_DATABASE_SYSTEM
 
-#include <kcenon/pacs/compat/format.h>
-#include <kcenon/pacs/core/result.h>
-#include <sqlite3.h>
-
 namespace kcenon::pacs::storage {
-
-using kcenon::common::make_error;
-using kcenon::common::ok;
-using namespace kcenon::pacs::error_codes;
 
 namespace {
 
-auto parse_datetime(const char* str)
-    -> std::chrono::system_clock::time_point {
-    if (!str || *str == '\0') {
-        return std::chrono::system_clock::now();
+[[nodiscard]] auto make_local_ctx(
+    sqlite3* db,
+    detail::sqlite_statement_cache* owned,
+    const detail::sqlite_access_context* external) noexcept
+    -> detail::sqlite_access_context {
+    if (external != nullptr) {
+        return *external;
     }
-
-    std::tm tm{};
-    std::istringstream ss(str);
-    ss >> std::get_time(&tm, "%Y-%m-%d %H:%M:%S");
-
-    if (ss.fail()) {
-        return std::chrono::system_clock::now();
-    }
-
-    return std::chrono::system_clock::from_time_t(std::mktime(&tm));
-}
-
-auto get_text(sqlite3_stmt* stmt, int col) -> std::string {
-    const auto* text =
-        reinterpret_cast<const char*>(sqlite3_column_text(stmt, col));
-    return text ? std::string(text) : std::string{};
+    return detail::sqlite_access_context{
+        db, owned, nullptr, nullptr, nullptr, nullptr};
 }
 
 }  // namespace
 
-instance_repository::instance_repository(sqlite3* db) : db_(db) {}
+instance_repository::instance_repository(sqlite3* db)
+    : db_(db),
+      owned_stmt_cache_(
+          std::make_unique<detail::sqlite_statement_cache>(db, 64)) {}
 
 instance_repository::~instance_repository() = default;
 
@@ -726,48 +1263,19 @@ instance_repository::instance_repository(instance_repository&&) noexcept = defau
 auto instance_repository::operator=(instance_repository&&) noexcept
     -> instance_repository& = default;
 
+void instance_repository::attach_sqlite_context(
+    const detail::sqlite_access_context* ctx) noexcept {
+    external_ctx_ = ctx;
+}
+
 auto instance_repository::parse_timestamp(const std::string& str)
     -> std::chrono::system_clock::time_point {
-    return parse_datetime(str.c_str());
+    return detail::parse_utc_datetime(str.c_str());
 }
 
 auto instance_repository::parse_instance_row(void* stmt_ptr) const
     -> instance_record {
-    auto* stmt = static_cast<sqlite3_stmt*>(stmt_ptr);
-    instance_record record;
-
-    record.pk = sqlite3_column_int64(stmt, 0);
-    record.series_pk = sqlite3_column_int64(stmt, 1);
-    record.sop_uid = get_text(stmt, 2);
-    record.sop_class_uid = get_text(stmt, 3);
-
-    if (sqlite3_column_type(stmt, 4) != SQLITE_NULL) {
-        record.instance_number = sqlite3_column_int(stmt, 4);
-    }
-
-    record.transfer_syntax = get_text(stmt, 5);
-    record.content_date = get_text(stmt, 6);
-    record.content_time = get_text(stmt, 7);
-
-    if (sqlite3_column_type(stmt, 8) != SQLITE_NULL) {
-        record.rows = sqlite3_column_int(stmt, 8);
-    }
-    if (sqlite3_column_type(stmt, 9) != SQLITE_NULL) {
-        record.columns = sqlite3_column_int(stmt, 9);
-    }
-    if (sqlite3_column_type(stmt, 10) != SQLITE_NULL) {
-        record.bits_allocated = sqlite3_column_int(stmt, 10);
-    }
-    if (sqlite3_column_type(stmt, 11) != SQLITE_NULL) {
-        record.number_of_frames = sqlite3_column_int(stmt, 11);
-    }
-
-    record.file_path = get_text(stmt, 12);
-    record.file_size = sqlite3_column_int64(stmt, 13);
-    record.file_hash = get_text(stmt, 14);
-    record.created_at = parse_datetime(get_text(stmt, 15).c_str());
-
-    return record;
+    return parse_instance_stmt_row(static_cast<sqlite3_stmt*>(stmt_ptr));
 }
 
 auto instance_repository::upsert_instance(int64_t series_pk,
@@ -791,482 +1299,70 @@ auto instance_repository::upsert_instance(int64_t series_pk,
 
 auto instance_repository::upsert_instance(const instance_record& record)
     -> Result<int64_t> {
-    if (record.sop_uid.empty()) {
-        return make_error<int64_t>(-1, "SOP Instance UID is required",
-                                   "storage");
-    }
-
-    if (record.sop_uid.length() > 64) {
-        return make_error<int64_t>(
-            -1, "SOP Instance UID exceeds maximum length of 64 characters",
-            "storage");
-    }
-
-    if (record.series_pk <= 0) {
-        return make_error<int64_t>(-1, "Valid series_pk is required",
-                                   "storage");
-    }
-
-    if (record.file_path.empty()) {
-        return make_error<int64_t>(-1, "File path is required", "storage");
-    }
-
-    if (record.file_size < 0) {
-        return make_error<int64_t>(-1, "File size must be non-negative",
-                                   "storage");
-    }
-
-    const char* sql = R"(
-        INSERT INTO instances (
-            series_pk, sop_uid, sop_class_uid, instance_number,
-            transfer_syntax, content_date, content_time,
-            rows, columns, bits_allocated, number_of_frames,
-            file_path, file_size, file_hash
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(sop_uid) DO UPDATE SET
-            series_pk = excluded.series_pk,
-            sop_class_uid = excluded.sop_class_uid,
-            instance_number = excluded.instance_number,
-            transfer_syntax = excluded.transfer_syntax,
-            content_date = excluded.content_date,
-            content_time = excluded.content_time,
-            rows = excluded.rows,
-            columns = excluded.columns,
-            bits_allocated = excluded.bits_allocated,
-            number_of_frames = excluded.number_of_frames,
-            file_path = excluded.file_path,
-            file_size = excluded.file_size,
-            file_hash = excluded.file_hash
-        RETURNING instance_pk;
-    )";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<int64_t>(
-            rc,
-            kcenon::pacs::compat::format("Failed to prepare statement: {}",
-                                 sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    sqlite3_bind_int64(stmt, 1, record.series_pk);
-    sqlite3_bind_text(stmt, 2, record.sop_uid.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 3, record.sop_class_uid.c_str(), -1,
-                      SQLITE_TRANSIENT);
-
-    if (record.instance_number.has_value()) {
-        sqlite3_bind_int(stmt, 4, *record.instance_number);
-    } else {
-        sqlite3_bind_null(stmt, 4);
-    }
-
-    sqlite3_bind_text(stmt, 5, record.transfer_syntax.c_str(), -1,
-                      SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 6, record.content_date.c_str(), -1,
-                      SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 7, record.content_time.c_str(), -1,
-                      SQLITE_TRANSIENT);
-
-    if (record.rows.has_value()) {
-        sqlite3_bind_int(stmt, 8, *record.rows);
-    } else {
-        sqlite3_bind_null(stmt, 8);
-    }
-    if (record.columns.has_value()) {
-        sqlite3_bind_int(stmt, 9, *record.columns);
-    } else {
-        sqlite3_bind_null(stmt, 9);
-    }
-    if (record.bits_allocated.has_value()) {
-        sqlite3_bind_int(stmt, 10, *record.bits_allocated);
-    } else {
-        sqlite3_bind_null(stmt, 10);
-    }
-    if (record.number_of_frames.has_value()) {
-        sqlite3_bind_int(stmt, 11, *record.number_of_frames);
-    } else {
-        sqlite3_bind_null(stmt, 11);
-    }
-
-    sqlite3_bind_text(stmt, 12, record.file_path.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_int64(stmt, 13, record.file_size);
-    sqlite3_bind_text(stmt, 14, record.file_hash.c_str(), -1, SQLITE_TRANSIENT);
-
-    rc = sqlite3_step(stmt);
-    if (rc != SQLITE_ROW) {
-        auto error_msg = sqlite3_errmsg(db_);
-        sqlite3_finalize(stmt);
-        return make_error<int64_t>(
-            rc,
-            kcenon::pacs::compat::format("Failed to upsert instance: {}", error_msg),
-            "storage");
-    }
-
-    auto pk = sqlite3_column_int64(stmt, 0);
-    sqlite3_finalize(stmt);
-    return pk;
+    return sqlite_upsert_instance(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), record);
 }
 
 auto instance_repository::find_instance(std::string_view sop_uid) const
     -> std::optional<instance_record> {
-    const char* sql = R"(
-        SELECT instance_pk, series_pk, sop_uid, sop_class_uid, instance_number,
-               transfer_syntax, content_date, content_time,
-               rows, columns, bits_allocated, number_of_frames,
-               file_path, file_size, file_hash, created_at
-        FROM instances
-        WHERE sop_uid = ?;
-    )";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return std::nullopt;
-    }
-
-    sqlite3_bind_text(stmt, 1, sop_uid.data(),
-                      static_cast<int>(sop_uid.size()), SQLITE_TRANSIENT);
-
-    rc = sqlite3_step(stmt);
-    if (rc != SQLITE_ROW) {
-        sqlite3_finalize(stmt);
-        return std::nullopt;
-    }
-
-    auto record = parse_instance_row(stmt);
-    sqlite3_finalize(stmt);
-    return record;
+    return sqlite_find_instance(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), sop_uid);
 }
 
 auto instance_repository::find_instance_by_pk(int64_t pk) const
     -> std::optional<instance_record> {
-    const char* sql = R"(
-        SELECT instance_pk, series_pk, sop_uid, sop_class_uid, instance_number,
-               transfer_syntax, content_date, content_time,
-               rows, columns, bits_allocated, number_of_frames,
-               file_path, file_size, file_hash, created_at
-        FROM instances
-        WHERE instance_pk = ?;
-    )";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return std::nullopt;
-    }
-
-    sqlite3_bind_int64(stmt, 1, pk);
-
-    rc = sqlite3_step(stmt);
-    if (rc != SQLITE_ROW) {
-        sqlite3_finalize(stmt);
-        return std::nullopt;
-    }
-
-    auto record = parse_instance_row(stmt);
-    sqlite3_finalize(stmt);
-    return record;
+    return sqlite_find_instance_by_pk(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), pk);
 }
 
 auto instance_repository::list_instances(std::string_view series_uid) const
     -> Result<std::vector<instance_record>> {
-    std::vector<instance_record> results;
-
-    const char* sql = R"(
-        SELECT i.instance_pk, i.series_pk, i.sop_uid, i.sop_class_uid,
-               i.instance_number, i.transfer_syntax, i.content_date,
-               i.content_time, i.rows, i.columns, i.bits_allocated,
-               i.number_of_frames, i.file_path, i.file_size, i.file_hash,
-               i.created_at
-        FROM instances i
-        JOIN series s ON i.series_pk = s.series_pk
-        WHERE s.series_uid = ?
-        ORDER BY i.instance_number ASC, i.sop_uid ASC;
-    )";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<std::vector<instance_record>>(
-            database_query_error,
-            kcenon::pacs::compat::format("Failed to prepare query: {}",
-                                 sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    sqlite3_bind_text(stmt, 1, series_uid.data(),
-                      static_cast<int>(series_uid.size()), SQLITE_TRANSIENT);
-
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
-        results.push_back(parse_instance_row(stmt));
-    }
-
-    sqlite3_finalize(stmt);
-    return ok(std::move(results));
+    return sqlite_list_instances(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), series_uid);
 }
 
 auto instance_repository::search_instances(const instance_query& query) const
     -> Result<std::vector<instance_record>> {
-    std::vector<instance_record> results;
-
-    std::string sql = R"(
-        SELECT i.instance_pk, i.series_pk, i.sop_uid, i.sop_class_uid,
-               i.instance_number, i.transfer_syntax, i.content_date,
-               i.content_time, i.rows, i.columns, i.bits_allocated,
-               i.number_of_frames, i.file_path, i.file_size, i.file_hash,
-               i.created_at
-        FROM instances i
-        JOIN series s ON i.series_pk = s.series_pk
-        WHERE 1=1
-    )";
-
-    std::vector<std::string> params;
-
-    if (query.series_uid.has_value()) {
-        sql += " AND s.series_uid = ?";
-        params.push_back(*query.series_uid);
-    }
-    if (query.sop_uid.has_value()) {
-        sql += " AND i.sop_uid = ?";
-        params.push_back(*query.sop_uid);
-    }
-    if (query.sop_class_uid.has_value()) {
-        sql += " AND i.sop_class_uid = ?";
-        params.push_back(*query.sop_class_uid);
-    }
-    if (query.content_date.has_value()) {
-        sql += " AND i.content_date = ?";
-        params.push_back(*query.content_date);
-    }
-    if (query.content_date_from.has_value()) {
-        sql += " AND i.content_date >= ?";
-        params.push_back(*query.content_date_from);
-    }
-    if (query.content_date_to.has_value()) {
-        sql += " AND i.content_date <= ?";
-        params.push_back(*query.content_date_to);
-    }
-
-    sql += " ORDER BY i.instance_number ASC, i.sop_uid ASC";
-
-    if (query.limit > 0) {
-        sql += kcenon::pacs::compat::format(" LIMIT {}", query.limit);
-    }
-    if (query.offset > 0) {
-        sql += kcenon::pacs::compat::format(" OFFSET {}", query.offset);
-    }
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql.c_str(), -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<std::vector<instance_record>>(
-            database_query_error,
-            kcenon::pacs::compat::format("Failed to prepare query: {}",
-                                 sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    int bind_index = 1;
-    for (const auto& param : params) {
-        sqlite3_bind_text(stmt, bind_index++, param.c_str(), -1,
-                          SQLITE_TRANSIENT);
-    }
-
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
-        auto record = parse_instance_row(stmt);
-        if (query.instance_number.has_value()) {
-            if (!record.instance_number.has_value() ||
-                *record.instance_number != *query.instance_number) {
-                continue;
-            }
-        }
-        results.push_back(std::move(record));
-    }
-
-    sqlite3_finalize(stmt);
-    return ok(std::move(results));
+    return sqlite_search_instances(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), query);
 }
 
 auto instance_repository::delete_instance(std::string_view sop_uid)
     -> VoidResult {
-    const char* sql = "DELETE FROM instances WHERE sop_uid = ?;";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<std::monostate>(
-            rc,
-            kcenon::pacs::compat::format("Failed to prepare delete: {}",
-                                 sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    sqlite3_bind_text(stmt, 1, sop_uid.data(),
-                      static_cast<int>(sop_uid.size()), SQLITE_TRANSIENT);
-
-    rc = sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
-
-    if (rc != SQLITE_DONE) {
-        return make_error<std::monostate>(
-            rc,
-            kcenon::pacs::compat::format("Failed to delete instance: {}",
-                                 sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    return ok();
+    return sqlite_delete_instance(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), sop_uid);
 }
 
 auto instance_repository::instance_count() const -> Result<size_t> {
-    const char* sql = "SELECT COUNT(*) FROM instances;";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<size_t>(
-            database_query_error,
-            kcenon::pacs::compat::format("Failed to prepare query: {}",
-                                 sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    size_t count = 0;
-    if (sqlite3_step(stmt) == SQLITE_ROW) {
-        count = static_cast<size_t>(sqlite3_column_int64(stmt, 0));
-    }
-
-    sqlite3_finalize(stmt);
-    return ok(count);
+    return sqlite_instance_count(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_));
 }
 
 auto instance_repository::instance_count(std::string_view series_uid) const
     -> Result<size_t> {
-    const char* sql = R"(
-        SELECT COUNT(*) FROM instances i
-        JOIN series s ON i.series_pk = s.series_pk
-        WHERE s.series_uid = ?;
-    )";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<size_t>(
-            database_query_error,
-            kcenon::pacs::compat::format("Failed to prepare query: {}",
-                                 sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    sqlite3_bind_text(stmt, 1, series_uid.data(),
-                      static_cast<int>(series_uid.size()), SQLITE_TRANSIENT);
-
-    size_t count = 0;
-    if (sqlite3_step(stmt) == SQLITE_ROW) {
-        count = static_cast<size_t>(sqlite3_column_int64(stmt, 0));
-    }
-
-    sqlite3_finalize(stmt);
-    return ok(count);
+    return sqlite_instance_count_for_series(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), series_uid);
 }
 
 auto instance_repository::get_file_path(std::string_view sop_instance_uid) const
     -> Result<std::optional<std::string>> {
-    const char* sql = "SELECT file_path FROM instances WHERE sop_uid = ?;";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<std::optional<std::string>>(
-            database_query_error,
-            kcenon::pacs::compat::format("Failed to prepare query: {}",
-                                 sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    sqlite3_bind_text(stmt, 1, sop_instance_uid.data(),
-                      static_cast<int>(sop_instance_uid.size()),
-                      SQLITE_TRANSIENT);
-
-    rc = sqlite3_step(stmt);
-    if (rc != SQLITE_ROW) {
-        sqlite3_finalize(stmt);
-        return ok(std::optional<std::string>(std::nullopt));
-    }
-
-    auto path = get_text(stmt, 0);
-    sqlite3_finalize(stmt);
-    return ok(std::optional<std::string>(path));
+    return sqlite_get_file_path(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_),
+        sop_instance_uid);
 }
 
 auto instance_repository::get_study_files(std::string_view study_instance_uid) const
     -> Result<std::vector<std::string>> {
-    std::vector<std::string> results;
-
-    const char* sql = R"(
-        SELECT i.file_path
-        FROM instances i
-        JOIN series se ON i.series_pk = se.series_pk
-        JOIN studies st ON se.study_pk = st.study_pk
-        WHERE st.study_uid = ?
-        ORDER BY se.series_number, i.instance_number;
-    )";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<std::vector<std::string>>(
-            database_query_error,
-            kcenon::pacs::compat::format("Failed to prepare query: {}",
-                                 sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    sqlite3_bind_text(stmt, 1, study_instance_uid.data(),
-                      static_cast<int>(study_instance_uid.size()),
-                      SQLITE_TRANSIENT);
-
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
-        results.push_back(get_text(stmt, 0));
-    }
-
-    sqlite3_finalize(stmt);
-    return ok(std::move(results));
+    return sqlite_get_study_files(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_),
+        study_instance_uid);
 }
 
 auto instance_repository::get_series_files(std::string_view series_instance_uid) const
     -> Result<std::vector<std::string>> {
-    std::vector<std::string> results;
-
-    const char* sql = R"(
-        SELECT i.file_path
-        FROM instances i
-        JOIN series se ON i.series_pk = se.series_pk
-        WHERE se.series_uid = ?
-        ORDER BY i.instance_number;
-    )";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<std::vector<std::string>>(
-            database_query_error,
-            kcenon::pacs::compat::format("Failed to prepare query: {}",
-                                 sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    sqlite3_bind_text(stmt, 1, series_instance_uid.data(),
-                      static_cast<int>(series_instance_uid.size()),
-                      SQLITE_TRANSIENT);
-
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
-        results.push_back(get_text(stmt, 0));
-    }
-
-    sqlite3_finalize(stmt);
-    return ok(std::move(results));
+    return sqlite_get_series_files(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_),
+        series_instance_uid);
 }
 
 }  // namespace kcenon::pacs::storage

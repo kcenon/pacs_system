@@ -789,3 +789,116 @@ TEST_CASE("image_params validation for JPEG 2000", "[encoding][compression][jpeg
         REQUIRE(params.valid_for_jpeg2000() == false);
     }
 }
+
+TEST_CASE("jpeg2000_codec format-hoisted encode/decode paths and bounds checks",
+          "[jpeg2000_codec][regression]") {
+    jpeg2000_codec codec(true);
+
+    if (!codec.can_encode([] {
+            image_params p;
+            p.width = 64;
+            p.height = 64;
+            p.bits_allocated = 8;
+            p.bits_stored = 8;
+            p.high_bit = 7;
+            p.samples_per_pixel = 1;
+            return p;
+        }())) {
+        SUCCEED("OpenJPEG codec disabled at build time");
+        return;
+    }
+
+    SECTION("8-bit signed grayscale round-trip") {
+        image_params params;
+        params.width = 64;
+        params.height = 64;
+        params.bits_allocated = 8;
+        params.bits_stored = 8;
+        params.high_bit = 7;
+        params.samples_per_pixel = 1;
+        params.pixel_representation = 1;
+
+        std::vector<uint8_t> pixels(64 * 64);
+        for (size_t i = 0; i < pixels.size(); ++i) {
+            pixels[i] = static_cast<uint8_t>(static_cast<int8_t>((i % 120) - 60));
+        }
+
+        auto enc = codec.encode(pixels, params);
+        REQUIRE(enc.is_ok());
+        auto dec = codec.decode(enc.value().data, params);
+        REQUIRE(dec.is_ok());
+        CHECK(dec.value().data == pixels);
+    }
+
+    SECTION("16-bit signed grayscale round-trip (512x512 multi-threaded)") {
+        image_params params;
+        params.width = 512;
+        params.height = 512;
+        params.bits_allocated = 16;
+        params.bits_stored = 16;
+        params.high_bit = 15;
+        params.samples_per_pixel = 1;
+        params.pixel_representation = 1;
+
+        std::vector<uint8_t> pixels(512ULL * 512 * 2);
+        for (size_t i = 0; i < 512ULL * 512; ++i) {
+            int16_t val = static_cast<int16_t>(static_cast<int>((i * 17) % 4000) - 2000);
+            uint16_t raw = static_cast<uint16_t>(val);
+            pixels[2 * i] = static_cast<uint8_t>(raw & 0xFF);
+            pixels[2 * i + 1] = static_cast<uint8_t>((raw >> 8) & 0xFF);
+        }
+
+        auto enc = codec.encode(pixels, params);
+        REQUIRE(enc.is_ok());
+        auto dec = codec.decode(enc.value().data, params);
+        REQUIRE(dec.is_ok());
+        CHECK(dec.value().data == pixels);
+    }
+
+    SECTION("8-bit RGB planar_configuration=1 encodes cleanly to interleaved decode") {
+        image_params params;
+        params.width = 32;
+        params.height = 32;
+        params.bits_allocated = 8;
+        params.bits_stored = 8;
+        params.high_bit = 7;
+        params.samples_per_pixel = 3;
+        params.planar_configuration = 1;
+        params.photometric = photometric_interpretation::rgb;
+
+        const size_t px = 32 * 32;
+        std::vector<uint8_t> planar(px * 3);
+        std::vector<uint8_t> expected_interleaved(px * 3);
+        for (size_t i = 0; i < px; ++i) {
+            uint8_t r = static_cast<uint8_t>((i * 3) & 0xFF);
+            uint8_t g = static_cast<uint8_t>((i * 5) & 0xFF);
+            uint8_t b = static_cast<uint8_t>((i * 7) & 0xFF);
+            planar[i] = r;
+            planar[px + i] = g;
+            planar[2 * px + i] = b;
+            expected_interleaved[3 * i] = r;
+            expected_interleaved[3 * i + 1] = g;
+            expected_interleaved[3 * i + 2] = b;
+        }
+
+        auto enc = codec.encode(planar, params);
+        REQUIRE(enc.is_ok());
+        auto dec = codec.decode(enc.value().data, params);
+        REQUIRE(dec.is_ok());
+        CHECK(dec.value().output_params.planar_configuration == 0);
+        CHECK(dec.value().data == expected_interleaved);
+    }
+
+    SECTION("undersized input buffer returns error") {
+        image_params params;
+        params.width = 64;
+        params.height = 64;
+        params.bits_allocated = 16;
+        params.bits_stored = 12;
+        params.high_bit = 11;
+        params.samples_per_pixel = 1;
+
+        std::vector<uint8_t> short_buf(64, 0);
+        CHECK(codec.encode(short_buf, params).is_err());
+    }
+}

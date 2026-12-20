@@ -13,11 +13,430 @@
 #include "kcenon/pacs/storage/study_repository.h"
 #include "kcenon/pacs/storage/sql_literal.h"
 
+#include "sqlite_statement_cache.h"
+
+#include <kcenon/pacs/compat/format.h>
+#include <kcenon/pacs/core/result.h>
+#include <sqlite3.h>
+
 #include <chrono>
 #include <ctime>
 #include <iomanip>
 #include <set>
 #include <sstream>
+
+namespace kcenon::pacs::storage {
+namespace {
+
+using kcenon::common::make_error;
+using kcenon::common::ok;
+using namespace kcenon::pacs::error_codes;
+
+[[nodiscard]] auto study_to_like_pattern(std::string_view pattern)
+    -> std::string {
+    std::string result;
+    result.reserve(pattern.size());
+    for (char c : pattern) {
+        if (c == '*') {
+            result += '%';
+        } else if (c == '?') {
+            result += '_';
+        } else if (c == '%' || c == '_') {
+            result += '\\';
+            result += c;
+        } else {
+            result += c;
+        }
+    }
+    return result;
+}
+
+[[nodiscard]] auto parse_study_stmt_row(sqlite3_stmt* stmt) -> study_record {
+    study_record record;
+    record.pk = sqlite3_column_int64(stmt, 0);
+    record.patient_pk = sqlite3_column_int64(stmt, 1);
+    record.study_uid = detail::column_text(stmt, 2);
+    record.study_id = detail::column_text(stmt, 3);
+    record.study_date = detail::column_text(stmt, 4);
+    record.study_time = detail::column_text(stmt, 5);
+    record.accession_number = detail::column_text(stmt, 6);
+    record.referring_physician = detail::column_text(stmt, 7);
+    record.study_description = detail::column_text(stmt, 8);
+    record.modalities_in_study = detail::column_text(stmt, 9);
+    record.num_series = sqlite3_column_int(stmt, 10);
+    record.num_instances = sqlite3_column_int(stmt, 11);
+    record.created_at =
+        detail::parse_utc_datetime(detail::column_text(stmt, 12).c_str());
+    record.updated_at =
+        detail::parse_utc_datetime(detail::column_text(stmt, 13).c_str());
+    return record;
+}
+
+[[nodiscard]] auto sqlite_upsert_study(
+    const detail::sqlite_access_context& ctx,
+    const study_record& record) -> Result<int64_t> {
+    if (record.study_uid.empty()) {
+        return make_error<int64_t>(-1, "Study Instance UID is required",
+                                   "storage");
+    }
+    if (record.study_uid.length() > 64) {
+        return make_error<int64_t>(
+            -1, "Study Instance UID exceeds maximum length of 64 characters",
+            "storage");
+    }
+    if (record.patient_pk <= 0) {
+        return make_error<int64_t>(-1, "Valid patient_pk is required",
+                                   "storage");
+    }
+    if (ctx.writer_db == nullptr || ctx.writer_cache == nullptr) {
+        return make_error<int64_t>(-1, "Database not connected", "storage");
+    }
+
+    static constexpr std::string_view kSql = R"(
+        INSERT INTO studies (
+            patient_pk, study_uid, study_id, study_date, study_time,
+            accession_number, referring_physician, study_description,
+            updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+        ON CONFLICT(study_uid) DO UPDATE SET
+            patient_pk = excluded.patient_pk,
+            study_id = excluded.study_id,
+            study_date = excluded.study_date,
+            study_time = excluded.study_time,
+            accession_number = excluded.accession_number,
+            referring_physician = excluded.referring_physician,
+            study_description = excluded.study_description,
+            updated_at = datetime('now')
+        RETURNING study_pk;
+    )";
+
+    auto [stmt, rc] = ctx.writer_cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<int64_t>(
+            rc,
+            kcenon::pacs::compat::format("Failed to prepare statement: {}",
+                                 sqlite3_errmsg(ctx.writer_db)),
+            "storage");
+    }
+
+    stmt.bind_int64(1, record.patient_pk);
+    stmt.bind_text_static(2, record.study_uid);
+    stmt.bind_text_static(3, record.study_id);
+    stmt.bind_text_static(4, record.study_date);
+    stmt.bind_text_static(5, record.study_time);
+    stmt.bind_text_static(6, record.accession_number);
+    stmt.bind_text_static(7, record.referring_physician);
+    stmt.bind_text_static(8, record.study_description);
+
+    rc = sqlite3_step(stmt.get());
+    if (rc != SQLITE_ROW) {
+        return make_error<int64_t>(
+            rc,
+            kcenon::pacs::compat::format("Failed to upsert study: {}",
+                                 sqlite3_errmsg(ctx.writer_db)),
+            "storage");
+    }
+
+    return sqlite3_column_int64(stmt.get(), 0);
+}
+
+[[nodiscard]] auto sqlite_find_study(
+    const detail::sqlite_access_context& ctx,
+    std::string_view study_uid) -> std::optional<study_record> {
+    auto reader = ctx.acquire_reader();
+    if (reader.db == nullptr || reader.cache == nullptr) {
+        return std::nullopt;
+    }
+
+    static constexpr std::string_view kSql = R"(
+        SELECT study_pk, patient_pk, study_uid, study_id, study_date,
+               study_time, accession_number, referring_physician,
+               study_description, modalities_in_study, num_series,
+               num_instances, created_at, updated_at
+        FROM studies
+        WHERE study_uid = ?;
+    )";
+
+    auto [stmt, rc] = reader.cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return std::nullopt;
+    }
+    stmt.bind_text_static(1, study_uid);
+
+    if (sqlite3_step(stmt.get()) != SQLITE_ROW) {
+        return std::nullopt;
+    }
+    return parse_study_stmt_row(stmt.get());
+}
+
+[[nodiscard]] auto sqlite_find_study_by_pk(
+    const detail::sqlite_access_context& ctx,
+    int64_t pk) -> std::optional<study_record> {
+    auto reader = ctx.acquire_reader();
+    if (reader.db == nullptr || reader.cache == nullptr) {
+        return std::nullopt;
+    }
+
+    static constexpr std::string_view kSql = R"(
+        SELECT study_pk, patient_pk, study_uid, study_id, study_date,
+               study_time, accession_number, referring_physician,
+               study_description, modalities_in_study, num_series,
+               num_instances, created_at, updated_at
+        FROM studies
+        WHERE study_pk = ?;
+    )";
+
+    auto [stmt, rc] = reader.cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return std::nullopt;
+    }
+    stmt.bind_int64(1, pk);
+
+    if (sqlite3_step(stmt.get()) != SQLITE_ROW) {
+        return std::nullopt;
+    }
+    return parse_study_stmt_row(stmt.get());
+}
+
+[[nodiscard]] auto sqlite_search_studies(
+    const detail::sqlite_access_context& ctx,
+    const study_query& query) -> Result<std::vector<study_record>> {
+    auto reader = ctx.acquire_reader();
+    if (reader.db == nullptr || reader.cache == nullptr) {
+        return make_error<std::vector<study_record>>(
+            -1, "Database not connected", "storage");
+    }
+
+    std::string sql = R"(
+        SELECT s.study_pk, s.patient_pk, s.study_uid, s.study_id, s.study_date,
+               s.study_time, s.accession_number, s.referring_physician,
+               s.study_description, s.modalities_in_study, s.num_series,
+               s.num_instances, s.created_at, s.updated_at
+        FROM studies s
+        JOIN patients p ON s.patient_pk = p.patient_pk
+        WHERE 1=1
+    )";
+
+    std::vector<std::string> params;
+    params.reserve(12);
+    if (query.patient_id.has_value()) {
+        sql += " AND p.patient_id LIKE ? ESCAPE '\\'";
+        params.push_back(study_to_like_pattern(*query.patient_id));
+    }
+    if (query.patient_name.has_value()) {
+        sql += " AND p.patient_name LIKE ? ESCAPE '\\'";
+        params.push_back(study_to_like_pattern(*query.patient_name));
+    }
+    if (query.study_uid.has_value()) {
+        sql += " AND s.study_uid = ?";
+        params.push_back(*query.study_uid);
+    }
+    if (query.study_id.has_value()) {
+        sql += " AND s.study_id LIKE ? ESCAPE '\\'";
+        params.push_back(study_to_like_pattern(*query.study_id));
+    }
+    if (query.study_date.has_value()) {
+        sql += " AND s.study_date = ?";
+        params.push_back(*query.study_date);
+    }
+    if (query.study_date_from.has_value()) {
+        sql += " AND s.study_date >= ?";
+        params.push_back(*query.study_date_from);
+    }
+    if (query.study_date_to.has_value()) {
+        sql += " AND s.study_date <= ?";
+        params.push_back(*query.study_date_to);
+    }
+    if (query.accession_number.has_value()) {
+        sql += " AND s.accession_number LIKE ? ESCAPE '\\'";
+        params.push_back(study_to_like_pattern(*query.accession_number));
+    }
+    if (query.modality.has_value()) {
+        sql += " AND (s.modalities_in_study = ? OR "
+               "s.modalities_in_study LIKE ? OR "
+               "s.modalities_in_study LIKE ? OR "
+               "s.modalities_in_study LIKE ?)";
+        params.push_back(*query.modality);
+        params.push_back(*query.modality + "\\%");
+        params.push_back("%\\" + *query.modality);
+        params.push_back("%\\" + *query.modality + "\\%");
+    }
+    if (query.referring_physician.has_value()) {
+        sql += " AND s.referring_physician LIKE ? ESCAPE '\\'";
+        params.push_back(study_to_like_pattern(*query.referring_physician));
+    }
+    if (query.study_description.has_value()) {
+        sql += " AND s.study_description LIKE ? ESCAPE '\\'";
+        params.push_back(study_to_like_pattern(*query.study_description));
+    }
+
+    sql += " ORDER BY s.study_date DESC, s.study_time DESC";
+
+    if (query.limit > 0) {
+        sql += " LIMIT ?";
+    }
+    if (query.offset > 0) {
+        if (query.limit == 0) {
+            sql += " LIMIT -1";
+        }
+        sql += " OFFSET ?";
+    }
+
+    auto [stmt, rc] = reader.cache->acquire(sql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<std::vector<study_record>>(
+            database_query_error,
+            kcenon::pacs::compat::format("Failed to prepare query: {}",
+                                 sqlite3_errmsg(reader.db)),
+            "storage");
+    }
+
+    int idx = 1;
+    for (const auto& p : params) {
+        stmt.bind_text_static(idx++, p);
+    }
+    if (query.limit > 0) {
+        stmt.bind_int64(idx++, static_cast<int64_t>(query.limit));
+    }
+    if (query.offset > 0) {
+        stmt.bind_int64(idx++, static_cast<int64_t>(query.offset));
+    }
+
+    std::vector<study_record> results;
+    while (sqlite3_step(stmt.get()) == SQLITE_ROW) {
+        results.push_back(parse_study_stmt_row(stmt.get()));
+    }
+    return ok(std::move(results));
+}
+
+[[nodiscard]] auto sqlite_delete_study(
+    const detail::sqlite_access_context& ctx,
+    std::string_view study_uid) -> VoidResult {
+    if (ctx.writer_db == nullptr || ctx.writer_cache == nullptr) {
+        return make_error<std::monostate>(
+            -1, "Database not connected", "storage");
+    }
+
+    static constexpr std::string_view kSql =
+        "DELETE FROM studies WHERE study_uid = ?;";
+    auto [stmt, rc] = ctx.writer_cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<std::monostate>(
+            rc,
+            kcenon::pacs::compat::format("Failed to prepare delete: {}",
+                                 sqlite3_errmsg(ctx.writer_db)),
+            "storage");
+    }
+    stmt.bind_text_static(1, study_uid);
+
+    rc = sqlite3_step(stmt.get());
+    if (rc != SQLITE_DONE) {
+        return make_error<std::monostate>(
+            rc,
+            kcenon::pacs::compat::format("Failed to delete study: {}",
+                                 sqlite3_errmsg(ctx.writer_db)),
+            "storage");
+    }
+    return ok();
+}
+
+[[nodiscard]] auto sqlite_study_count(
+    const detail::sqlite_access_context& ctx) -> Result<size_t> {
+    auto reader = ctx.acquire_reader();
+    if (reader.db == nullptr || reader.cache == nullptr) {
+        return make_error<size_t>(-1, "Database not connected", "storage");
+    }
+
+    static constexpr std::string_view kSql = "SELECT COUNT(*) FROM studies;";
+    auto [stmt, rc] = reader.cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<size_t>(
+            database_query_error,
+            kcenon::pacs::compat::format("Failed to prepare query: {}",
+                                 sqlite3_errmsg(reader.db)),
+            "storage");
+    }
+
+    size_t count = 0;
+    if (sqlite3_step(stmt.get()) == SQLITE_ROW) {
+        count = static_cast<size_t>(sqlite3_column_int64(stmt.get(), 0));
+    }
+    return ok(count);
+}
+
+[[nodiscard]] auto sqlite_study_count_for_patient(
+    const detail::sqlite_access_context& ctx,
+    int64_t patient_pk) -> Result<size_t> {
+    auto reader = ctx.acquire_reader();
+    if (reader.db == nullptr || reader.cache == nullptr) {
+        return make_error<size_t>(-1, "Database not connected", "storage");
+    }
+
+    static constexpr std::string_view kSql = R"(
+        SELECT COUNT(*) FROM studies
+        WHERE patient_pk = ?;
+    )";
+    auto [stmt, rc] = reader.cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<size_t>(
+            database_query_error,
+            kcenon::pacs::compat::format("Failed to prepare query: {}",
+                                 sqlite3_errmsg(reader.db)),
+            "storage");
+    }
+    stmt.bind_int64(1, patient_pk);
+
+    size_t count = 0;
+    if (sqlite3_step(stmt.get()) == SQLITE_ROW) {
+        count = static_cast<size_t>(sqlite3_column_int64(stmt.get(), 0));
+    }
+    return ok(count);
+}
+
+[[nodiscard]] auto sqlite_update_modalities_in_study(
+    const detail::sqlite_access_context& ctx,
+    int64_t study_pk) -> VoidResult {
+    if (ctx.writer_db == nullptr || ctx.writer_cache == nullptr) {
+        return make_error<std::monostate>(
+            -1, "Database not connected", "storage");
+    }
+
+    static constexpr std::string_view kSql = R"(
+        UPDATE studies
+        SET modalities_in_study = (
+            SELECT GROUP_CONCAT(modality, '\')
+            FROM (
+                SELECT DISTINCT modality FROM series
+                WHERE study_pk = ? AND modality IS NOT NULL AND modality != ''
+            )
+        ),
+        updated_at = datetime('now')
+        WHERE study_pk = ?;
+    )";
+    auto [stmt, rc] = ctx.writer_cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<std::monostate>(
+            rc,
+            kcenon::pacs::compat::format("Failed to prepare update: {}",
+                                 sqlite3_errmsg(ctx.writer_db)),
+            "storage");
+    }
+    stmt.bind_int64(1, study_pk);
+    stmt.bind_int64(2, study_pk);
+
+    rc = sqlite3_step(stmt.get());
+    if (rc != SQLITE_DONE) {
+        return make_error<std::monostate>(
+            rc,
+            kcenon::pacs::compat::format("Failed to update modalities: {}",
+                                 sqlite3_errmsg(ctx.writer_db)),
+            "storage");
+    }
+    return ok();
+}
+
+}  // namespace
+}  // namespace kcenon::pacs::storage
 
 #ifdef PACS_WITH_DATABASE_SYSTEM
 
@@ -155,6 +574,10 @@ auto study_repository::upsert_study(const study_record& record)
         return make_error<int64_t>(-1, "Database not connected", "storage");
     }
 
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_upsert_study(*ctx, record);
+    }
+
     auto builder = query_builder();
 
     // Check if study exists
@@ -242,6 +665,10 @@ auto study_repository::find_study(std::string_view study_uid)
         return std::nullopt;
     }
 
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_find_study(*ctx, study_uid);
+    }
+
     auto builder = query_builder();
     auto select_sql =
         builder
@@ -262,6 +689,10 @@ auto study_repository::find_study_by_pk(int64_t pk)
     -> std::optional<study_record> {
     if (!db() || !db()->is_connected()) {
         return std::nullopt;
+    }
+
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_find_study_by_pk(*ctx, pk);
     }
 
     auto builder = query_builder();
@@ -285,6 +716,10 @@ auto study_repository::search_studies(const study_query& query)
     if (!db() || !db()->is_connected()) {
         return make_error<std::vector<study_record>>(
             -1, "Database not connected", "storage");
+    }
+
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_search_studies(*ctx, query);
     }
 
     // Build SQL query with JOIN if patient filters are present
@@ -421,6 +856,10 @@ auto study_repository::delete_study(std::string_view study_uid) -> VoidResult {
         return make_error<std::monostate>(-1, "Database not connected", "storage");
     }
 
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_delete_study(*ctx, study_uid);
+    }
+
     auto builder = query_builder();
     auto delete_sql = builder.delete_from("studies")
                           .where("study_uid", "=", std::string(study_uid))
@@ -440,6 +879,10 @@ auto study_repository::delete_study(std::string_view study_uid) -> VoidResult {
 auto study_repository::study_count() -> Result<size_t> {
     if (!db() || !db()->is_connected()) {
         return make_error<size_t>(-1, "Database not connected", "storage");
+    }
+
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_study_count(*ctx);
     }
 
     auto result = db()->select("SELECT COUNT(*) AS count FROM studies;");
@@ -474,6 +917,10 @@ auto study_repository::study_count_for_patient(int64_t patient_pk)
         return make_error<size_t>(-1, "Database not connected", "storage");
     }
 
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_study_count_for_patient(*ctx, patient_pk);
+    }
+
     auto result = db()->select(kcenon::pacs::compat::format(
         "SELECT COUNT(*) AS count FROM studies WHERE patient_pk = {};",
         patient_pk));
@@ -506,6 +953,10 @@ auto study_repository::update_modalities_in_study(int64_t study_pk)
     -> VoidResult {
     if (!db() || !db()->is_connected()) {
         return make_error<std::monostate>(-1, "Database not connected", "storage");
+    }
+
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_update_modalities_in_study(*ctx, study_pk);
     }
 
     auto update_sql = kcenon::pacs::compat::format(
@@ -648,48 +1099,28 @@ auto study_repository::select_columns() const -> std::vector<std::string> {
 
 #else  // !PACS_WITH_DATABASE_SYSTEM
 
-// =============================================================================
-// Legacy SQLite Implementation
-// =============================================================================
-
-#include <kcenon/pacs/compat/format.h>
-#include <kcenon/pacs/core/result.h>
-#include <sqlite3.h>
-
 namespace kcenon::pacs::storage {
-
-using kcenon::common::make_error;
-using kcenon::common::ok;
-using namespace kcenon::pacs::error_codes;
 
 namespace {
 
-auto parse_datetime(const char* str)
-    -> std::chrono::system_clock::time_point {
-    if (!str || *str == '\0') {
-        return std::chrono::system_clock::now();
+[[nodiscard]] auto make_local_ctx(
+    sqlite3* db,
+    detail::sqlite_statement_cache* owned,
+    const detail::sqlite_access_context* external) noexcept
+    -> detail::sqlite_access_context {
+    if (external != nullptr) {
+        return *external;
     }
-
-    std::tm tm{};
-    std::istringstream ss(str);
-    ss >> std::get_time(&tm, "%Y-%m-%d %H:%M:%S");
-
-    if (ss.fail()) {
-        return std::chrono::system_clock::now();
-    }
-
-    return std::chrono::system_clock::from_time_t(std::mktime(&tm));
-}
-
-auto get_text(sqlite3_stmt* stmt, int col) -> std::string {
-    const auto* text =
-        reinterpret_cast<const char*>(sqlite3_column_text(stmt, col));
-    return text ? std::string(text) : std::string{};
+    return detail::sqlite_access_context{
+        db, owned, nullptr, nullptr, nullptr, nullptr};
 }
 
 }  // namespace
 
-study_repository::study_repository(sqlite3* db) : db_(db) {}
+study_repository::study_repository(sqlite3* db)
+    : db_(db),
+      owned_stmt_cache_(
+          std::make_unique<detail::sqlite_statement_cache>(db, 64)) {}
 
 study_repository::~study_repository() = default;
 
@@ -698,51 +1129,18 @@ study_repository::study_repository(study_repository&&) noexcept = default;
 auto study_repository::operator=(study_repository&&) noexcept
     -> study_repository& = default;
 
+void study_repository::attach_sqlite_context(
+    const detail::sqlite_access_context* ctx) noexcept {
+    external_ctx_ = ctx;
+}
+
 auto study_repository::to_like_pattern(std::string_view pattern)
     -> std::string {
-    std::string result;
-    result.reserve(pattern.size());
-
-    for (char c : pattern) {
-        if (c == '*') {
-            result += '%';
-        } else if (c == '?') {
-            result += '_';
-        } else if (c == '%' || c == '_') {
-            result += '\\';
-            result += c;
-        } else {
-            result += c;
-        }
-    }
-
-    return result;
+    return study_to_like_pattern(pattern);
 }
 
 auto study_repository::parse_study_row(void* stmt_ptr) const -> study_record {
-    auto* stmt = static_cast<sqlite3_stmt*>(stmt_ptr);
-    study_record record;
-
-    record.pk = sqlite3_column_int64(stmt, 0);
-    record.patient_pk = sqlite3_column_int64(stmt, 1);
-    record.study_uid = get_text(stmt, 2);
-    record.study_id = get_text(stmt, 3);
-    record.study_date = get_text(stmt, 4);
-    record.study_time = get_text(stmt, 5);
-    record.accession_number = get_text(stmt, 6);
-    record.referring_physician = get_text(stmt, 7);
-    record.study_description = get_text(stmt, 8);
-    record.modalities_in_study = get_text(stmt, 9);
-    record.num_series = sqlite3_column_int(stmt, 10);
-    record.num_instances = sqlite3_column_int(stmt, 11);
-
-    auto created_str = get_text(stmt, 12);
-    record.created_at = parse_datetime(created_str.c_str());
-
-    auto updated_str = get_text(stmt, 13);
-    record.updated_at = parse_datetime(updated_str.c_str());
-
-    return record;
+    return parse_study_stmt_row(static_cast<sqlite3_stmt*>(stmt_ptr));
 }
 
 auto study_repository::upsert_study(int64_t patient_pk,
@@ -768,361 +1166,48 @@ auto study_repository::upsert_study(int64_t patient_pk,
 
 auto study_repository::upsert_study(const study_record& record)
     -> Result<int64_t> {
-    if (record.study_uid.empty()) {
-        return make_error<int64_t>(-1, "Study Instance UID is required",
-                                   "storage");
-    }
-
-    if (record.study_uid.length() > 64) {
-        return make_error<int64_t>(
-            -1, "Study Instance UID exceeds maximum length of 64 characters",
-            "storage");
-    }
-
-    if (record.patient_pk <= 0) {
-        return make_error<int64_t>(-1, "Valid patient_pk is required",
-                                   "storage");
-    }
-
-    const char* sql = R"(
-        INSERT INTO studies (
-            patient_pk, study_uid, study_id, study_date, study_time,
-            accession_number, referring_physician, study_description,
-            updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
-        ON CONFLICT(study_uid) DO UPDATE SET
-            patient_pk = excluded.patient_pk,
-            study_id = excluded.study_id,
-            study_date = excluded.study_date,
-            study_time = excluded.study_time,
-            accession_number = excluded.accession_number,
-            referring_physician = excluded.referring_physician,
-            study_description = excluded.study_description,
-            updated_at = datetime('now')
-        RETURNING study_pk;
-    )";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<int64_t>(
-            rc,
-            kcenon::pacs::compat::format("Failed to prepare statement: {}", sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    sqlite3_bind_int64(stmt, 1, record.patient_pk);
-    sqlite3_bind_text(stmt, 2, record.study_uid.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 3, record.study_id.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 4, record.study_date.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 5, record.study_time.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 6, record.accession_number.c_str(), -1,
-                      SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 7, record.referring_physician.c_str(), -1,
-                      SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 8, record.study_description.c_str(), -1,
-                      SQLITE_TRANSIENT);
-
-    rc = sqlite3_step(stmt);
-    if (rc != SQLITE_ROW) {
-        auto error_msg = sqlite3_errmsg(db_);
-        sqlite3_finalize(stmt);
-        return make_error<int64_t>(
-            rc, kcenon::pacs::compat::format("Failed to upsert study: {}", error_msg),
-            "storage");
-    }
-
-    auto pk = sqlite3_column_int64(stmt, 0);
-    sqlite3_finalize(stmt);
-
-    return pk;
+    return sqlite_upsert_study(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), record);
 }
 
 auto study_repository::find_study(std::string_view study_uid) const
     -> std::optional<study_record> {
-    const char* sql = R"(
-        SELECT study_pk, patient_pk, study_uid, study_id, study_date,
-               study_time, accession_number, referring_physician,
-               study_description, modalities_in_study, num_series,
-               num_instances, created_at, updated_at
-        FROM studies
-        WHERE study_uid = ?;
-    )";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return std::nullopt;
-    }
-
-    sqlite3_bind_text(stmt, 1, study_uid.data(),
-                      static_cast<int>(study_uid.size()), SQLITE_TRANSIENT);
-
-    rc = sqlite3_step(stmt);
-    if (rc != SQLITE_ROW) {
-        sqlite3_finalize(stmt);
-        return std::nullopt;
-    }
-
-    auto record = parse_study_row(stmt);
-    sqlite3_finalize(stmt);
-
-    return record;
+    return sqlite_find_study(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), study_uid);
 }
 
 auto study_repository::find_study_by_pk(int64_t pk) const
     -> std::optional<study_record> {
-    const char* sql = R"(
-        SELECT study_pk, patient_pk, study_uid, study_id, study_date,
-               study_time, accession_number, referring_physician,
-               study_description, modalities_in_study, num_series,
-               num_instances, created_at, updated_at
-        FROM studies
-        WHERE study_pk = ?;
-    )";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return std::nullopt;
-    }
-
-    sqlite3_bind_int64(stmt, 1, pk);
-
-    rc = sqlite3_step(stmt);
-    if (rc != SQLITE_ROW) {
-        sqlite3_finalize(stmt);
-        return std::nullopt;
-    }
-
-    auto record = parse_study_row(stmt);
-    sqlite3_finalize(stmt);
-
-    return record;
+    return sqlite_find_study_by_pk(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), pk);
 }
 
 auto study_repository::search_studies(const study_query& query) const
     -> Result<std::vector<study_record>> {
-    std::vector<study_record> results;
-
-    std::string sql = R"(
-        SELECT s.study_pk, s.patient_pk, s.study_uid, s.study_id, s.study_date,
-               s.study_time, s.accession_number, s.referring_physician,
-               s.study_description, s.modalities_in_study, s.num_series,
-               s.num_instances, s.created_at, s.updated_at
-        FROM studies s
-        JOIN patients p ON s.patient_pk = p.patient_pk
-        WHERE 1=1
-    )";
-
-    std::vector<std::string> params;
-
-    if (query.patient_id.has_value()) {
-        sql += " AND p.patient_id LIKE ? ESCAPE '\\'";
-        params.push_back(to_like_pattern(*query.patient_id));
-    }
-
-    if (query.patient_name.has_value()) {
-        sql += " AND p.patient_name LIKE ? ESCAPE '\\'";
-        params.push_back(to_like_pattern(*query.patient_name));
-    }
-
-    if (query.study_uid.has_value()) {
-        sql += " AND s.study_uid = ?";
-        params.push_back(*query.study_uid);
-    }
-
-    if (query.study_id.has_value()) {
-        sql += " AND s.study_id LIKE ? ESCAPE '\\'";
-        params.push_back(to_like_pattern(*query.study_id));
-    }
-
-    if (query.study_date.has_value()) {
-        sql += " AND s.study_date = ?";
-        params.push_back(*query.study_date);
-    }
-
-    if (query.study_date_from.has_value()) {
-        sql += " AND s.study_date >= ?";
-        params.push_back(*query.study_date_from);
-    }
-
-    if (query.study_date_to.has_value()) {
-        sql += " AND s.study_date <= ?";
-        params.push_back(*query.study_date_to);
-    }
-
-    if (query.accession_number.has_value()) {
-        sql += " AND s.accession_number LIKE ? ESCAPE '\\'";
-        params.push_back(to_like_pattern(*query.accession_number));
-    }
-
-    if (query.modality.has_value()) {
-        sql += " AND (s.modalities_in_study = ? OR "
-               "s.modalities_in_study LIKE ? OR "
-               "s.modalities_in_study LIKE ? OR "
-               "s.modalities_in_study LIKE ?)";
-        params.push_back(*query.modality);
-        params.push_back(*query.modality + "\\%");
-        params.push_back("%\\" + *query.modality);
-        params.push_back("%\\" + *query.modality + "\\%");
-    }
-
-    if (query.referring_physician.has_value()) {
-        sql += " AND s.referring_physician LIKE ? ESCAPE '\\'";
-        params.push_back(to_like_pattern(*query.referring_physician));
-    }
-
-    if (query.study_description.has_value()) {
-        sql += " AND s.study_description LIKE ? ESCAPE '\\'";
-        params.push_back(to_like_pattern(*query.study_description));
-    }
-
-    sql += " ORDER BY s.study_date DESC, s.study_time DESC";
-
-    if (query.limit > 0) {
-        sql += kcenon::pacs::compat::format(" LIMIT {}", query.limit);
-    }
-
-    if (query.offset > 0) {
-        sql += kcenon::pacs::compat::format(" OFFSET {}", query.offset);
-    }
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql.c_str(), -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<std::vector<study_record>>(
-            database_query_error,
-            kcenon::pacs::compat::format("Failed to prepare query: {}", sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    for (size_t i = 0; i < params.size(); ++i) {
-        sqlite3_bind_text(stmt, static_cast<int>(i + 1), params[i].c_str(), -1,
-                          SQLITE_TRANSIENT);
-    }
-
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
-        results.push_back(parse_study_row(stmt));
-    }
-
-    sqlite3_finalize(stmt);
-    return ok(std::move(results));
+    return sqlite_search_studies(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), query);
 }
 
 auto study_repository::delete_study(std::string_view study_uid) -> VoidResult {
-    const char* sql = "DELETE FROM studies WHERE study_uid = ?;";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<std::monostate>(
-            rc,
-            kcenon::pacs::compat::format("Failed to prepare delete: {}", sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    sqlite3_bind_text(stmt, 1, study_uid.data(),
-                      static_cast<int>(study_uid.size()), SQLITE_TRANSIENT);
-
-    rc = sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
-
-    if (rc != SQLITE_DONE) {
-        return make_error<std::monostate>(
-            rc, kcenon::pacs::compat::format("Failed to delete study: {}", sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    return ok();
+    return sqlite_delete_study(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), study_uid);
 }
 
 auto study_repository::study_count() const -> Result<size_t> {
-    const char* sql = "SELECT COUNT(*) FROM studies;";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<size_t>(
-            database_query_error,
-            kcenon::pacs::compat::format("Failed to prepare query: {}", sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    size_t count = 0;
-    if (sqlite3_step(stmt) == SQLITE_ROW) {
-        count = static_cast<size_t>(sqlite3_column_int64(stmt, 0));
-    }
-
-    sqlite3_finalize(stmt);
-    return ok(count);
+    return sqlite_study_count(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_));
 }
 
 auto study_repository::study_count_for_patient(int64_t patient_pk) const
     -> Result<size_t> {
-    const char* sql = R"(
-        SELECT COUNT(*) FROM studies
-        WHERE patient_pk = ?;
-    )";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<size_t>(
-            database_query_error,
-            kcenon::pacs::compat::format("Failed to prepare query: {}", sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    sqlite3_bind_int64(stmt, 1, patient_pk);
-
-    size_t count = 0;
-    if (sqlite3_step(stmt) == SQLITE_ROW) {
-        count = static_cast<size_t>(sqlite3_column_int64(stmt, 0));
-    }
-
-    sqlite3_finalize(stmt);
-    return ok(count);
+    return sqlite_study_count_for_patient(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), patient_pk);
 }
 
 auto study_repository::update_modalities_in_study(int64_t study_pk)
     -> VoidResult {
-    const char* sql = R"(
-        UPDATE studies
-        SET modalities_in_study = (
-            SELECT GROUP_CONCAT(modality, '\')
-            FROM (
-                SELECT DISTINCT modality FROM series
-                WHERE study_pk = ? AND modality IS NOT NULL AND modality != ''
-            )
-        ),
-        updated_at = datetime('now')
-        WHERE study_pk = ?;
-    )";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<std::monostate>(
-            rc,
-            kcenon::pacs::compat::format("Failed to prepare update: {}", sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    sqlite3_bind_int64(stmt, 1, study_pk);
-    sqlite3_bind_int64(stmt, 2, study_pk);
-
-    rc = sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
-
-    if (rc != SQLITE_DONE) {
-        return make_error<std::monostate>(
-            rc,
-            kcenon::pacs::compat::format("Failed to update modalities: {}", sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    return ok();
+    return sqlite_update_modalities_in_study(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), study_pk);
 }
 
 }  // namespace kcenon::pacs::storage

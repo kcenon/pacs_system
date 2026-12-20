@@ -12,10 +12,319 @@
 
 #include "kcenon/pacs/storage/patient_repository.h"
 
+#include "sqlite_statement_cache.h"
+
+#include <kcenon/pacs/compat/format.h>
+#include <kcenon/pacs/core/result.h>
+#include <sqlite3.h>
+
 #include <chrono>
 #include <ctime>
 #include <iomanip>
 #include <sstream>
+
+namespace kcenon::pacs::storage {
+namespace {
+
+using kcenon::common::make_error;
+using kcenon::common::ok;
+using namespace kcenon::pacs::error_codes;
+
+[[nodiscard]] auto patient_to_like_pattern(std::string_view pattern)
+    -> std::string {
+    std::string result;
+    result.reserve(pattern.size());
+    for (char c : pattern) {
+        if (c == '*') {
+            result += '%';
+        } else if (c == '?') {
+            result += '_';
+        } else if (c == '%' || c == '_') {
+            result += '\\';
+            result += c;
+        } else {
+            result += c;
+        }
+    }
+    return result;
+}
+
+[[nodiscard]] auto parse_patient_stmt_row(sqlite3_stmt* stmt)
+    -> patient_record {
+    patient_record record;
+    record.pk = sqlite3_column_int64(stmt, 0);
+    record.patient_id = detail::column_text(stmt, 1);
+    record.patient_name = detail::column_text(stmt, 2);
+    record.birth_date = detail::column_text(stmt, 3);
+    record.sex = detail::column_text(stmt, 4);
+    record.other_ids = detail::column_text(stmt, 5);
+    record.ethnic_group = detail::column_text(stmt, 6);
+    record.comments = detail::column_text(stmt, 7);
+    record.created_at =
+        detail::parse_utc_datetime(detail::column_text(stmt, 8).c_str());
+    record.updated_at =
+        detail::parse_utc_datetime(detail::column_text(stmt, 9).c_str());
+    return record;
+}
+
+[[nodiscard]] auto sqlite_upsert_patient(
+    const detail::sqlite_access_context& ctx,
+    const patient_record& record) -> Result<int64_t> {
+    if (record.patient_id.empty()) {
+        return make_error<int64_t>(-1, "Patient ID is required", "storage");
+    }
+    if (record.patient_id.length() > 64) {
+        return make_error<int64_t>(
+            -1, "Patient ID exceeds maximum length of 64 characters",
+            "storage");
+    }
+    if (!record.sex.empty() && record.sex != "M" && record.sex != "F" &&
+        record.sex != "O") {
+        return make_error<int64_t>(
+            -1, "Invalid sex value. Must be M, F, or O", "storage");
+    }
+    if (ctx.writer_db == nullptr || ctx.writer_cache == nullptr) {
+        return make_error<int64_t>(-1, "Database not connected", "storage");
+    }
+
+    static constexpr std::string_view kSql = R"(
+        INSERT INTO patients (
+            patient_id, patient_name, birth_date, sex,
+            other_ids, ethnic_group, comments, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
+        ON CONFLICT(patient_id) DO UPDATE SET
+            patient_name = excluded.patient_name,
+            birth_date = excluded.birth_date,
+            sex = excluded.sex,
+            other_ids = excluded.other_ids,
+            ethnic_group = excluded.ethnic_group,
+            comments = excluded.comments,
+            updated_at = datetime('now')
+        RETURNING patient_pk;
+    )";
+
+    auto [stmt, rc] = ctx.writer_cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<int64_t>(
+            rc,
+            kcenon::pacs::compat::format("Failed to prepare statement: {}",
+                                 sqlite3_errmsg(ctx.writer_db)),
+            "storage");
+    }
+
+    stmt.bind_text_static(1, record.patient_id);
+    stmt.bind_text_static(2, record.patient_name);
+    stmt.bind_text_static(3, record.birth_date);
+    stmt.bind_text_static(4, record.sex);
+    stmt.bind_text_static(5, record.other_ids);
+    stmt.bind_text_static(6, record.ethnic_group);
+    stmt.bind_text_static(7, record.comments);
+
+    rc = sqlite3_step(stmt.get());
+    if (rc != SQLITE_ROW) {
+        return make_error<int64_t>(
+            rc,
+            kcenon::pacs::compat::format("Failed to upsert patient: {}",
+                                 sqlite3_errmsg(ctx.writer_db)),
+            "storage");
+    }
+
+    return sqlite3_column_int64(stmt.get(), 0);
+}
+
+[[nodiscard]] auto sqlite_find_patient(
+    const detail::sqlite_access_context& ctx,
+    std::string_view patient_id) -> std::optional<patient_record> {
+    auto reader = ctx.acquire_reader();
+    if (reader.db == nullptr || reader.cache == nullptr) {
+        return std::nullopt;
+    }
+
+    static constexpr std::string_view kSql = R"(
+        SELECT patient_pk, patient_id, patient_name, birth_date, sex,
+               other_ids, ethnic_group, comments, created_at, updated_at
+        FROM patients
+        WHERE patient_id = ?;
+    )";
+
+    auto [stmt, rc] = reader.cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return std::nullopt;
+    }
+    stmt.bind_text_static(1, patient_id);
+
+    if (sqlite3_step(stmt.get()) != SQLITE_ROW) {
+        return std::nullopt;
+    }
+    return parse_patient_stmt_row(stmt.get());
+}
+
+[[nodiscard]] auto sqlite_find_patient_by_pk(
+    const detail::sqlite_access_context& ctx,
+    int64_t pk) -> std::optional<patient_record> {
+    auto reader = ctx.acquire_reader();
+    if (reader.db == nullptr || reader.cache == nullptr) {
+        return std::nullopt;
+    }
+
+    static constexpr std::string_view kSql = R"(
+        SELECT patient_pk, patient_id, patient_name, birth_date, sex,
+               other_ids, ethnic_group, comments, created_at, updated_at
+        FROM patients
+        WHERE patient_pk = ?;
+    )";
+
+    auto [stmt, rc] = reader.cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return std::nullopt;
+    }
+    stmt.bind_int64(1, pk);
+
+    if (sqlite3_step(stmt.get()) != SQLITE_ROW) {
+        return std::nullopt;
+    }
+    return parse_patient_stmt_row(stmt.get());
+}
+
+[[nodiscard]] auto sqlite_search_patients(
+    const detail::sqlite_access_context& ctx,
+    const patient_query& query) -> Result<std::vector<patient_record>> {
+    auto reader = ctx.acquire_reader();
+    if (reader.db == nullptr || reader.cache == nullptr) {
+        return make_error<std::vector<patient_record>>(
+            -1, "Database not connected", "storage");
+    }
+
+    std::string sql = R"(
+        SELECT patient_pk, patient_id, patient_name, birth_date, sex,
+               other_ids, ethnic_group, comments, created_at, updated_at
+        FROM patients
+        WHERE 1=1
+    )";
+
+    std::vector<std::string> params;
+    params.reserve(6);
+    if (query.patient_id.has_value()) {
+        sql += " AND patient_id LIKE ? ESCAPE '\\'";
+        params.push_back(patient_to_like_pattern(*query.patient_id));
+    }
+    if (query.patient_name.has_value()) {
+        sql += " AND patient_name LIKE ? ESCAPE '\\'";
+        params.push_back(patient_to_like_pattern(*query.patient_name));
+    }
+    if (query.birth_date.has_value()) {
+        sql += " AND birth_date = ?";
+        params.push_back(*query.birth_date);
+    }
+    if (query.birth_date_from.has_value()) {
+        sql += " AND birth_date >= ?";
+        params.push_back(*query.birth_date_from);
+    }
+    if (query.birth_date_to.has_value()) {
+        sql += " AND birth_date <= ?";
+        params.push_back(*query.birth_date_to);
+    }
+    if (query.sex.has_value()) {
+        sql += " AND sex = ?";
+        params.push_back(*query.sex);
+    }
+
+    sql += " ORDER BY patient_name, patient_id";
+
+    if (query.limit > 0) {
+        sql += " LIMIT ?";
+    }
+    if (query.offset > 0) {
+        if (query.limit == 0) {
+            sql += " LIMIT -1";
+        }
+        sql += " OFFSET ?";
+    }
+
+    auto [stmt, rc] = reader.cache->acquire(sql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<std::vector<patient_record>>(
+            database_query_error,
+            kcenon::pacs::compat::format("Failed to prepare query: {}",
+                                 sqlite3_errmsg(reader.db)),
+            "storage");
+    }
+
+    int idx = 1;
+    for (const auto& p : params) {
+        stmt.bind_text_static(idx++, p);
+    }
+    if (query.limit > 0) {
+        stmt.bind_int64(idx++, static_cast<int64_t>(query.limit));
+    }
+    if (query.offset > 0) {
+        stmt.bind_int64(idx++, static_cast<int64_t>(query.offset));
+    }
+
+    std::vector<patient_record> results;
+    while (sqlite3_step(stmt.get()) == SQLITE_ROW) {
+        results.push_back(parse_patient_stmt_row(stmt.get()));
+    }
+    return ok(std::move(results));
+}
+
+[[nodiscard]] auto sqlite_delete_patient(
+    const detail::sqlite_access_context& ctx,
+    std::string_view patient_id) -> VoidResult {
+    if (ctx.writer_db == nullptr || ctx.writer_cache == nullptr) {
+        return make_error<std::monostate>(
+            -1, "Database not connected", "storage");
+    }
+
+    static constexpr std::string_view kSql =
+        "DELETE FROM patients WHERE patient_id = ?;";
+    auto [stmt, rc] = ctx.writer_cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<std::monostate>(
+            rc,
+            kcenon::pacs::compat::format("Failed to prepare delete: {}",
+                                 sqlite3_errmsg(ctx.writer_db)),
+            "storage");
+    }
+    stmt.bind_text_static(1, patient_id);
+
+    rc = sqlite3_step(stmt.get());
+    if (rc != SQLITE_DONE) {
+        return make_error<std::monostate>(
+            rc,
+            kcenon::pacs::compat::format("Failed to delete patient: {}",
+                                 sqlite3_errmsg(ctx.writer_db)),
+            "storage");
+    }
+    return ok();
+}
+
+[[nodiscard]] auto sqlite_patient_count(
+    const detail::sqlite_access_context& ctx) -> Result<size_t> {
+    auto reader = ctx.acquire_reader();
+    if (reader.db == nullptr || reader.cache == nullptr) {
+        return make_error<size_t>(-1, "Database not connected", "storage");
+    }
+
+    static constexpr std::string_view kSql = "SELECT COUNT(*) FROM patients;";
+    auto [stmt, rc] = reader.cache->acquire(kSql);
+    if (rc != SQLITE_OK || !stmt) {
+        return make_error<size_t>(
+            database_query_error,
+            kcenon::pacs::compat::format("Failed to prepare query: {}",
+                                 sqlite3_errmsg(reader.db)),
+            "storage");
+    }
+
+    size_t count = 0;
+    if (sqlite3_step(stmt.get()) == SQLITE_ROW) {
+        count = static_cast<size_t>(sqlite3_column_int64(stmt.get(), 0));
+    }
+    return ok(count);
+}
+
+}  // namespace
+}  // namespace kcenon::pacs::storage
 
 #ifdef PACS_WITH_DATABASE_SYSTEM
 
@@ -144,6 +453,10 @@ auto patient_repository::upsert_patient(const patient_record& record)
         return make_error<int64_t>(-1, "Database not connected", "storage");
     }
 
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_upsert_patient(*ctx, record);
+    }
+
     auto builder = query_builder();
 
     // Check if patient exists
@@ -232,6 +545,10 @@ auto patient_repository::find_patient(std::string_view patient_id)
         return std::nullopt;
     }
 
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_find_patient(*ctx, patient_id);
+    }
+
     auto builder = query_builder();
     auto select_sql =
         builder
@@ -252,6 +569,10 @@ auto patient_repository::find_patient_by_pk(int64_t pk)
     -> std::optional<patient_record> {
     if (!db() || !db()->is_connected()) {
         return std::nullopt;
+    }
+
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_find_patient_by_pk(*ctx, pk);
     }
 
     auto builder = query_builder();
@@ -275,6 +596,10 @@ auto patient_repository::search_patients(const patient_query& query)
     if (!db() || !db()->is_connected()) {
         return make_error<std::vector<patient_record>>(
             -1, "Database not connected", "storage");
+    }
+
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_search_patients(*ctx, query);
     }
 
     auto builder = query_builder();
@@ -339,6 +664,10 @@ auto patient_repository::delete_patient(std::string_view patient_id)
         return make_error<std::monostate>(-1, "Database not connected", "storage");
     }
 
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_delete_patient(*ctx, patient_id);
+    }
+
     auto builder = query_builder();
     auto delete_sql = builder.delete_from("patients")
                           .where("patient_id", "=", std::string(patient_id))
@@ -358,6 +687,10 @@ auto patient_repository::delete_patient(std::string_view patient_id)
 auto patient_repository::patient_count() -> Result<size_t> {
     if (!db() || !db()->is_connected()) {
         return make_error<size_t>(-1, "Database not connected", "storage");
+    }
+
+    if (const auto* ctx = db()->sqlite_context()) {
+        return sqlite_patient_count(*ctx);
     }
 
     auto result = db()->select("SELECT COUNT(*) AS count FROM patients;");
@@ -480,48 +813,28 @@ auto patient_repository::select_columns() const -> std::vector<std::string> {
 
 #else  // !PACS_WITH_DATABASE_SYSTEM
 
-// =============================================================================
-// Legacy SQLite Implementation
-// =============================================================================
-
-#include <kcenon/pacs/compat/format.h>
-#include <kcenon/pacs/core/result.h>
-#include <sqlite3.h>
-
 namespace kcenon::pacs::storage {
-
-using kcenon::common::make_error;
-using kcenon::common::ok;
-using namespace kcenon::pacs::error_codes;
 
 namespace {
 
-auto parse_datetime(const char* str)
-    -> std::chrono::system_clock::time_point {
-    if (!str || *str == '\0') {
-        return std::chrono::system_clock::now();
+[[nodiscard]] auto make_local_ctx(
+    sqlite3* db,
+    detail::sqlite_statement_cache* owned,
+    const detail::sqlite_access_context* external) noexcept
+    -> detail::sqlite_access_context {
+    if (external != nullptr) {
+        return *external;
     }
-
-    std::tm tm{};
-    std::istringstream ss(str);
-    ss >> std::get_time(&tm, "%Y-%m-%d %H:%M:%S");
-
-    if (ss.fail()) {
-        return std::chrono::system_clock::now();
-    }
-
-    return std::chrono::system_clock::from_time_t(std::mktime(&tm));
-}
-
-auto get_text(sqlite3_stmt* stmt, int col) -> std::string {
-    const auto* text =
-        reinterpret_cast<const char*>(sqlite3_column_text(stmt, col));
-    return text ? std::string(text) : std::string{};
+    return detail::sqlite_access_context{
+        db, owned, nullptr, nullptr, nullptr, nullptr};
 }
 
 }  // namespace
 
-patient_repository::patient_repository(sqlite3* db) : db_(db) {}
+patient_repository::patient_repository(sqlite3* db)
+    : db_(db),
+      owned_stmt_cache_(
+          std::make_unique<detail::sqlite_statement_cache>(db, 64)) {}
 
 patient_repository::~patient_repository() = default;
 
@@ -530,48 +843,19 @@ patient_repository::patient_repository(patient_repository&&) noexcept = default;
 auto patient_repository::operator=(patient_repository&&) noexcept
     -> patient_repository& = default;
 
+void patient_repository::attach_sqlite_context(
+    const detail::sqlite_access_context* ctx) noexcept {
+    external_ctx_ = ctx;
+}
+
 auto patient_repository::to_like_pattern(std::string_view pattern)
     -> std::string {
-    std::string result;
-    result.reserve(pattern.size());
-
-    for (char c : pattern) {
-        if (c == '*') {
-            result += '%';
-        } else if (c == '?') {
-            result += '_';
-        } else if (c == '%' || c == '_') {
-            result += '\\';
-            result += c;
-        } else {
-            result += c;
-        }
-    }
-
-    return result;
+    return patient_to_like_pattern(pattern);
 }
 
 auto patient_repository::parse_patient_row(void* stmt_ptr) const
     -> patient_record {
-    auto* stmt = static_cast<sqlite3_stmt*>(stmt_ptr);
-    patient_record record;
-
-    record.pk = sqlite3_column_int64(stmt, 0);
-    record.patient_id = get_text(stmt, 1);
-    record.patient_name = get_text(stmt, 2);
-    record.birth_date = get_text(stmt, 3);
-    record.sex = get_text(stmt, 4);
-    record.other_ids = get_text(stmt, 5);
-    record.ethnic_group = get_text(stmt, 6);
-    record.comments = get_text(stmt, 7);
-
-    auto created_str = get_text(stmt, 8);
-    record.created_at = parse_datetime(created_str.c_str());
-
-    auto updated_str = get_text(stmt, 9);
-    record.updated_at = parse_datetime(updated_str.c_str());
-
-    return record;
+    return parse_patient_stmt_row(static_cast<sqlite3_stmt*>(stmt_ptr));
 }
 
 auto patient_repository::upsert_patient(std::string_view patient_id,
@@ -589,251 +873,37 @@ auto patient_repository::upsert_patient(std::string_view patient_id,
 
 auto patient_repository::upsert_patient(const patient_record& record)
     -> Result<int64_t> {
-    if (record.patient_id.empty()) {
-        return make_error<int64_t>(-1, "Patient ID is required", "storage");
-    }
-
-    if (record.patient_id.length() > 64) {
-        return make_error<int64_t>(
-            -1, "Patient ID exceeds maximum length of 64 characters",
-            "storage");
-    }
-
-    if (!record.sex.empty() && record.sex != "M" && record.sex != "F" &&
-        record.sex != "O") {
-        return make_error<int64_t>(
-            -1, "Invalid sex value. Must be M, F, or O", "storage");
-    }
-
-    const char* sql = R"(
-        INSERT INTO patients (
-            patient_id, patient_name, birth_date, sex,
-            other_ids, ethnic_group, comments, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
-        ON CONFLICT(patient_id) DO UPDATE SET
-            patient_name = excluded.patient_name,
-            birth_date = excluded.birth_date,
-            sex = excluded.sex,
-            other_ids = excluded.other_ids,
-            ethnic_group = excluded.ethnic_group,
-            comments = excluded.comments,
-            updated_at = datetime('now')
-        RETURNING patient_pk;
-    )";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<int64_t>(
-            rc,
-            kcenon::pacs::compat::format("Failed to prepare statement: {}", sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    sqlite3_bind_text(stmt, 1, record.patient_id.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 2, record.patient_name.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 3, record.birth_date.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 4, record.sex.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 5, record.other_ids.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 6, record.ethnic_group.c_str(), -1, SQLITE_TRANSIENT);
-    sqlite3_bind_text(stmt, 7, record.comments.c_str(), -1, SQLITE_TRANSIENT);
-
-    rc = sqlite3_step(stmt);
-    if (rc != SQLITE_ROW) {
-        auto error_msg = sqlite3_errmsg(db_);
-        sqlite3_finalize(stmt);
-        return make_error<int64_t>(
-            rc, kcenon::pacs::compat::format("Failed to upsert patient: {}", error_msg),
-            "storage");
-    }
-
-    auto pk = sqlite3_column_int64(stmt, 0);
-    sqlite3_finalize(stmt);
-
-    return pk;
+    return sqlite_upsert_patient(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), record);
 }
 
 auto patient_repository::find_patient(std::string_view patient_id) const
     -> std::optional<patient_record> {
-    const char* sql = R"(
-        SELECT patient_pk, patient_id, patient_name, birth_date, sex,
-               other_ids, ethnic_group, comments, created_at, updated_at
-        FROM patients
-        WHERE patient_id = ?;
-    )";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return std::nullopt;
-    }
-
-    sqlite3_bind_text(stmt, 1, patient_id.data(),
-                      static_cast<int>(patient_id.size()), SQLITE_TRANSIENT);
-
-    rc = sqlite3_step(stmt);
-    if (rc != SQLITE_ROW) {
-        sqlite3_finalize(stmt);
-        return std::nullopt;
-    }
-
-    auto record = parse_patient_row(stmt);
-    sqlite3_finalize(stmt);
-
-    return record;
+    return sqlite_find_patient(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), patient_id);
 }
 
 auto patient_repository::find_patient_by_pk(int64_t pk) const
     -> std::optional<patient_record> {
-    const char* sql = R"(
-        SELECT patient_pk, patient_id, patient_name, birth_date, sex,
-               other_ids, ethnic_group, comments, created_at, updated_at
-        FROM patients
-        WHERE patient_pk = ?;
-    )";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return std::nullopt;
-    }
-
-    sqlite3_bind_int64(stmt, 1, pk);
-
-    rc = sqlite3_step(stmt);
-    if (rc != SQLITE_ROW) {
-        sqlite3_finalize(stmt);
-        return std::nullopt;
-    }
-
-    auto record = parse_patient_row(stmt);
-    sqlite3_finalize(stmt);
-
-    return record;
+    return sqlite_find_patient_by_pk(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), pk);
 }
 
 auto patient_repository::search_patients(const patient_query& query) const
     -> Result<std::vector<patient_record>> {
-    std::vector<patient_record> results;
-
-    std::string sql = R"(
-        SELECT patient_pk, patient_id, patient_name, birth_date, sex,
-               other_ids, ethnic_group, comments, created_at, updated_at
-        FROM patients
-        WHERE 1=1
-    )";
-
-    std::vector<std::string> params;
-
-    if (query.patient_id.has_value()) {
-        sql += " AND patient_id LIKE ?";
-        params.push_back(to_like_pattern(*query.patient_id));
-    }
-
-    if (query.patient_name.has_value()) {
-        sql += " AND patient_name LIKE ?";
-        params.push_back(to_like_pattern(*query.patient_name));
-    }
-
-    if (query.birth_date.has_value()) {
-        sql += " AND birth_date = ?";
-        params.push_back(*query.birth_date);
-    }
-
-    if (query.birth_date_from.has_value()) {
-        sql += " AND birth_date >= ?";
-        params.push_back(*query.birth_date_from);
-    }
-
-    if (query.birth_date_to.has_value()) {
-        sql += " AND birth_date <= ?";
-        params.push_back(*query.birth_date_to);
-    }
-
-    if (query.sex.has_value()) {
-        sql += " AND sex = ?";
-        params.push_back(*query.sex);
-    }
-
-    sql += " ORDER BY patient_name, patient_id";
-
-    if (query.limit > 0) {
-        sql += kcenon::pacs::compat::format(" LIMIT {}", query.limit);
-    }
-
-    if (query.offset > 0) {
-        sql += kcenon::pacs::compat::format(" OFFSET {}", query.offset);
-    }
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql.c_str(), -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<std::vector<patient_record>>(
-            database_query_error,
-            kcenon::pacs::compat::format("Failed to prepare query: {}", sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    for (size_t i = 0; i < params.size(); ++i) {
-        sqlite3_bind_text(stmt, static_cast<int>(i + 1), params[i].c_str(), -1,
-                          SQLITE_TRANSIENT);
-    }
-
-    while (sqlite3_step(stmt) == SQLITE_ROW) {
-        results.push_back(parse_patient_row(stmt));
-    }
-
-    sqlite3_finalize(stmt);
-    return ok(std::move(results));
+    return sqlite_search_patients(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), query);
 }
 
 auto patient_repository::delete_patient(std::string_view patient_id)
     -> VoidResult {
-    const char* sql = "DELETE FROM patients WHERE patient_id = ?;";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<std::monostate>(
-            rc,
-            kcenon::pacs::compat::format("Failed to prepare delete: {}", sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    sqlite3_bind_text(stmt, 1, patient_id.data(),
-                      static_cast<int>(patient_id.size()), SQLITE_TRANSIENT);
-
-    rc = sqlite3_step(stmt);
-    sqlite3_finalize(stmt);
-
-    if (rc != SQLITE_DONE) {
-        return make_error<std::monostate>(
-            rc, kcenon::pacs::compat::format("Failed to delete patient: {}", sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    return ok();
+    return sqlite_delete_patient(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_), patient_id);
 }
 
 auto patient_repository::patient_count() const -> Result<size_t> {
-    const char* sql = "SELECT COUNT(*) FROM patients;";
-
-    sqlite3_stmt* stmt = nullptr;
-    auto rc = sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr);
-    if (rc != SQLITE_OK) {
-        return make_error<size_t>(
-            database_query_error,
-            kcenon::pacs::compat::format("Failed to prepare query: {}", sqlite3_errmsg(db_)),
-            "storage");
-    }
-
-    size_t count = 0;
-    if (sqlite3_step(stmt) == SQLITE_ROW) {
-        count = static_cast<size_t>(sqlite3_column_int64(stmt, 0));
-    }
-
-    sqlite3_finalize(stmt);
-    return ok(count);
+    return sqlite_patient_count(
+        make_local_ctx(db_, owned_stmt_cache_.get(), external_ctx_));
 }
 
 }  // namespace kcenon::pacs::storage

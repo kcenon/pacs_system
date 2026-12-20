@@ -32,6 +32,7 @@ module;
 #include <mutex>
 #include <optional>
 #include <queue>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -82,6 +83,7 @@ using kcenon::pacs::network::reject_reason_user;
 using kcenon::pacs::network::reject_reason_provider_acse;
 using kcenon::pacs::network::reject_reason_provider_presentation;
 using kcenon::pacs::network::presentation_data_value;
+using kcenon::pacs::network::presentation_data_value_view;
 using kcenon::pacs::network::presentation_context_rq;
 using kcenon::pacs::network::presentation_context_ac;
 using kcenon::pacs::network::scp_scu_role_selection;

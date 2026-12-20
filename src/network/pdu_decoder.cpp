@@ -318,66 +318,93 @@ DecodeResult<abort_pdu> pdu_decoder::decode_abort(std::span<const uint8_t> data)
 // P-DATA-TF Decoder
 // ============================================================================
 
-DecodeResult<p_data_tf_pdu> pdu_decoder::decode_p_data_tf(
-    std::span<const uint8_t> data) {
+namespace {
 
-    auto header_result = validate_pdu_header(data, 0x04);
-    if (header_result.is_err()) {
-        return header_result.error();
-    }
-
-    const uint32_t pdu_length = header_result.value();
-    const size_t pdu_end = PDU_HEADER_SIZE + pdu_length;
-
-    p_data_tf_pdu result;
+template <typename Callback>
+std::optional<error_info> parse_p_data_tf_payload(std::span<const uint8_t> data,
+                                                  size_t pdu_end,
+                                                  Callback&& emit) {
     size_t pos = PDU_HEADER_SIZE;
 
     while (pos < pdu_end) {
-        // Each PDV item has:
-        // - 4-byte length
-        // - 1-byte presentation context ID
-        // - 1-byte message control header
-        // - variable data
-
         if (pos + 4 > pdu_end) {
-            return make_error<p_data_tf_pdu>(pdu_decode_error::malformed_pdu,
-                "Incomplete PDV item length");
+            return error_info{kcenon::pacs::error_codes::pdu_decoding_error,
+                              "Incomplete PDV item length", "network"};
         }
 
-        const uint32_t pdv_item_length = read_uint32_be(data, pos);
+        const uint32_t pdv_item_length =
+            (static_cast<uint32_t>(data[pos]) << 24) |
+            (static_cast<uint32_t>(data[pos + 1]) << 16) |
+            (static_cast<uint32_t>(data[pos + 2]) << 8) |
+            static_cast<uint32_t>(data[pos + 3]);
         pos += 4;
 
         if (pdv_item_length < 2) {
-            return make_error<p_data_tf_pdu>(pdu_decode_error::malformed_pdu,
-                "PDV item length too small");
+            return error_info{kcenon::pacs::error_codes::pdu_decoding_error,
+                              "PDV item length too small", "network"};
         }
 
         // Subtract first to avoid pos + pdv_item_length wrapping on 32-bit
         // platforms when pdv_item_length is attacker-controlled.
         if (pdv_item_length > pdu_end - pos) {
-            return make_error<p_data_tf_pdu>(pdu_decode_error::buffer_overflow,
-                "PDV item exceeds PDU bounds");
+            return error_info{kcenon::pacs::error_codes::pdu_decoding_error,
+                              "PDV item exceeds PDU bounds", "network"};
         }
 
-        presentation_data_value pdv;
-        pdv.context_id = data[pos];
-        pos += 1;
+        const uint8_t context_id = data[pos];
+        const uint8_t control = data[pos + 1];
+        pos += 2;
 
-        const uint8_t control = data[pos];
-        pos += 1;
-
-        pdv.is_command = (control & 0x01) != 0;
-        pdv.is_last = (control & 0x02) != 0;
-
-        // Data length = item length - context_id (1) - control (1)
+        const bool is_command = (control & 0x01) != 0;
+        const bool is_last = (control & 0x02) != 0;
         const size_t data_length = pdv_item_length - 2;
-        pdv.data.assign(data.begin() + static_cast<ptrdiff_t>(pos),
-                        data.begin() + static_cast<ptrdiff_t>(pos + data_length));
+        emit(context_id, is_command, is_last, data.subspan(pos, data_length));
         pos += data_length;
-
-        result.pdvs.push_back(std::move(pdv));
     }
 
+    return std::nullopt;
+}
+
+}  // namespace
+
+DecodeResult<std::vector<presentation_data_value_view>>
+pdu_decoder::decode_p_data_tf_views(std::span<const uint8_t> data) {
+    auto header_result = validate_pdu_header(data, 0x04);
+    if (header_result.is_err()) {
+        return header_result.error();
+    }
+
+    std::vector<presentation_data_value_view> result;
+    if (auto err = parse_p_data_tf_payload(
+            data, PDU_HEADER_SIZE + header_result.value(),
+            [&](uint8_t context_id, bool is_command, bool is_last,
+                std::span<const uint8_t> payload) {
+                result.push_back(
+                    presentation_data_value_view{context_id, is_command, is_last, payload});
+            })) {
+        return *err;
+    }
+    return make_ok(std::move(result));
+}
+
+DecodeResult<p_data_tf_pdu> pdu_decoder::decode_p_data_tf(
+    std::span<const uint8_t> data) {
+    auto header_result = validate_pdu_header(data, 0x04);
+    if (header_result.is_err()) {
+        return header_result.error();
+    }
+
+    p_data_tf_pdu result;
+    if (auto err = parse_p_data_tf_payload(
+            data, PDU_HEADER_SIZE + header_result.value(),
+            [&](uint8_t context_id, bool is_command, bool is_last,
+                std::span<const uint8_t> payload) {
+                result.pdvs.emplace_back(
+                    context_id, is_command, is_last,
+                    std::vector<uint8_t>(payload.begin(), payload.end()));
+            })) {
+        return *err;
+    }
     return make_ok(std::move(result));
 }
 

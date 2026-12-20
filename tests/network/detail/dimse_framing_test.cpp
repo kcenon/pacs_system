@@ -13,6 +13,7 @@
 #include "kcenon/pacs/core/dicom_tag_constants.h"
 #include "kcenon/pacs/network/detail/dimse_framing.h"
 #include "kcenon/pacs/network/dimse/dimse_message.h"
+#include "kcenon/pacs/network/pdu_buffer_pool.h"
 #include "kcenon/pacs/network/pdu_decoder.h"
 #include "kcenon/pacs/network/pdu_encoder.h"
 
@@ -316,4 +317,45 @@ TEST_CASE("compressed Pixel Data survives PDU fragment boundaries",
     auto decoded_frames = core::dicom_file::encapsulated_frames(restored->raw_data(), 2);
     REQUIRE(decoded_frames.is_ok());
     CHECK(decoded_frames.value() == frames);
+}
+
+TEST_CASE("decode_p_data_tf_views and dimse_assembler::add_fragment zero-copy path",
+          "[network][framing][pool]") {
+    auto& pool = pdu_buffer_pool::get();
+    const uint64_t acq_before =
+        pool.buffer_statistics().total_acquisitions.load(std::memory_order_relaxed);
+
+    auto store = make_store_rq(16384);
+    auto encoded1 = encode_dimse_pdus(CONTEXT_ID, store, explicit_le(), 2048);
+    REQUIRE(encoded1.is_ok());
+    auto encoded2 = encode_dimse_pdus(CONTEXT_ID, store, explicit_le(), 2048);
+    REQUIRE(encoded2.is_ok());
+    CHECK(encoded1.value() == encoded2.value());
+
+    const uint64_t acq_after =
+        pool.buffer_statistics().total_acquisitions.load(std::memory_order_relaxed);
+    CHECK(acq_after >= acq_before + 4);
+
+    auto pdus = split_pdus(encoded1.value());
+    auto assembler = make_assembler();
+    std::vector<dimse_assembler::message> assembled;
+    for (const auto& pdu : pdus) {
+        auto views = pdu_decoder::decode_p_data_tf_views(pdu);
+        REQUIRE(views.is_ok());
+        for (const auto& view : views.value()) {
+            auto added = assembler.add_fragment(
+                view.context_id, view.is_command, view.is_last, view.data);
+            REQUIRE(added.is_ok());
+            if (added.value()) {
+                assembled.push_back(std::move(*added.value()));
+            }
+        }
+    }
+
+    REQUIRE(assembled.size() == 1);
+    CHECK(assembled[0].first == CONTEXT_ID);
+    CHECK(assembled[0].second.message_id() == 7);
+    REQUIRE(assembled[0].second.has_dataset());
+    CHECK(assembled[0].second.dataset().value().get().get_string(core::tags::patient_id) ==
+          "FRAGMENT001");
 }
