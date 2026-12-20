@@ -311,3 +311,23 @@ TEST_CASE("file_storage refuses a UID that would climb out of the archive", "[st
     CHECK(archive.files().store(dataset, transfer_syntax::explicit_vr_little_endian).is_err());
     CHECK(archive.file_count() == 0);
 }
+
+TEST_CASE("archive_instance joins caller batch transaction for multi-instance indexing",
+          "[storage][archive][transaction]") {
+    test_archive archive;
+    REQUIRE(archive.database().begin_transaction().is_ok());
+
+    for (int i = 1; i <= 5; ++i) {
+        const auto sop = "1.2.3.400.1." + std::to_string(i);
+        const auto res = archive.offer(an_object("1.2.3.400", "1.2.3.400.1", sop));
+        CHECK(res.status == archive_status::stored);
+    }
+
+    CHECK(archive.database().in_transaction());
+    REQUIRE(archive.database().commit().is_ok());
+    CHECK_FALSE(archive.database().in_transaction());
+
+    auto count = archive.database().instance_count();
+    REQUIRE(count.is_ok());
+    CHECK(count.value() == 5);
+}

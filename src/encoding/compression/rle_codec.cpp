@@ -56,6 +56,7 @@ void encode_rle_segment(std::span<const uint8_t> input, std::vector<uint8_t>& ou
 
     size_t pos = 0;
     const size_t size = input.size();
+    output.reserve(output.size() + size + (size / 64) + 16);
 
     while (pos < size) {
         // Look for runs of identical bytes
@@ -75,11 +76,11 @@ void encode_rle_segment(std::span<const uint8_t> input, std::vector<uint8_t>& ou
             output.push_back(current);
             pos += run_length;
         } else {
-            // Collect literal bytes (non-repeating or short runs)
-            std::vector<uint8_t> literal;
-            literal.reserve(128);
+            // Collect literal bytes (non-repeating or short runs) on stack
+            std::array<uint8_t, 128> literal;
+            size_t literal_len = 0;
 
-            while (pos < size && literal.size() < 128) {
+            while (pos < size && literal_len < 128) {
                 // Check if a run of 3+ starts here
                 size_t ahead_run = 1;
                 while (pos + ahead_run < size &&
@@ -93,14 +94,15 @@ void encode_rle_segment(std::span<const uint8_t> input, std::vector<uint8_t>& ou
                     break;
                 }
 
-                literal.push_back(input[pos]);
+                literal[literal_len++] = input[pos];
                 ++pos;
             }
 
-            if (!literal.empty()) {
-                // Control byte = literal.size() - 1 (range: 0 to 127)
-                output.push_back(static_cast<uint8_t>(literal.size() - 1));
-                output.insert(output.end(), literal.begin(), literal.end());
+            if (literal_len > 0) {
+                // Control byte = literal_len - 1 (range: 0 to 127)
+                output.push_back(static_cast<uint8_t>(literal_len - 1));
+                output.insert(output.end(), literal.begin(),
+                              literal.begin() + static_cast<std::ptrdiff_t>(literal_len));
             }
         }
     }
@@ -130,28 +132,30 @@ kcenon::common::Result<std::vector<uint8_t>> decode_rle_segment(
         ++pos;
 
         if (control >= 0) {
-            // Literal: copy next (control + 1) bytes
+            // Literal: copy next (control + 1) bytes, clamped to expected_size
             size_t count = static_cast<size_t>(control) + 1;
             if (pos + count > size) {
                 return kcenon::pacs::pacs_error<std::vector<uint8_t>>(
                     kcenon::pacs::error_codes::decompression_error,
                     "RLE decode: insufficient literal data");
             }
-            output.insert(output.end(), input.begin() + pos, input.begin() + pos + count);
+            const size_t write_count = (std::min)(count, expected_size - output.size());
+            output.insert(output.end(),
+                          input.begin() + static_cast<std::ptrdiff_t>(pos),
+                          input.begin() + static_cast<std::ptrdiff_t>(pos + write_count));
             pos += count;
         } else if (control != -128) {
-            // Run: repeat next byte (1 - control) times
+            // Run: repeat next byte (1 - control) times, clamped to expected_size
             if (pos >= size) {
                 return kcenon::pacs::pacs_error<std::vector<uint8_t>>(
                     kcenon::pacs::error_codes::decompression_error,
                     "RLE decode: missing replicate byte");
             }
-            size_t count = static_cast<size_t>(1 - control);
-            uint8_t value = input[pos];
+            const size_t count = static_cast<size_t>(1 - control);
+            const uint8_t value = input[pos];
             ++pos;
-            for (size_t i = 0; i < count && output.size() < expected_size; ++i) {
-                output.push_back(value);
-            }
+            const size_t write_count = (std::min)(count, expected_size - output.size());
+            output.insert(output.end(), write_count, value);
         }
         // control == -128 is a no-op
     }

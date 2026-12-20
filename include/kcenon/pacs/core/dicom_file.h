@@ -122,6 +122,18 @@ public:
         -> kcenon::pacs::VoidResult;
 
     /**
+     * @brief Save a dataset directly as a DICOM Part 10 file without copying it
+     * @param path Destination file path
+     * @param dataset Main dataset to serialize (SOP Class/Instance UID required)
+     * @param ts Transfer syntax for encoding the dataset
+     * @return Result indicating success or failure
+     */
+    [[nodiscard]] static auto save(const std::filesystem::path& path,
+                                   const dicom_dataset& dataset,
+                                   const encoding::transfer_syntax& ts)
+        -> kcenon::pacs::VoidResult;
+
+    /**
      * @brief Encode the DICOM file to raw bytes
      * @return Vector containing the encoded file data
      *
@@ -296,6 +308,13 @@ private:
     [[nodiscard]] static auto generate_meta_information(
         const dicom_dataset& dataset, const encoding::transfer_syntax& ts)
         -> dicom_dataset;
+
+    [[nodiscard]] static auto save_serialized(
+        const std::filesystem::path& path,
+        const dicom_dataset& meta_info,
+        const dicom_dataset& dataset,
+        const encoding::transfer_syntax& ts)
+        -> kcenon::pacs::VoidResult;
 
     /**
      * @brief Encode a dataset using Explicit VR Little Endian

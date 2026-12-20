@@ -478,7 +478,34 @@ std::vector<uint8_t> pdu_encoder::encode_p_data_tf(
 
 std::vector<uint8_t> pdu_encoder::encode_p_data_tf(
     const presentation_data_value& pdv) {
-    return encode_p_data_tf(std::vector<presentation_data_value>{pdv});
+    std::vector<uint8_t> buffer;
+    buffer.reserve(12 + pdv.data.size());
+    append_p_data_tf(buffer, pdv.context_id, pdv.is_command, pdv.is_last, pdv.data);
+    return buffer;
+}
+
+void pdu_encoder::append_p_data_tf(std::vector<uint8_t>& buffer,
+                                   uint8_t context_id,
+                                   bool is_command,
+                                   bool is_last,
+                                   std::span<const uint8_t> data) {
+    const uint32_t pdv_length = static_cast<uint32_t>(2 + data.size());
+    const uint32_t pdu_length = static_cast<uint32_t>(4 + pdv_length);
+
+    buffer.push_back(static_cast<uint8_t>(pdu_type::p_data_tf));
+    buffer.push_back(0x00);
+    write_uint32_be(buffer, pdu_length);
+    write_uint32_be(buffer, pdv_length);
+    buffer.push_back(context_id);
+    uint8_t control = 0;
+    if (is_command) {
+        control |= 0x01;
+    }
+    if (is_last) {
+        control |= 0x02;
+    }
+    buffer.push_back(control);
+    buffer.insert(buffer.end(), data.begin(), data.end());
 }
 
 }  // namespace kcenon::pacs::network

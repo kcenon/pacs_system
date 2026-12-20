@@ -50,6 +50,10 @@ struct sqlite3;
 
 namespace kcenon::pacs::storage {
 
+namespace detail {
+struct sqlite_pool_state;
+}
+
 class patient_repository;
 class study_repository;
 class series_repository;
@@ -77,6 +81,12 @@ struct index_config {
 
     /// Maximum memory map size in bytes (default: 1 GB)
     size_t mmap_size = 1024 * 1024 * 1024;
+
+    /// Busy wait timeout in milliseconds for SQLite lock contention (default: 5000 ms)
+    int busy_timeout_ms = 5000;
+
+    /// Number of read-only WAL connections for concurrent reads (0 disables pooling)
+    size_t read_pool_size = 4;
 };
 
 /// Result type alias for operations returning a value
@@ -1152,6 +1162,30 @@ public:
      */
     [[nodiscard]] auto checkpoint(bool truncate = false) -> VoidResult;
 
+    /**
+     * @brief Begin an explicit database write transaction
+     * @return VoidResult indicating success or error
+     */
+    [[nodiscard]] auto begin_transaction() -> VoidResult;
+
+    /**
+     * @brief Commit the active explicit database transaction
+     * @return VoidResult indicating success or error
+     */
+    [[nodiscard]] auto commit() -> VoidResult;
+
+    /**
+     * @brief Rollback the active explicit database transaction
+     * @return VoidResult indicating success or error
+     */
+    [[nodiscard]] auto rollback() -> VoidResult;
+
+    /**
+     * @brief Check whether an explicit transaction is active
+     * @return true if a transaction is currently in progress
+     */
+    [[nodiscard]] auto in_transaction() const noexcept -> bool;
+
     // ========================================================================
     // Storage Statistics
     // ========================================================================
@@ -1350,6 +1384,9 @@ private:
 
     /// Remove the backing file on destruction for adapter-compatible memory DBs
     bool remove_on_close_{false};
+
+    /// Statement cache and WAL read-only connection pool state
+    std::unique_ptr<detail::sqlite_pool_state> pool_state_;
 
     /// Extracted repositories used by the facade API
     mutable std::shared_ptr<patient_repository> patient_repository_;

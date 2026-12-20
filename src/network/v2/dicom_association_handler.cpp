@@ -15,6 +15,7 @@
 #include "kcenon/pacs/network/pdu_decoder.h"
 
 #include <algorithm>
+#include <cstring>
 #include <span>
 #include <set>
 #include <sstream>
@@ -304,21 +305,44 @@ void dicom_association_handler::on_error(std::error_code ec) {
 void dicom_association_handler::process_buffer() {
     std::lock_guard<std::mutex> lock(mutex_);
 
-    while (receive_buffer_.size() >= pdu_header_size) {
+    auto compact_buffer = [this]() {
+        if (receive_offset_ == 0) {
+            return;
+        }
+        if (receive_offset_ >= receive_buffer_.size()) {
+            receive_buffer_.clear();
+            receive_offset_ = 0;
+        } else if (receive_offset_ >= receive_buffer_.size() / 2) {
+            const size_t remaining = receive_buffer_.size() - receive_offset_;
+            std::memmove(receive_buffer_.data(),
+                         receive_buffer_.data() + receive_offset_,
+                         remaining);
+            receive_buffer_.resize(remaining);
+            receive_offset_ = 0;
+        }
+    };
+
+    while (receive_buffer_.size() - receive_offset_ >= pdu_header_size) {
+        const std::span<const uint8_t> unread(
+            receive_buffer_.data() + receive_offset_,
+            receive_buffer_.size() - receive_offset_);
+
         // Refuse an unknown type or an oversized length from the header,
         // before the body is buffered
-        auto header_type = pdu_decoder::peek_pdu_type(receive_buffer_);
+        auto header_type = pdu_decoder::peek_pdu_type(unread);
         if (!header_type) {
             report_error("Invalid PDU type received");
             send_abort(abort_source::service_provider, abort_reason::unrecognized_pdu);
             close_handler(false);
+            receive_buffer_.clear();
+            receive_offset_ = 0;
             return;
         }
         const uint32_t declared_length =
-            (static_cast<uint32_t>(receive_buffer_[2]) << 24) |
-            (static_cast<uint32_t>(receive_buffer_[3]) << 16) |
-            (static_cast<uint32_t>(receive_buffer_[4]) << 8) |
-            static_cast<uint32_t>(receive_buffer_[5]);
+            (static_cast<uint32_t>(unread[2]) << 24) |
+            (static_cast<uint32_t>(unread[3]) << 16) |
+            (static_cast<uint32_t>(unread[4]) << 8) |
+            static_cast<uint32_t>(unread[5]);
         const uint32_t length_limit = *header_type == pdu_type::p_data_tf
             ? receive_limit_
             : detail::max_accepted_pdu_length;
@@ -327,66 +351,48 @@ void dicom_association_handler::process_buffer() {
                          " exceeds the limit " + std::to_string(length_limit));
             send_abort(abort_source::service_provider, abort_reason::invalid_pdu_parameter);
             close_handler(false);
+            receive_buffer_.clear();
+            receive_offset_ = 0;
             return;
         }
 
         // Check if we have a complete PDU
-        auto length_opt = pdu_decoder::pdu_length(receive_buffer_);
+        auto length_opt = pdu_decoder::pdu_length(unread);
         if (!length_opt) {
             // Not enough data yet
             break;
         }
 
         size_t pdu_total_length = *length_opt;
-        if (receive_buffer_.size() < pdu_total_length) {
+        if (unread.size() < pdu_total_length) {
             // Not enough data for complete PDU
             break;
         }
 
-        // Extract the complete PDU
-        std::vector<uint8_t> pdu_data(
-            receive_buffer_.begin(),
-            receive_buffer_.begin() + static_cast<std::ptrdiff_t>(pdu_total_length));
-
-        // Remove from buffer
-        receive_buffer_.erase(
-            receive_buffer_.begin(),
-            receive_buffer_.begin() + static_cast<std::ptrdiff_t>(pdu_total_length));
-
-        // Parse PDU type
-        auto type_opt = pdu_decoder::peek_pdu_type(pdu_data);
-        if (!type_opt) {
-            report_error("Invalid PDU type received");
-            send_abort(abort_source::service_provider, abort_reason::unrecognized_pdu);
-            close_handler(false);
-            return;
-        }
-
         pdus_received_.fetch_add(1, std::memory_order_relaxed);
 
-        // Extract payload (skip 6-byte header)
-        std::vector<uint8_t> payload(
-            pdu_data.begin() + pdu_header_size,
-            pdu_data.end());
-
-        // Create pdu_data structure for processing
-        integration::pdu_data pdu(*type_opt, std::move(payload));
-        process_pdu(pdu);
+        // Process directly from non-owning span into receive_buffer_ before advancing offset
+        process_pdu(*header_type, unread.first(pdu_total_length));
+        receive_offset_ += pdu_total_length;
 
         // Bytes after a release or abort belong to no association
         if (is_closed()) {
+            receive_buffer_.clear();
+            receive_offset_ = 0;
             return;
         }
     }
+
+    compact_buffer();
 }
 
-void dicom_association_handler::process_pdu(const integration::pdu_data& pdu) {
+void dicom_association_handler::process_pdu(pdu_type type, std::span<const uint8_t> full_pdu) {
     // Note: mutex_ is already held by caller (process_buffer)
 
-    switch (pdu.type) {
+    switch (type) {
         case pdu_type::associate_rq:
             if (state_ == handler_state::idle) {
-                handle_associate_rq(pdu.payload);
+                handle_associate_rq(full_pdu);
             } else {
                 report_error("Unexpected A-ASSOCIATE-RQ in current state");
                 send_abort(abort_source::service_provider, abort_reason::unexpected_pdu);
@@ -396,7 +402,7 @@ void dicom_association_handler::process_pdu(const integration::pdu_data& pdu) {
 
         case pdu_type::p_data_tf:
             if (state_ == handler_state::established) {
-                handle_p_data_tf(pdu.payload);
+                handle_p_data_tf(full_pdu);
             } else {
                 report_error("Unexpected P-DATA-TF in current state");
                 send_abort(abort_source::service_provider, abort_reason::unexpected_pdu);
@@ -415,14 +421,14 @@ void dicom_association_handler::process_pdu(const integration::pdu_data& pdu) {
             break;
 
         case pdu_type::abort:
-            handle_abort(pdu.payload);
+            handle_abort(full_pdu.subspan(pdu_header_size));
             break;
 
         case pdu_type::associate_ac:
         case pdu_type::associate_rj:
         case pdu_type::release_rp:
             // These are responses, SCP should not receive them in normal flow
-            report_error("Unexpected PDU type for SCP: " + std::string(to_string(pdu.type)));
+            report_error("Unexpected PDU type for SCP: " + std::string(to_string(type)));
             send_abort(abort_source::service_provider, abort_reason::unexpected_pdu);
             close_handler(false);
             break;
@@ -435,7 +441,7 @@ void dicom_association_handler::process_pdu(const integration::pdu_data& pdu) {
     }
 }
 
-void dicom_association_handler::handle_associate_rq(const std::vector<uint8_t>& payload) {
+void dicom_association_handler::handle_associate_rq(std::span<const uint8_t> full_pdu) {
     if (reject_for_limit_) {
         // PS3.8 Table 9-21. A closed connection would tell the peer nothing about why.
         send_associate_rj(reject_result::rejected_transient,
@@ -445,24 +451,7 @@ void dicom_association_handler::handle_associate_rq(const std::vector<uint8_t>& 
         return;
     }
 
-    // Build full PDU for decoder (add header back)
-    std::vector<uint8_t> full_pdu;
-    full_pdu.reserve(pdu_header_size + payload.size());
-
-    // PDU type
-    full_pdu.push_back(static_cast<uint8_t>(pdu_type::associate_rq));
-    // Reserved
-    full_pdu.push_back(0x00);
-    // Length (big-endian)
-    uint32_t length = static_cast<uint32_t>(payload.size());
-    full_pdu.push_back(static_cast<uint8_t>((length >> 24) & 0xFF));
-    full_pdu.push_back(static_cast<uint8_t>((length >> 16) & 0xFF));
-    full_pdu.push_back(static_cast<uint8_t>((length >> 8) & 0xFF));
-    full_pdu.push_back(static_cast<uint8_t>(length & 0xFF));
-    // Payload
-    full_pdu.insert(full_pdu.end(), payload.begin(), payload.end());
-
-    // Decode the A-ASSOCIATE-RQ
+    // Decode the A-ASSOCIATE-RQ directly from zero-copy PDU span
     auto result = pdu_decoder::decode_associate_rq(full_pdu);
     if (!result.is_ok()) {
         report_error("Failed to decode A-ASSOCIATE-RQ");
@@ -606,22 +595,9 @@ void dicom_association_handler::handle_associate_rq(const std::vector<uint8_t>& 
     }
 }
 
-void dicom_association_handler::handle_p_data_tf(const std::vector<uint8_t>& payload) {
-    // Build full PDU for decoder
-    std::vector<uint8_t> full_pdu;
-    full_pdu.reserve(pdu_header_size + payload.size());
-
-    full_pdu.push_back(static_cast<uint8_t>(pdu_type::p_data_tf));
-    full_pdu.push_back(0x00);
-    uint32_t length = static_cast<uint32_t>(payload.size());
-    full_pdu.push_back(static_cast<uint8_t>((length >> 24) & 0xFF));
-    full_pdu.push_back(static_cast<uint8_t>((length >> 16) & 0xFF));
-    full_pdu.push_back(static_cast<uint8_t>((length >> 8) & 0xFF));
-    full_pdu.push_back(static_cast<uint8_t>(length & 0xFF));
-    full_pdu.insert(full_pdu.end(), payload.begin(), payload.end());
-
-    // Decode P-DATA-TF
-    auto result = pdu_decoder::decode_p_data_tf(full_pdu);
+void dicom_association_handler::handle_p_data_tf(std::span<const uint8_t> full_pdu) {
+    // Decode P-DATA-TF directly into zero-copy span views
+    auto result = pdu_decoder::decode_p_data_tf_views(full_pdu);
     if (!result.is_ok()) {
         report_error("Failed to decode P-DATA-TF");
         send_abort(abort_source::service_provider, abort_reason::invalid_pdu_parameter);
@@ -631,8 +607,9 @@ void dicom_association_handler::handle_p_data_tf(const std::vector<uint8_t>& pay
 
     // Command and data set fragments may span several PDUs; the assembler
     // returns each message once its last fragment arrived
-    for (auto& pdv : result.value().pdvs) {
-        auto added = assembler_->add(std::move(pdv));
+    for (const auto& pdv : result.value()) {
+        auto added = assembler_->add_fragment(
+            pdv.context_id, pdv.is_command, pdv.is_last, pdv.data);
         if (added.is_err()) {
             report_error("Invalid P-DATA-TF fragment: " + added.error().message);
             send_abort(abort_source::service_provider, abort_reason::unexpected_pdu_parameter);
@@ -643,11 +620,11 @@ void dicom_association_handler::handle_p_data_tf(const std::vector<uint8_t>& pay
             continue;
         }
 
-        const auto& [context_id, message] = *added.value();
+        auto& [context_id, message] = *added.value();
         messages_processed_.fetch_add(1, std::memory_order_relaxed);
 
         if (message.command() == dimse::command_field::c_cancel_rq) {
-            association_.enqueue_message(context_id, message);
+            association_.enqueue_message(context_id, std::move(message));
         } else if (dimse::is_response(message.command())) {
             auto delivered = association_.deliver_response(context_id, message);
             if (delivered.is_err()) {
@@ -673,7 +650,7 @@ void dicom_association_handler::handle_p_data_tf(const std::vector<uint8_t>& pay
                     return;
                 }
             }
-            enqueue_request(context_id, message);
+            enqueue_request(context_id, std::move(message));
         }
     }
 }
@@ -691,7 +668,7 @@ void dicom_association_handler::handle_release_rq() {
     close_handler(true);
 }
 
-void dicom_association_handler::handle_abort(const std::vector<uint8_t>& payload) {
+void dicom_association_handler::handle_abort(std::span<const uint8_t> payload) {
     // Parse abort source and reason if present
     abort_source source = abort_source::service_user;
     abort_reason reason = abort_reason::not_specified;
@@ -715,41 +692,36 @@ void dicom_association_handler::handle_abort(const std::vector<uint8_t>& payload
 void dicom_association_handler::send_associate_ac() {
     associate_ac ac = association_.build_associate_ac();
     auto encoded = pdu_encoder::encode_associate_ac(ac);
-    send_pdu(pdu_type::associate_ac, encoded);
+    send_pdu(pdu_type::associate_ac, std::move(encoded));
 }
 
 void dicom_association_handler::send_associate_rj(
     reject_result result, uint8_t source, uint8_t reason) {
     associate_rj rj(result, source, reason);
     auto encoded = pdu_encoder::encode_associate_rj(rj);
-    send_pdu(pdu_type::associate_rj, encoded);
+    send_pdu(pdu_type::associate_rj, std::move(encoded));
 }
 
-void dicom_association_handler::send_p_data_tf(const std::vector<uint8_t>& payload) {
+void dicom_association_handler::send_p_data_tf(std::vector<uint8_t> payload) {
     // Payload should already be a complete P-DATA-TF PDU
-    send_pdu(pdu_type::p_data_tf, payload);
+    send_pdu(pdu_type::p_data_tf, std::move(payload));
 }
 
 void dicom_association_handler::send_release_rp() {
     auto encoded = pdu_encoder::encode_release_rp();
-    send_pdu(pdu_type::release_rp, encoded);
+    send_pdu(pdu_type::release_rp, std::move(encoded));
 }
 
 void dicom_association_handler::send_abort(abort_source source, abort_reason reason) {
     auto encoded = pdu_encoder::encode_abort(source, reason);
-    send_pdu(pdu_type::abort, encoded);
+    send_pdu(pdu_type::abort, std::move(encoded));
 }
 
-void dicom_association_handler::send_pdu(pdu_type /*type*/, const std::vector<uint8_t>& encoded_pdu) {
+void dicom_association_handler::send_pdu(pdu_type /*type*/, std::vector<uint8_t> encoded_pdu) {
 #ifdef PACS_WITH_NETWORK_SYSTEM
     std::lock_guard<std::mutex> write_lock(write_mutex_);
     if (session_ && session_->is_connected()) {
-        // encoded_pdu already includes header for most PDU types
-        // For encode_associate_ac, encode_associate_rj, etc., the encoder returns full PDU
-
-        // We need to make a copy for the async send
-        std::vector<uint8_t> data_copy = encoded_pdu;
-        (void)session_->send(std::move(data_copy));
+        (void)session_->send(std::move(encoded_pdu));
         pdus_sent_.fetch_add(1, std::memory_order_relaxed);
     }
 #else

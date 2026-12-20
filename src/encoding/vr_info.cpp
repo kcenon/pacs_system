@@ -194,9 +194,12 @@ bool validate_string(vr_type vr, std::string_view value) {
 }
 
 std::vector<uint8_t> pad_to_even(vr_type vr, std::span<const uint8_t> data) {
-    std::vector<uint8_t> result(data.begin(), data.end());
+    const size_t needs_pad = data.size() & 1u;
+    std::vector<uint8_t> result;
+    result.reserve(data.size() + needs_pad);
+    result.insert(result.end(), data.begin(), data.end());
 
-    if (result.size() % 2 != 0) {
+    if (needs_pad != 0) {
         const auto& info = get_vr_info(vr);
         result.push_back(static_cast<uint8_t>(info.padding_char));
     }

@@ -81,6 +81,14 @@ public:
         const core::dicom_dataset& dataset);
 
     /**
+     * @brief Append encoded dataset bytes using Explicit VR Little Endian
+     * @param buffer Destination byte buffer to append to
+     * @param dataset The dataset to encode
+     */
+    static void encode_into(std::vector<uint8_t>& buffer,
+                            const core::dicom_dataset& dataset);
+
+    /**
      * @brief Decode bytes to a dataset using Explicit VR Little Endian
      * @param data The bytes to decode
      * @return Result containing the decoded dataset or an error
@@ -99,6 +107,14 @@ public:
      */
     [[nodiscard]] static std::vector<uint8_t> encode_element(
         const core::dicom_element& element);
+
+    /**
+     * @brief Append a single encoded element to an existing buffer
+     * @param buffer Destination byte buffer to append to
+     * @param element The element to encode
+     */
+    static void encode_element_into(std::vector<uint8_t>& buffer,
+                                    const core::dicom_element& element);
 
     /**
      * @brief Decode a single element from bytes

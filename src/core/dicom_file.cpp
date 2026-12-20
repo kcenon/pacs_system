@@ -17,6 +17,7 @@
 #include "kcenon/pacs/encoding/byte_swap.h"
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <fstream>
 #include <limits>
@@ -355,25 +356,49 @@ auto dicom_file::create(dicom_dataset dataset,
 // Writing
 // ============================================================================
 
-auto dicom_file::save(const std::filesystem::path& path) const
+auto dicom_file::save_serialized(const std::filesystem::path& path,
+                                 const dicom_dataset& meta_info,
+                                 const dicom_dataset& dataset,
+                                 const encoding::transfer_syntax& ts)
     -> kcenon::pacs::VoidResult {
-    auto bytes = to_bytes();
-
-    if (bytes.empty()) {
+    if (validate_pixel_data_representation(dataset, ts).is_err()) {
         return kcenon::pacs::pacs_void_error(
             kcenon::pacs::error_codes::encode_error,
             "Cannot serialize DICOM file with malformed binary values, inconsistent Pixel Data or unsupported transfer syntax");
     }
 
-    std::ofstream file(path, std::ios::binary);
+    auto meta_bytes = encode_explicit_vr_le(meta_info);
+    std::vector<uint8_t> dataset_bytes;
+    try {
+        dataset_bytes = encode_dataset(dataset, ts);
+    } catch (const std::invalid_argument&) {
+        return kcenon::pacs::pacs_void_error(
+            kcenon::pacs::error_codes::encode_error,
+            "Cannot serialize DICOM file with malformed binary values, inconsistent Pixel Data or unsupported transfer syntax");
+    }
+
+    std::array<char, 65536> io_buf;
+    std::ofstream file;
+    file.rdbuf()->pubsetbuf(io_buf.data(), static_cast<std::streamsize>(io_buf.size()));
+    file.open(path, std::ios::binary | std::ios::trunc);
     if (!file) {
         return kcenon::pacs::pacs_void_error(
             kcenon::pacs::error_codes::file_write_error,
             "Failed to open file for writing: " + path.string());
     }
 
-    file.write(reinterpret_cast<const char*>(bytes.data()),
-               static_cast<std::streamsize>(bytes.size()));
+    static constexpr std::array<char, kPreambleSize> kZeroPreamble{};
+    file.write(kZeroPreamble.data(), static_cast<std::streamsize>(kZeroPreamble.size()));
+    file.write(reinterpret_cast<const char*>(std::data(kDicmPrefix)),
+               static_cast<std::streamsize>(std::size(kDicmPrefix)));
+    if (!meta_bytes.empty()) {
+        file.write(reinterpret_cast<const char*>(meta_bytes.data()),
+                   static_cast<std::streamsize>(meta_bytes.size()));
+    }
+    if (!dataset_bytes.empty()) {
+        file.write(reinterpret_cast<const char*>(dataset_bytes.data()),
+                   static_cast<std::streamsize>(dataset_bytes.size()));
+    }
     // A small object stays in the stream's buffer until the file is closed. Closing here, not in the
     // destructor, is what makes a write that fails then, as on a full disk, fail the save: it used to
     // report success for a file left empty.
@@ -385,6 +410,19 @@ auto dicom_file::save(const std::filesystem::path& path) const
     }
 
     return kcenon::pacs::ok();
+}
+
+auto dicom_file::save(const std::filesystem::path& path) const
+    -> kcenon::pacs::VoidResult {
+    return save_serialized(path, meta_info_, dataset_, transfer_syntax());
+}
+
+auto dicom_file::save(const std::filesystem::path& path,
+                      const dicom_dataset& dataset,
+                      const encoding::transfer_syntax& ts)
+    -> kcenon::pacs::VoidResult {
+    auto meta_info = generate_meta_information(dataset, ts);
+    return save_serialized(path, meta_info, dataset, ts);
 }
 
 auto dicom_file::to_bytes() const -> std::vector<uint8_t> {
@@ -600,8 +638,13 @@ auto dicom_file::generate_meta_information(const dicom_dataset& dataset,
 auto dicom_file::encode_explicit_vr_le(const dicom_dataset& dataset,
                                        bool encapsulated_pixel_data)
     -> std::vector<uint8_t> {
+    size_t estimated = 0;
+    for (const auto& [tag, element] : dataset) {
+        (void)tag;
+        estimated += element.is_sequence() ? 128 : (element.raw_data().size() + 14);
+    }
     std::vector<uint8_t> result;
-    result.reserve(65536);  // Initial estimate
+    result.reserve(estimated > 65536 ? estimated : 65536);
 
     for (const auto& [tag, element] : dataset) {
         const auto& raw_data = element.raw_data();
@@ -813,12 +856,8 @@ auto dicom_file::decode_implicit_vr_le(std::span<const uint8_t> data,
         // Look up VR from dictionary
         auto tag_info = dict.find(tag);
         encoding::vr_type vr = encoding::vr_type::UN;
-        if (tag_info) {
-            auto vr_opt = encoding::from_string(
-                encoding::to_string(static_cast<encoding::vr_type>(tag_info->vr)));
-            if (vr_opt) {
-                vr = *vr_opt;
-            }
+        if (tag_info && tag_info->vr != 0) {
+            vr = static_cast<encoding::vr_type>(tag_info->vr);
         }
 
         // For private data elements without dictionary entry, try creator-based lookup
@@ -1075,8 +1114,13 @@ auto dicom_file::decode_explicit_vr_be(std::span<const uint8_t> data,
 
 auto dicom_file::encode_implicit_vr_le(const dicom_dataset& dataset)
     -> std::vector<uint8_t> {
+    size_t estimated = 0;
+    for (const auto& [tag, element] : dataset) {
+        (void)tag;
+        estimated += element.is_sequence() ? 128 : (element.raw_data().size() + 10);
+    }
     std::vector<uint8_t> result;
-    result.reserve(65536);
+    result.reserve(estimated > 65536 ? estimated : 65536);
 
     for (const auto& [tag, element] : dataset) {
         // Write tag (4 bytes, little-endian)
@@ -1104,8 +1148,13 @@ auto dicom_file::encode_implicit_vr_le(const dicom_dataset& dataset)
 
 auto dicom_file::encode_explicit_vr_be(const dicom_dataset& dataset)
     -> std::vector<uint8_t> {
+    size_t estimated = 0;
+    for (const auto& [tag, element] : dataset) {
+        (void)tag;
+        estimated += element.is_sequence() ? 128 : (element.raw_data().size() + 14);
+    }
     std::vector<uint8_t> result;
-    result.reserve(65536);
+    result.reserve(estimated > 65536 ? estimated : 65536);
 
     for (const auto& [tag, element] : dataset) {
         // Write tag (4 bytes, big-endian)

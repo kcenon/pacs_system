@@ -9,11 +9,13 @@
 
 #include <kcenon/pacs/network/dimse/dimse_message.h>
 #include <kcenon/pacs/core/dicom_file.h>
+#include <kcenon/pacs/core/encapsulated_pixel_data.h>
 
 #include <kcenon/pacs/encoding/implicit_vr_codec.h>
 #include <kcenon/pacs/encoding/explicit_vr_codec.h>
 #include <kcenon/pacs/encoding/vr_type.h>
 
+#include <algorithm>
 #include <stdexcept>
 
 namespace kcenon::pacs::network::dimse {
@@ -26,6 +28,51 @@ inline kcenon::pacs::error_info make_dimse_error(dimse_error err, const std::str
         msg += ": " + details;
     }
     return kcenon::pacs::error_info{kcenon::pacs::error_codes::dimse_error, msg, "network"};
+}
+
+inline void write_le16_raw(std::vector<uint8_t>& buf, uint16_t v) {
+    buf.push_back(static_cast<uint8_t>(v & 0xFF));
+    buf.push_back(static_cast<uint8_t>((v >> 8) & 0xFF));
+}
+
+inline void write_le32_raw(std::vector<uint8_t>& buf, uint32_t v) {
+    buf.push_back(static_cast<uint8_t>(v & 0xFF));
+    buf.push_back(static_cast<uint8_t>((v >> 8) & 0xFF));
+    buf.push_back(static_cast<uint8_t>((v >> 16) & 0xFF));
+    buf.push_back(static_cast<uint8_t>((v >> 24) & 0xFF));
+}
+
+auto decode_dataset_into(dimse_message& msg,
+                         std::span<const uint8_t> dataset_data,
+                         const encoding::transfer_syntax& dataset_ts)
+    -> dimse_result<std::monostate> {
+    if (dataset_data.empty()) {
+        return std::monostate{};
+    }
+    if (!dataset_ts.is_valid() || !dataset_ts.is_supported()
+        || dataset_ts.endianness() != encoding::byte_order::little_endian) {
+        return make_dimse_error(dimse_error::decoding_error,
+                                "Unsupported DIMSE dataset transfer syntax");
+    }
+    kcenon::pacs::Result<core::dicom_dataset> ds_result =
+        (dataset_ts.vr_type() == encoding::vr_encoding::implicit)
+            ? encoding::implicit_vr_codec::decode(dataset_data)
+            : encoding::explicit_vr_codec::decode(dataset_data);
+
+    if (ds_result.is_err()) {
+        return make_dimse_error(dimse_error::decoding_error, "Failed to decode dataset");
+    }
+    const auto validation = core::dicom_file::validate_pixel_data_representation(ds_result.value(), dataset_ts);
+    if (validation.is_err()) {
+        return make_dimse_error(dimse_error::decoding_error, validation.error().message);
+    }
+    if (const auto* pixel = ds_result.value().get(core::tags::pixel_data);
+        dataset_ts.is_encapsulated() && pixel && !pixel->is_encapsulated_pixel_data()) {
+        return make_dimse_error(dimse_error::decoding_error,
+                                "Encapsulated Pixel Data requires undefined length");
+    }
+    msg.set_dataset(std::move(ds_result.value()));
+    return std::monostate{};
 }
 }  // namespace
 
@@ -269,21 +316,50 @@ void dimse_message::set_warning_subops(uint16_t count) {
 auto dimse_message::encode(const dimse_message& msg,
                            const encoding::transfer_syntax& dataset_ts)
     -> dimse_result<encoded_message> {
-    // Create a mutable copy for encoding
-    dimse_message copy = msg;
-    copy.update_command_group_length();
+    encoded_message encoded;
+    auto result = encode_into(msg, dataset_ts, encoded.first, encoded.second);
+    if (result.is_err()) {
+        return result.error();
+    }
+    return encoded;
+}
 
-    // Command set is always Implicit VR Little Endian
-    auto command_bytes = encoding::implicit_vr_codec::encode(copy.command_set_);
+auto dimse_message::encode_into(const dimse_message& msg,
+                                const encoding::transfer_syntax& dataset_ts,
+                                std::vector<uint8_t>& command_out,
+                                std::vector<uint8_t>& dataset_out)
+    -> dimse_result<std::monostate> {
+    // Encode Command Set (always Implicit VR Little Endian) in a single pass
+    // without copying msg or dataset_. Tag (0000,0000) is strictly first in
+    // ascending tag order, so write a 12-byte placeholder and patch its UL length.
+    command_out.clear();
+    if (command_out.capacity() < 512) {
+        command_out.reserve(512);
+    }
+    write_le16_raw(command_out, tag_command_group_length.group());
+    write_le16_raw(command_out, tag_command_group_length.element());
+    write_le32_raw(command_out, 4);
+    write_le32_raw(command_out, 0);
 
-    // Encode dataset if present
-    std::vector<uint8_t> dataset_bytes;
-    if (copy.has_dataset()) {
-        auto ds_result = copy.dataset();
+    for (const auto& [tag, element] : msg.command_set_) {
+        if (tag == tag_command_group_length) {
+            continue;
+        }
+        encoding::implicit_vr_codec::encode_element_into(command_out, element);
+    }
+    const uint32_t group_length = static_cast<uint32_t>(command_out.size() - 12);
+    command_out[8] = static_cast<uint8_t>(group_length & 0xFF);
+    command_out[9] = static_cast<uint8_t>((group_length >> 8) & 0xFF);
+    command_out[10] = static_cast<uint8_t>((group_length >> 16) & 0xFF);
+    command_out[11] = static_cast<uint8_t>((group_length >> 24) & 0xFF);
+
+    dataset_out.clear();
+    if (msg.has_dataset()) {
+        auto ds_result = msg.dataset();
         if (ds_result.is_err()) {
             return ds_result.error();
         }
-        auto& dataset = ds_result.value().get();
+        const auto& dataset = ds_result.value().get();
         const auto validation = core::dicom_file::validate_pixel_data_representation(dataset, dataset_ts);
         if (validation.is_err()) {
             return make_dimse_error(dimse_error::encoding_error, validation.error().message);
@@ -292,21 +368,52 @@ auto dimse_message::encode(const dimse_message& msg,
             return make_dimse_error(dimse_error::encoding_error,
                                     "DIMSE encoding supports only Little Endian datasets");
         }
-        if (dataset_ts.is_encapsulated()) {
-            if (const auto* pixel = dataset.get(core::tags::pixel_data)) {
-                auto marked = core::dicom_element::from_encapsulated_pixel_data(pixel->raw_data());
-                if (marked.is_err()) return marked.error();
-                dataset.insert(std::move(marked.value()));
-            }
+
+        size_t estimated = 0;
+        for (const auto& [tag, element] : dataset) {
+            (void)tag;
+            estimated += element.is_sequence() ? 128 : (element.raw_data().size() + 14);
         }
+        dataset_out.reserve((std::max)(estimated, size_t{4096}));
+
         if (dataset_ts.vr_type() == encoding::vr_encoding::implicit) {
-            dataset_bytes = encoding::implicit_vr_codec::encode(ds_result.value().get());
+            encoding::implicit_vr_codec::encode_into(dataset_out, dataset);
+        } else if (dataset_ts.is_encapsulated()) {
+            const auto* pixel = dataset.get(core::tags::pixel_data);
+            if (!pixel || pixel->is_encapsulated_pixel_data()) {
+                encoding::explicit_vr_codec::encode_into(dataset_out, dataset);
+            } else {
+                const auto layout = core::inspect_encapsulated_pixel_data(pixel->raw_data());
+                if (!layout) {
+                    return kcenon::pacs::pacs_error<std::monostate>(
+                        kcenon::pacs::error_codes::invalid_sequence,
+                        "Malformed encapsulated Pixel Data item stream");
+                }
+                for (const auto& [tag, element] : dataset) {
+                    if (tag == core::tags::pixel_data) {
+                        const auto raw = element.raw_data();
+                        write_le16_raw(dataset_out, tag.group());
+                        write_le16_raw(dataset_out, tag.element());
+                        dataset_out.push_back('O');
+                        dataset_out.push_back('B');
+                        write_le16_raw(dataset_out, 0);
+                        write_le32_raw(dataset_out, 0xFFFFFFFFu);
+                        dataset_out.insert(dataset_out.end(), raw.begin(),
+                                           raw.begin() + static_cast<std::ptrdiff_t>(layout->items_size));
+                        write_le16_raw(dataset_out, 0xFFFEu);
+                        write_le16_raw(dataset_out, 0xE0DDu);
+                        write_le32_raw(dataset_out, 0);
+                    } else {
+                        encoding::explicit_vr_codec::encode_element_into(dataset_out, element);
+                    }
+                }
+            }
         } else {
-            dataset_bytes = encoding::explicit_vr_codec::encode(ds_result.value().get());
+            encoding::explicit_vr_codec::encode_into(dataset_out, dataset);
         }
     }
 
-    return encoded_message{std::move(command_bytes), std::move(dataset_bytes)};
+    return std::monostate{};
 }
 
 auto dimse_message::decode(std::span<const uint8_t> command_data,
@@ -350,34 +457,30 @@ auto dimse_message::decode(std::span<const uint8_t> command_data,
     dimse_message msg(cmd, message_id);
     msg.command_set_ = std::move(command_set);
 
-    // Decode dataset if present
-    if (!dataset_data.empty()) {
-        if (!dataset_ts.is_valid() || !dataset_ts.is_supported()
-            || dataset_ts.endianness() != encoding::byte_order::little_endian) {
-            return make_dimse_error(dimse_error::decoding_error,
-                                    "Unsupported DIMSE dataset transfer syntax");
-        }
-        kcenon::pacs::Result<core::dicom_dataset> ds_result =
-            (dataset_ts.vr_type() == encoding::vr_encoding::implicit)
-                ? encoding::implicit_vr_codec::decode(dataset_data)
-                : encoding::explicit_vr_codec::decode(dataset_data);
-
-        if (ds_result.is_err()) {
-            return make_dimse_error(dimse_error::decoding_error, "Failed to decode dataset");
-        }
-        const auto validation = core::dicom_file::validate_pixel_data_representation(ds_result.value(), dataset_ts);
-        if (validation.is_err()) {
-            return make_dimse_error(dimse_error::decoding_error, validation.error().message);
-        }
-        if (const auto* pixel = ds_result.value().get(core::tags::pixel_data);
-            dataset_ts.is_encapsulated() && pixel && !pixel->is_encapsulated_pixel_data()) {
-            return make_dimse_error(dimse_error::decoding_error,
-                                    "Encapsulated Pixel Data requires undefined length");
-        }
-        msg.dataset_ = std::move(ds_result.value());
+    auto ds_res = decode_dataset_into(msg, dataset_data, dataset_ts);
+    if (ds_res.is_err()) {
+        return ds_res.error();
     }
 
     return msg;
+}
+
+auto dimse_message::decode_dataset(dimse_message command_msg,
+                                   std::span<const uint8_t> dataset_data,
+                                   const encoding::transfer_syntax& dataset_ts)
+    -> dimse_result<dimse_message> {
+    if (command_msg.command() == command_field::c_cancel_rq) {
+        if (!dataset_data.empty() ||
+            command_msg.command_set().get_numeric<uint16_t>(tag_command_data_set_type) != 0x0101) {
+            return make_dimse_error(dimse_error::invalid_data_format,
+                                    "C-CANCEL must not contain a dataset");
+        }
+    }
+    auto ds_res = decode_dataset_into(command_msg, dataset_data, dataset_ts);
+    if (ds_res.is_err()) {
+        return ds_res.error();
+    }
+    return command_msg;
 }
 
 // ============================================================================
