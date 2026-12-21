@@ -778,7 +778,7 @@ PACS 시스템 (Picture Archiving and Communication System)
 | Graceful 종료 | <5,000 ms | 107 ms | ✅ 통과 | 활성 연결 5개 |
 | 연결당 메모리 | <10 MB | ~5 MB | ✅ 통과 | 활성 연결 |
 
-*성능은 thread_system 마이그레이션 후 측정됨 (2025-12-07). 상세 내용은 [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md) 참조.*
+*성능은 thread_system 마이그레이션 후 측정됨 (2025-12-07). 상세 내용은 [performance/BASELINE.kr.md](performance/BASELINE.kr.md) 및 [archive/PERFORMANCE_RESULTS.md](archive/PERFORMANCE_RESULTS.md) 참조.*
 
 ### PR-2: 확장성 목표
 

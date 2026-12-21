@@ -22,10 +22,11 @@ PACS System is built on the kcenon ecosystem with the following dependency chain
 |--------|------|------|
 | common_system | Tier 0 | Result<T> pattern, interfaces |
 | container_system | Tier 1 | DICOM data serialization |
-| thread_system | Tier 1 | Async operations, thread pooling (via network_system) |
-| logger_system | Tier 2 | Structured logging (via network_system) |
+| thread_system | Tier 1 | Async operations, thread pooling (direct dependency) |
+| logger_system | Tier 2 | Structured logging (direct dependency) |
 | monitoring_system | Tier 3 | Metrics and observability (optional) |
-| network_system | Tier 4 | DICOM PDU/Association, TCP/TLS |
+| database_system | Tier 3 | Storage index query builder (optional) |
+| network_system | Tier 4 | Zero-Asio TCP/TLS transport via `tcp_facade` |
 | **pacs_system** | **Tier 5** | **DICOM PACS implementation** |
 
 ## IHE Integration Profiles

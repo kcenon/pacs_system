@@ -1,8 +1,8 @@
 ---
-doc_id: "PAC-API-002-CORE"
+doc_id: "PAC-API-006"
 doc_title: "API Reference - Core & Encoding Modules"
-doc_version: "0.1.5.0"
-doc_date: "2026-04-04"
+doc_version: "0.1.5"
+doc_date: "2026-12-21"
 doc_status: "Released"
 project: "pacs_system"
 category: "API"
@@ -33,9 +33,10 @@ category: "API"
 Represents a DICOM Tag (Group, Element pair).
 
 ```cpp
-#include <pacs/core/dicom_tags.h>
+#include <kcenon/pacs/core/dicom_tag.h>
+#include <kcenon/pacs/core/dicom_tag_constants.h>
 
-namespace pacs::core {
+namespace kcenon::pacs::core {
 
 class dicom_tag {
 public:
@@ -86,10 +87,10 @@ namespace tags {
     constexpr dicom_tag BitsAllocated{0x0028, 0x0100};
     constexpr dicom_tag PixelData{0x7FE0, 0x0010};
 
-    // ... (complete list in dicom_tags.h)
+    // ... (complete list in dicom_tag_constants.h)
 }
 
-} // namespace pacs::core
+} // namespace kcenon::pacs::core
 ```
 
 ---
@@ -99,7 +100,7 @@ namespace tags {
 Represents a DICOM Data Element.
 
 ```cpp
-#include <pacs/core/dicom_element.h>
+#include <kcenon/pacs/core/dicom_element.h>
 
 namespace pacs::core {
 
@@ -195,7 +196,7 @@ if (auto result = patient_name.as_string(); result.is_ok()) {
 Ordered collection of DICOM Data Elements.
 
 ```cpp
-#include <pacs/core/dicom_dataset.h>
+#include <kcenon/pacs/core/dicom_dataset.h>
 
 namespace pacs::core {
 
@@ -324,7 +325,7 @@ if (const auto* items = dataset.get_sequence(performed_series_seq)) {
 DICOM Part 10 file handling.
 
 ```cpp
-#include <pacs/core/dicom_file.h>
+#include <kcenon/pacs/core/dicom_file.h>
 
 namespace pacs::core {
 
@@ -396,9 +397,9 @@ auto write_result = file.write("/path/to/modified.dcm");
 Enumeration of DICOM Value Representations.
 
 ```cpp
-#include <pacs/encoding/vr_types.h>
+#include <kcenon/pacs/encoding/vr_type.h>
 
-namespace pacs::encoding {
+namespace kcenon::pacs::encoding {
 
 enum class vr_type : uint16_t {
     AE = 0x4145,  // Application Entity
@@ -458,7 +459,7 @@ public:
 Transfer Syntax management.
 
 ```cpp
-#include <pacs/encoding/transfer_syntax.h>
+#include <kcenon/pacs/encoding/transfer_syntax.h>
 
 namespace pacs::encoding {
 
@@ -498,7 +499,7 @@ public:
 Abstract base class for image compression codecs.
 
 ```cpp
-#include <pacs/encoding/compression/compression_codec.hpp>
+#include <kcenon/pacs/encoding/compression/compression_codec.h>
 
 namespace pacs::encoding::compression {
 
@@ -560,7 +561,7 @@ public:
 JPEG Baseline (Process 1) codec using libjpeg-turbo.
 
 ```cpp
-#include <pacs/encoding/compression/jpeg_baseline_codec.hpp>
+#include <kcenon/pacs/encoding/compression/jpeg_baseline_codec.h>
 
 namespace pacs::encoding::compression {
 
@@ -624,7 +625,7 @@ void compress_image() {
 JPEG Lossless (Process 14, Selection Value 1) codec for diagnostic quality images.
 
 ```cpp
-#include <pacs/encoding/compression/jpeg_lossless_codec.hpp>
+#include <kcenon/pacs/encoding/compression/jpeg_lossless_codec.h>
 
 namespace pacs::encoding::compression {
 
@@ -706,7 +707,7 @@ void compress_ct_image_lossless() {
 JPEG 2000 codec supporting both lossless and lossy compression modes.
 
 ```cpp
-#include <pacs/encoding/compression/jpeg2000_codec.hpp>
+#include <kcenon/pacs/encoding/compression/jpeg2000_codec.h>
 
 namespace pacs::encoding::compression {
 
@@ -815,7 +816,7 @@ void compress_xray_lossy() {
 JPEG-LS codec supporting both lossless and near-lossless compression modes.
 
 ```cpp
-#include <pacs/encoding/compression/jpeg_ls_codec.hpp>
+#include <kcenon/pacs/encoding/compression/jpeg_ls_codec.h>
 
 namespace pacs::encoding::compression {
 
@@ -921,7 +922,7 @@ void compress_xray_near_lossless() {
 DICOM RLE Lossless codec implementation (pure C++, no external dependencies).
 
 ```cpp
-#include <pacs/encoding/compression/rle_codec.hpp>
+#include <kcenon/pacs/encoding/compression/rle_codec.h>
 
 namespace pacs::encoding::compression {
 
@@ -1014,7 +1015,7 @@ void compress_ct_16bit() {
 Factory for creating compression codecs by Transfer Syntax UID.
 
 ```cpp
-#include <pacs/encoding/compression/codec_factory.hpp>
+#include <kcenon/pacs/encoding/compression/codec_factory.h>
 
 namespace pacs::encoding::compression {
 
@@ -1061,7 +1062,7 @@ public:
 Parameters describing image pixel data for compression.
 
 ```cpp
-#include <pacs/encoding/compression/image_params.hpp>
+#include <kcenon/pacs/encoding/compression/image_params.h>
 
 namespace pacs::encoding::compression {
 

@@ -3,10 +3,12 @@ doc_id: "PAC-PERF-003"
 doc_title: "Performance Baseline for Thread Migration"
 doc_version: "0.3.0"
 doc_date: "2026-12-20"
-doc_status: "Released"
+doc_status: "Deprecated"
 project: "pacs_system"
 category: "PERF"
 ---
+
+> **Deprecated / Archived**: Historical thread-migration baseline preserved for reference. Consolidated runtime baselines (`#1366`-`#1368`, `2026-12-20`) are maintained in [performance/BASELINE.md](../performance/BASELINE.md).
 
 # Performance Baseline for Thread Migration
 

@@ -84,7 +84,7 @@ All files are located under:
 **Traces to:** SRS-PERF-003 (Query Response Time)
 
 **Files:**
-- `include/pacs/services/cache/query_cache.hpp`
+- `include/kcenon/pacs/services/cache/query_cache.h`
 - `src/services/cache/query_cache.cpp`
 
 #### 2.1.1 Configuration
@@ -203,7 +203,7 @@ bool configure_global_cache(const query_cache_config& config);
 
 **Traces to:** SRS-PERF-005 (Memory Usage)
 
-**File:** `include/pacs/services/cache/simple_lru_cache.hpp`
+**File:** `include/kcenon/pacs/services/cache/simple_lru_cache.h`
 
 #### 3.1.1 Cache Configuration
 
@@ -321,7 +321,7 @@ using string_lru_cache = simple_lru_cache<std::string, Value>;
 **Traces to:** SRS-SVC-004 (Query Service), FR-5.3
 
 **Files:**
-- `include/pacs/services/cache/streaming_query_handler.hpp`
+- `include/kcenon/pacs/services/cache/streaming_query_handler.h`
 - `src/services/cache/streaming_query_handler.cpp`
 
 ```cpp
@@ -375,7 +375,7 @@ private:
 **Traces to:** SRS-PERF-002 (Concurrent Associations)
 
 **Files:**
-- `include/pacs/services/cache/parallel_query_executor.hpp`
+- `include/kcenon/pacs/services/cache/parallel_query_executor.h`
 - `src/services/cache/parallel_query_executor.cpp`
 
 #### 5.1.1 Query Request
@@ -483,7 +483,7 @@ private:
 **Traces to:** SRS-STOR-002 (Index Database)
 
 **Files:**
-- `include/pacs/services/cache/database_cursor.hpp`
+- `include/kcenon/pacs/services/cache/database_cursor.h`
 - `src/services/cache/database_cursor.cpp`
 
 #### 6.1.1 Record Types
@@ -556,7 +556,7 @@ private:
 **Traces to:** SRS-SVC-004 (Query Service), FR-5.3
 
 **Files:**
-- `include/pacs/services/cache/query_result_stream.hpp`
+- `include/kcenon/pacs/services/cache/query_result_stream.h`
 - `src/services/cache/query_result_stream.cpp`
 
 #### 7.1.1 Stream Configuration

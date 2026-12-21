@@ -1,8 +1,8 @@
 ---
 doc_id: "PAC-PERF-002"
 doc_title: "PACS System Performance Benchmarks"
-doc_version: "1.1.0"
-doc_date: "2026-10-23"
+doc_version: "1.2.0"
+doc_date: "2026-12-21"
 doc_status: "Released"
 project: "pacs_system"
 category: "PERF"
@@ -14,7 +14,7 @@ category: "PERF"
 
 > **Language:** **English** | [한국어](BENCHMARKS.kr.md)
 
-**Last Updated**: 2026-10-23
+**Last Updated**: 2026-12-21
 
 This document holds the benchmark suites and targets, every result recorded in the repository
 with its environment, date, command, and result file, and the commands that run the benchmarks.
@@ -41,25 +41,46 @@ The README links here instead of quoting figures.
 The codec, storage, and query categories below are planned: they define targets only, and the
 repository has no benchmark source for them yet.
 
-See also [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md) for the thread migration baseline
-targets and [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md) for the full report of the recorded run.
+See [performance/BASELINE.md](performance/BASELINE.md) for the consolidated `2026-12-20` runtime
+optimization baseline (`#1366`–`#1368`), and [archive/PERFORMANCE_RESULTS.md](archive/PERFORMANCE_RESULTS.md)
+for the historical thread-migration report.
 
 ---
 
 ## Recorded Results
 
-### Thread migration run (Issue #160)
+### Tier 5 & Post-Tier-4 Optimization Baseline (2026-12-20, `ce195816`, `#1366`–`#1368`)
 
-This is the only benchmark run recorded in the repository. The values are copied from
-[PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md). This table replaces the "Key Performance Metrics"
-table that the README carried until #1212.
+Full results and methodology are maintained in [performance/BASELINE.md](performance/BASELINE.md)
+([한국어](performance/BASELINE.kr.md)).
 
 | Item | Record |
 |------|--------|
-| Environment | macOS 26.2 (Darwin), Apple M4 Max (ARM64), 36 GB memory, Apple Clang 17.0.0, Release build, C++20 ([Test Environment](PERFORMANCE_RESULTS.md#test-environment)) |
+| Environment | macOS ARM64, AppleClang 21.0.0 (`-O3 -DNDEBUG -std=c++20`), OpenJPEG 2.5.3, OpenJPH 0.30.1, SQLite 3.54.0 |
+| Date / Commit | `2026-12-20`, commit `ce195816` (with Tier 0–4 refresh and `thread_system` `1e025c97`) |
+| Issues | `#1366` (DIMSE/PDU/Storage zero-copy), `#1367` (dictionary/codecs), `#1368` (SQLite WAL pool + stmt cache) |
+
+| Benchmark | Pre-Optimization (`origin/main`) | Post-Tier-4 (`ce195816`) | Speedup |
+|-----------|----------------------------------|--------------------------|---------|
+| `dimse_encode_explicit_1mb` | 125.188 us | 24.960 us (24.96 us) | 5.02x |
+| `c_echo_single_eps` (`thread_performance_benchmarks`) | 42,442.7 echo/s | 156,891 echo/s | 3.70x |
+| `dict_find_8threads_total_ms` (8T x 50K x 20 lookups) | 564,255.875 us | 8,900.750 us (8.90 ms) | 63.39x |
+| `archive_200_instances_mean_us` | 611.464 us | 430.729 us | 1.42x |
+| `sqlite_wal_8r_1w_total_us` (8 readers + 1 writer) | 396,771.042 us | 365,038.667 us | 1.09x |
+| `thread_pool_adapter_4k_tasks_us` (`inline_callable_job`) | N/A (new metric) | 1,551.195 us (2.58M tasks/s) | -- |
+
+### Thread migration run (Issue #160, historical)
+
+Earlier thread-migration results (2025-12-05) are preserved in
+[archive/PERFORMANCE_RESULTS.md](archive/PERFORMANCE_RESULTS.md). This table replaced the
+"Key Performance Metrics" table that the README carried until #1212.
+
+| Item | Record |
+|------|--------|
+| Environment | macOS 26.2 (Darwin), Apple M4 Max (ARM64), 36 GB memory, Apple Clang 17.0.0, Release build, C++20 ([Test Environment](archive/PERFORMANCE_RESULTS.md#test-environment)) |
 | Date | Not recorded reliably. The report originally stated 2024-12-05, but the benchmark sources were added on 2025-12-04 (`7c59a5d7`, PR #164), the commit that added the report (`501957b0`, PR #171) is dated 2025-12-05, and macOS 26.2 and Apple Clang 17.0.0 were not available on 2024-12-05. |
 | Command | Not recorded. The report names the four `thread_performance_benchmarks` suites (association, throughput, concurrent load, shutdown); [Running Benchmarks](#running-benchmarks) lists commands that run them. |
-| Result file | [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md) (summary tables). Raw benchmark output is not recorded in the repository. |
+| Result file | [archive/PERFORMANCE_RESULTS.md](archive/PERFORMANCE_RESULTS.md) (summary tables). Raw benchmark output is not recorded in the repository. |
 | Setup | Client and `benchmark_server` fixture in one process over `localhost` (`benchmarks/thread_performance/benchmark_common.h`). The report attributes the high single-worker rates to in-memory benchmark operations, so these values are not network throughput between hosts. |
 
 | Metric | Target | Recorded | Report status | Report section |
@@ -77,7 +98,7 @@ table that the README carried until #1212.
 | Shutdown with 5 active connections | < 5000 ms | 107 ms | PASS | 4 |
 | Shutdown under load (3 workers) | < 10000 ms | 110 ms | PASS | 4 |
 
-The data-rate target comes from [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md); the report
+The data-rate target comes from [archive/PERFORMANCE_BASELINE.md](archive/PERFORMANCE_BASELINE.md); the report
 lists that row without a status. The report explains the Connect + C-ECHO + release value as
 benchmark fixture timing ("Known Issues and Investigations"); no later measurement is recorded.
 

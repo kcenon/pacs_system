@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 756" width="840" height="756" role="img" aria-label="Sequence diagram showing DICOM association setup, C-STORE DIMSE exchange, and release between SCU and SCP">
+  <title>DICOM Communication Flow (C-STORE Over tcp_facade)</title>
+  <defs>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="114%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4f46e5"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0d9488"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#d97706"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#9333ea"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#e11d48"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect width="840" height="756" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="24" y="34" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="700" fill="#0f172a">DICOM Communication Flow (C-STORE Over tcp_facade)</text>
+  <text x="24" y="54" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#64748b">Association negotiation, DIMSE message exchange over P-DATA-TF PDUs, and graceful release</text>
+  <g class="dg-pill">
+    <rect x="682.1" y="20" width="133.9" height="20" rx="10" fill="#ffffff" stroke="#14b8a6" stroke-width="1"/>
+    <text x="749.0" y="33.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#115e59" text-anchor="middle">Zero-Asio tcp_facade</text>
+  </g>
+  <g class="dg-pill">
+    <rect x="583" y="20" width="91.1" height="20" rx="10" fill="#ffffff" stroke="#3b82f6" stroke-width="1"/>
+    <text x="628.5" y="33.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#1e40af" text-anchor="middle">PS3.7 / PS3.8</text>
+  </g>
+  <line x1="24" y1="66" x2="816" y2="66" stroke="#e2e8f0" stroke-width="1"/>
+  <line x1="117.4" y1="126" x2="117.4" y2="690" stroke="#3b82f6" stroke-width="1.6" stroke-dasharray="6,4" opacity="0.55"/>
+  <g class="dg-card">
+    <rect x="28" y="84" width="178.9" height="40" rx="20" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8" filter="url(#shadow)"/>
+    <text x="117.4" y="108.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#1e40af" text-anchor="middle">SCU (Modality / Client)</text>
+  </g>
+  <line x1="395.4" y1="126" x2="395.4" y2="690" stroke="#14b8a6" stroke-width="1.6" stroke-dasharray="6,4" opacity="0.55"/>
+  <g class="dg-card">
+    <rect x="305.5" y="84" width="179.8" height="40" rx="20" fill="#f0fdfa" stroke="#14b8a6" stroke-width="1.8" filter="url(#shadow)"/>
+    <text x="395.4" y="108.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#115e59" text-anchor="middle">tcp_facade (TCP / TLS)</text>
+  </g>
+  <line x1="605.4" y1="126" x2="605.4" y2="690" stroke="#10b981" stroke-width="1.6" stroke-dasharray="6,4" opacity="0.55"/>
+  <g class="dg-card">
+    <rect x="519.4" y="84" width="172.2" height="40" rx="20" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8" filter="url(#shadow)"/>
+    <text x="605.4" y="108.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#065f46" text-anchor="middle">SCP (dicom_server_v2)</text>
+  </g>
+  <path d="M 117.4 160 L 393.4 160" fill="none" stroke="#0d9488" stroke-width="1.6" marker-end="url(#arrow-teal)"/>
+  <g class="dg-edge-label">
+    <rect x="127.4" y="136" width="258" height="18" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#cbd5e1" stroke-width="0.9"/>
+    <text x="256.4" y="148.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#0d9488" text-anchor="middle">1. TCP connect + optional TLS 1.2/1.3 handshake</text>
+  </g>
+  <path d="M 395.4 214 L 603.4 214" fill="none" stroke="#0d9488" stroke-width="1.6" marker-end="url(#arrow-teal)"/>
+  <g class="dg-edge-label">
+    <rect x="421.8" y="190" width="157.2" height="18" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#cbd5e1" stroke-width="0.9"/>
+    <text x="500.4" y="202.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#0d9488" text-anchor="middle">2. on_connection(i_session)</text>
+  </g>
+  <path d="M 117.4 268 L 603.4 268" fill="none" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
+  <g class="dg-edge-label">
+    <rect x="185.2" y="244" width="352.4" height="18" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#cbd5e1" stroke-width="0.9"/>
+    <text x="361.4" y="256.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#2563eb" text-anchor="middle">3. A-ASSOCIATE-RQ [CalledAE, CallingAE, Presentation Contexts]</text>
+  </g>
+  <path d="M 605.4 322 L 119.4 322" fill="none" stroke="#059669" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#arrow-emerald)"/>
+  <g class="dg-edge-label">
+    <rect x="209.2" y="298" width="304.4" height="18" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#cbd5e1" stroke-width="0.9"/>
+    <text x="361.4" y="310.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#059669" text-anchor="middle">4. A-ASSOCIATE-AC [Accepted Contexts + Max PDU Size]</text>
+  </g>
+  <path d="M 117.4 376 L 603.4 376" fill="none" stroke="#4f46e5" stroke-width="1.6" marker-end="url(#arrow-indigo)"/>
+  <g class="dg-edge-label">
+    <rect x="248.0" y="352" width="226.8" height="18" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#cbd5e1" stroke-width="0.9"/>
+    <text x="361.4" y="364.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#4f46e5" text-anchor="middle">5. P-DATA-TF (C-STORE-RQ Command Set)</text>
+  </g>
+  <path d="M 117.4 430 L 603.4 430" fill="none" stroke="#4f46e5" stroke-width="1.6" marker-end="url(#arrow-indigo)"/>
+  <g class="dg-edge-label">
+    <rect x="228.8" y="406" width="265.2" height="18" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#cbd5e1" stroke-width="0.9"/>
+    <text x="361.4" y="418.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#4f46e5" text-anchor="middle">6. P-DATA-TF (C-STORE-RQ Data Set Fragments)</text>
+  </g>
+  <g class="dg-card">
+    <rect x="449.8" y="466" width="311.4" height="36" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5" filter="url(#shadow)"/>
+    <text x="605.4" y="488.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" font-weight="700" fill="#92400e" text-anchor="middle">7. Validate IOD, write file_storage + SQLite index</text>
+  </g>
+  <path d="M 605.4 538 L 119.4 538" fill="none" stroke="#059669" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#arrow-emerald)"/>
+  <g class="dg-edge-label">
+    <rect x="215.6" y="514" width="291.6" height="18" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#cbd5e1" stroke-width="0.9"/>
+    <text x="361.4" y="526.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#059669" text-anchor="middle">8. P-DATA-TF (C-STORE-RSP Status: 0x0000 Success)</text>
+  </g>
+  <path d="M 117.4 592 L 603.4 592" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow-slate)"/>
+  <g class="dg-edge-label">
+    <rect x="310.0" y="568" width="102.8" height="18" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#cbd5e1" stroke-width="0.9"/>
+    <text x="361.4" y="580.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#475569" text-anchor="middle">9. A-RELEASE-RQ</text>
+  </g>
+  <path d="M 605.4 646 L 119.4 646" fill="none" stroke="#475569" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#arrow-slate)"/>
+  <g class="dg-edge-label">
+    <rect x="243.2" y="622" width="236.4" height="18" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#cbd5e1" stroke-width="0.9"/>
+    <text x="361.4" y="634.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10" font-weight="600" fill="#475569" text-anchor="middle">10. A-RELEASE-RP + close TCP/TLS session</text>
+  </g>
+  <g class="dg-legend">
+    <rect x="24" y="708" width="792" height="32" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+    <rect x="42" y="718" width="22" height="12" rx="3" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.3" stroke-dasharray="4,2"/>
+    <text x="74" y="727.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#475569">Association &amp; request PDUs</text>
+    <line x1="245.8" y1="724" x2="271.8" y2="724" stroke="#059669" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arrow-emerald)"/>
+    <text x="279.8" y="727.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#475569">SCP response PDUs</text>
+  </g>
+</svg>

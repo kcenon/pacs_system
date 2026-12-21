@@ -9,21 +9,22 @@ containers). Currently in Phase 4 (Advanced Services & Production Hardening).
 
 ## Architecture
 
-12 library targets organized in layered dependency:
+13 library targets organized in layered dependency (6 required, 7 optional) plus umbrella `pacs_system::pacs_system`:
 
 ```
 pacs_core        - Tags, elements, datasets, Part 10 file I/O, dictionary
 pacs_encoding    - VR types, transfer syntaxes, compression codecs
 pacs_security    - RBAC, anonymization (PS3.15), digital signatures, TLS
-pacs_network     - PDU encode/decode, association state machine, DIMSE, pipeline
+pacs_network     - PDU encode/decode, association state machine, DIMSE, v2 (tcp_facade, reload_tls)
 pacs_client      - Job/routing/sync/prefetch/remote node management
 pacs_services    - SCP/SCU implementations, SOP class registry, IOD validators
-pacs_storage     - File storage, SQLite indexing, cloud (S3/Azure), HSM
-pacs_ai          - AI service connector, result handler (SR/SEG)
+pacs_storage     - File storage, SQLite WAL pool + statement cache, cloud (S3/Azure), HSM
+pacs_ai          - AI service connector, result handler (SR/SEG), AIRA
 pacs_monitoring  - Health checks, Prometheus metrics
 pacs_workflow    - Auto prefetch, task scheduler, study lock
 pacs_web         - REST API (Crow), DICOMweb (WADO/STOW/QIDO)
 pacs_integration - Adapters to kcenon ecosystem
+pacs_ihe_xds     - IHE XDS.b Document Source/Consumer/Registry Query (ITI-18/41/43)
 ```
 
 Web frontend: `web/` — React + Vite + Tailwind + React Query (separate build).
@@ -71,21 +72,22 @@ sanitizers, fuzzing, DCMTK interop testing, CVE scan, SBOM.
 **Tier 5** — Highest-level application in the kcenon ecosystem.
 
 ```
-common_system      (Tier 0) [required] — Result<T>, IExecutor
+common_system      (Tier 0) [required] — Result<T>, IExecutor, ILogger, IMonitor
 container_system   (Tier 1) [required] — DICOM serialization
-thread_system      (Tier 1) [via network_system]
-logger_system      (Tier 2) [via network_system]
-monitoring_system  (Tier 2) [optional via network_system]
-network_system     (Tier 4) [required] — TCP/TLS, async operations
-database_system    (Tier 3) [optional]
+thread_system      (Tier 1) [required] — Thread pools, DAG scheduling, concurrent queues
+logger_system      (Tier 2) [required] — Async logging and audit/OTLP sinks
+monitoring_system  (Tier 3) [optional] — Metrics, tracing, health monitoring
+database_system    (Tier 3) [optional] — Auto-detected query builder when PACS_BUILD_STORAGE=ON
+network_system     (Tier 4) [required] — Zero-Asio TCP/TLS transport (tcp_facade, reload_tls)
 pacs_system        (Tier 5)  <-- this project
 ```
 
 ## Dependencies
 
-**Required ecosystem**: common_system, container_system, network_system (which pulls thread_system, logger_system)
+**Required ecosystem**: common_system, container_system, thread_system, logger_system, network_system (directly discovered in `cmake/dependencies.cmake`)
+**Optional ecosystem**: database_system (auto-detected when `PACS_BUILD_STORAGE=ON`), monitoring_system
 **Required native**: ICU (charset encoding), SQLite3 >= 3.45.1 (storage)
-**Optional codecs**: libjpeg-turbo, OpenJPEG, CharLS, libpng, OpenJPH (HTJ2K), OpenSSL >= 3.0
+**Optional native/codecs**: libjpeg-turbo, OpenJPEG, CharLS, libpng, OpenJPH (HTJ2K), OpenSSL >= 3.0, pugixml + libcurl (`pacs_ihe_xds`)
 **Fetched**: Catch2 v3.4.0, Crow v1.3.2 (REST API; uses ASIO 1.30.2 internally; `pacs_system` legacy Asio fallback removed in #1349, upstream `network_system` v1.0.0 is Zero-Asio)
 
 ## Known Constraints

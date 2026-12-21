@@ -1,3 +1,13 @@
+---
+doc_id: "PAC-INTR-005"
+doc_title: "Ecosystem Integration"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "pacs_system"
+category: "INTR"
+---
+
 # Ecosystem Integration
 
 ## Position in kcenon Ecosystem
@@ -5,6 +15,11 @@
 - **Tier:** 5 (Domain Services & Messaging)
 - **Lifecycle Status:** `active`
 - **Role:** Native C++20 DICOM PACS implementing DIMSE services, DICOMweb, transfer syntax codecs, storage indexing, and IHE integration profiles without DCMTK or GDCM build dependencies.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/ecosystem-self-dark.svg">
+  <img src="assets/diagrams/ecosystem-self.svg" alt="pacs_system position in the 14-repository kcenon ecosystem">
+</picture>
 
 ## Dependencies
 

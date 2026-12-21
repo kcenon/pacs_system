@@ -184,7 +184,7 @@ All collectors are designed with thread safety in mind:
 
 **Traces to:** SRS-INT-006 (monitoring_system Integration)
 
-**File:** `include/pacs/monitoring/collectors/dicom_association_collector.hpp`
+**File:** `include/kcenon/pacs/monitoring/collectors/dicom_association_collector.h`
 
 The Association Collector gathers metrics related to DICOM association lifecycle:
 - Active association count
@@ -281,7 +281,7 @@ public:
 
 **Traces to:** SRS-INT-006 (monitoring_system Integration)
 
-**File:** `include/pacs/monitoring/collectors/dicom_service_collector.hpp`
+**File:** `include/kcenon/pacs/monitoring/collectors/dicom_service_collector.h`
 
 The Service Collector gathers metrics for all DIMSE operations:
 
@@ -475,7 +475,7 @@ dicom_n_delete_duration_seconds_sum
 
 **Traces to:** SRS-INT-006 (monitoring_system Integration)
 
-**File:** `include/pacs/monitoring/collectors/dicom_storage_collector.hpp`
+**File:** `include/kcenon/pacs/monitoring/collectors/dicom_storage_collector.h`
 
 The Storage Collector gathers metrics related to:
 - Data transfer volumes (bytes sent/received)
@@ -594,8 +594,8 @@ public:
 **Traces to:** SRS-INT-006 (monitoring_system Integration), Issue #490
 
 **Files:**
-- `include/pacs/monitoring/collectors/dicom_collector_base.hpp` (DES-MON-007a)
-- `include/pacs/monitoring/collectors/dicom_metrics_collector.hpp` (DES-MON-007b)
+- `include/kcenon/pacs/monitoring/collectors/dicom_collector_base.h` (DES-MON-007a)
+- `include/kcenon/pacs/monitoring/collectors/dicom_metrics_collector.h` (DES-MON-007b)
 
 The CRTP-based unified collector provides:
 - **Zero-overhead polymorphism** using Curiously Recurring Template Pattern (CRTP)
@@ -969,9 +969,9 @@ const auto& pdu_pool = metrics.pdu_buffer_pool();
 Collectors can be registered with monitoring_system:
 
 ```cpp
-#include <pacs/monitoring/collectors/dicom_association_collector.hpp>
-#include <pacs/monitoring/collectors/dicom_service_collector.hpp>
-#include <pacs/monitoring/collectors/dicom_storage_collector.hpp>
+#include <kcenon/pacs/monitoring/collectors/dicom_association_collector.h>
+#include <kcenon/pacs/monitoring/collectors/dicom_service_collector.h>
+#include <kcenon/pacs/monitoring/collectors/dicom_storage_collector.h>
 
 void register_pacs_collectors(const std::string& ae_title) {
     // Create collectors
@@ -1001,7 +1001,7 @@ void register_pacs_collectors(const std::string& ae_title) {
 ### 9.1 Basic Collection
 
 ```cpp
-#include <pacs/monitoring/collectors/dicom_association_collector.hpp>
+#include <kcenon/pacs/monitoring/collectors/dicom_association_collector.h>
 #include <iostream>
 
 int main() {
@@ -1089,11 +1089,11 @@ dicom_element_pool_hit_ratio{ae="PACS_SCP"}
 
 | Design ID | Component | Header File | Source |
 |-----------|-----------|-------------|--------|
-| DES-MON-004 | `dicom_association_collector` | `include/pacs/monitoring/collectors/dicom_association_collector.hpp` | (header-only) |
-| DES-MON-005 | `dicom_service_collector` | `include/pacs/monitoring/collectors/dicom_service_collector.hpp` | (header-only) |
-| DES-MON-006 | `dicom_storage_collector` | `include/pacs/monitoring/collectors/dicom_storage_collector.hpp` | (header-only) |
-| DES-MON-007a | `dicom_collector_base` | `include/pacs/monitoring/collectors/dicom_collector_base.hpp` | (header-only) |
-| DES-MON-007b | `dicom_metrics_collector` | `include/pacs/monitoring/collectors/dicom_metrics_collector.hpp` | (header-only) |
+| DES-MON-004 | `dicom_association_collector` | `include/kcenon/pacs/monitoring/collectors/dicom_association_collector.h` | (header-only) |
+| DES-MON-005 | `dicom_service_collector` | `include/kcenon/pacs/monitoring/collectors/dicom_service_collector.h` | (header-only) |
+| DES-MON-006 | `dicom_storage_collector` | `include/kcenon/pacs/monitoring/collectors/dicom_storage_collector.h` | (header-only) |
+| DES-MON-007a | `dicom_collector_base` | `include/kcenon/pacs/monitoring/collectors/dicom_collector_base.h` | (header-only) |
+| DES-MON-007b | `dicom_metrics_collector` | `include/kcenon/pacs/monitoring/collectors/dicom_metrics_collector.h` | (header-only) |
 
 ### 10.3 Related Design Elements
 

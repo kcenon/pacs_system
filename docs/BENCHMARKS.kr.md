@@ -1,8 +1,8 @@
 ---
 doc_id: "PAC-PERF-001"
 doc_title: "PACS System 성능 벤치마크"
-doc_version: "1.1.0"
-doc_date: "2026-10-23"
+doc_version: "1.2.0"
+doc_date: "2026-12-21"
 doc_status: "Released"
 project: "pacs_system"
 category: "PERF"
@@ -14,7 +14,7 @@ category: "PERF"
 
 > **언어:** [English](BENCHMARKS.md) | **한국어**
 
-**최종 업데이트**: 2026-10-23
+**최종 업데이트**: 2026-12-21
 
 이 문서는 벤치마크 스위트와 목표, 저장소에 기록된 모든 결과(환경, 날짜, 명령, 결과 파일 포함),
 그리고 벤치마크 실행 명령을 담습니다. README는 수치를 직접 인용하지 않고 이 문서를 링크합니다.
@@ -39,24 +39,44 @@ category: "PERF"
 
 아래의 코덱, 스토리지, 쿼리 카테고리는 계획 단계입니다. 목표만 정의하며, 저장소에는 아직 이에 대한 벤치마크 소스가 없습니다.
 
-스레드 마이그레이션 기준 목표는 [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md)를, 기록된 실행의
-전체 보고서는 [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md)를 참조하세요.
+통합된 `2026-12-20` 런타임 최적화 기준선(`#1366`–`#1368`)은 [performance/BASELINE.kr.md](performance/BASELINE.kr.md)
+([English](performance/BASELINE.md))에서, 과거 스레드 마이그레이션 전체 보고서는
+[archive/PERFORMANCE_RESULTS.md](archive/PERFORMANCE_RESULTS.md)에서 확인하세요.
 
 ---
 
 ## 기록된 결과
 
-### 스레드 마이그레이션 실행 (이슈 #160)
+### Tier 5 및 Post-Tier-4 최적화 기준선 (2026-12-20, `ce195816`, `#1366`–`#1368`)
 
-저장소에 기록된 유일한 벤치마크 실행입니다. 값은 [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md)에서
-옮겨 왔습니다. 이 표는 #1212 이전까지 README에 있던 "주요 성능 메트릭" 표를 대체합니다.
+전체 결과와 방법론은 [performance/BASELINE.kr.md](performance/BASELINE.kr.md)에 기록되어 있습니다.
 
 | 항목 | 기록 |
 |------|------|
-| 환경 | macOS 26.2 (Darwin), Apple M4 Max (ARM64), 메모리 36 GB, Apple Clang 17.0.0, Release 빌드, C++20 ([Test Environment](PERFORMANCE_RESULTS.md#test-environment)) |
+| 환경 | macOS ARM64, AppleClang 21.0.0 (`-O3 -DNDEBUG -std=c++20`), OpenJPEG 2.5.3, OpenJPH 0.30.1, SQLite 3.54.0 |
+| 날짜 / 커밋 | `2026-12-20`, 커밋 `ce195816` (Tier 0–4 갱신 및 `thread_system` `1e025c97` 포함) |
+| 관련 이슈 | `#1366` (DIMSE/PDU/스토리지 제로카피), `#1367` (딕셔너리/코덱), `#1368` (SQLite WAL 풀 + 문 캐시) |
+
+| 벤치마크 | 최적화 이전 (`origin/main`) | Post-Tier-4 (`ce195816`) | 속도 향상 |
+|----------|----------------------------|--------------------------|-----------|
+| `dimse_encode_explicit_1mb` | 125.188 us | 24.960 us (24.96 us) | 5.02x |
+| `c_echo_single_eps` (`thread_performance_benchmarks`) | 42,442.7 echo/s | 156,891 echo/s | 3.70x |
+| `dict_find_8threads_total_ms` (8스레드 x 50K x 20 조회) | 564,255.875 us | 8,900.750 us (8.90 ms) | 63.39x |
+| `archive_200_instances_mean_us` | 611.464 us | 430.729 us | 1.42x |
+| `sqlite_wal_8r_1w_total_us` (읽기 8 + 쓰기 1) | 396,771.042 us | 365,038.667 us | 1.09x |
+| `thread_pool_adapter_4k_tasks_us` (`inline_callable_job`) | N/A (신규 지표) | 1,551.195 us (2.58M tasks/s) | -- |
+
+### 스레드 마이그레이션 실행 (이슈 #160, 과거 기록)
+
+이전 스레드 마이그레이션 결과(2025-12-05)는 [archive/PERFORMANCE_RESULTS.md](archive/PERFORMANCE_RESULTS.md)에
+보존되어 있습니다. 이 표는 #1212 이전까지 README에 있던 "주요 성능 메트릭" 표를 대체합니다.
+
+| 항목 | 기록 |
+|------|------|
+| 환경 | macOS 26.2 (Darwin), Apple M4 Max (ARM64), 메모리 36 GB, Apple Clang 17.0.0, Release 빌드, C++20 ([Test Environment](archive/PERFORMANCE_RESULTS.md#test-environment)) |
 | 날짜 | 신뢰할 수 있는 기록 없음. 보고서는 원래 2024-12-05로 적었지만 벤치마크 소스는 2025-12-04에 추가되었고(`7c59a5d7`, PR #164), 보고서를 추가한 커밋(`501957b0`, PR #171)의 날짜는 2025-12-05이며, macOS 26.2와 Apple Clang 17.0.0은 2024-12-05에는 출시되지 않았습니다. |
 | 명령 | 기록 없음. 보고서는 `thread_performance_benchmarks`의 네 스위트(association, throughput, 동시 부하, shutdown)를 언급하며, 이를 실행하는 명령은 [벤치마크 실행](#벤치마크-실행)에 있습니다. |
-| 결과 파일 | [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md) (요약 표). 원시 벤치마크 출력은 저장소에 기록되어 있지 않습니다. |
+| 결과 파일 | [archive/PERFORMANCE_RESULTS.md](archive/PERFORMANCE_RESULTS.md) (요약 표). 원시 벤치마크 출력은 저장소에 기록되어 있지 않습니다. |
 | 구성 | 클라이언트와 `benchmark_server` 픽스처가 한 프로세스 안에서 `localhost`로 통신합니다 (`benchmarks/thread_performance/benchmark_common.h`). 보고서는 단일 워커의 높은 처리율을 메모리 내 벤치마크 연산 때문이라고 설명하므로, 이 값은 호스트 간 네트워크 처리량이 아닙니다. |
 
 | 메트릭 | 목표 | 기록값 | 보고서 판정 | 보고서 절 |
@@ -74,7 +94,7 @@ category: "PERF"
 | 활성 연결 5개에서 종료 | < 5000 ms | 107 ms | PASS | 4 |
 | 부하 중 종료 (워커 3개) | < 10000 ms | 110 ms | PASS | 4 |
 
-데이터 전송률 목표는 [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md)에서 가져왔으며, 보고서는 이
+데이터 전송률 목표는 [archive/PERFORMANCE_BASELINE.md](archive/PERFORMANCE_BASELINE.md)에서 가져왔으며, 보고서는 이
 행에 판정을 적지 않았습니다. 보고서는 연결 + C-ECHO + 해제 값을 벤치마크 픽스처 타이밍 문제로
 설명하며("Known Issues and Investigations"), 이후의 측정은 기록되어 있지 않습니다.
 

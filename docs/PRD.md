@@ -1,7 +1,7 @@
 ---
 doc_id: "PAC-GUID-004"
 doc_title: "Product Requirements Document - PACS System"
-doc_version: "0.2.0.0"
+doc_version: "0.2.0"
 doc_date: "2026-04-04"
 doc_status: "Released"
 project: "pacs_system"
@@ -796,7 +796,7 @@ An optional V2 implementation using `network_system::messaging_server` is availa
 | Graceful shutdown | <5,000 ms | 107 ms | ✅ PASS | With 5 active connections |
 | Memory per connection | <10 MB | ~5 MB | ✅ PASS | Active association |
 
-*Performance measured after thread_system migration (2025-12-07). See [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md) for details.*
+*Performance measured after thread_system migration (2025-12-07). See [performance/BASELINE.md](performance/BASELINE.md) and [archive/PERFORMANCE_RESULTS.md](archive/PERFORMANCE_RESULTS.md) for details.*
 
 ### PR-2: Scalability Targets
 

@@ -1,3 +1,13 @@
+---
+doc_id: "PAC-GUID-036"
+doc_title: "Storage durability and recovery"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "pacs_system"
+category: "GUID"
+---
+
 # Storage durability and recovery
 
 What a successful store promises, what an interrupted one leaves behind, and what is and is not tested. It

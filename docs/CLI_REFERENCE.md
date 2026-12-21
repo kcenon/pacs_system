@@ -14,7 +14,7 @@ category: "API"
 
 > **Language:** **English** | [한국어](CLI_REFERENCE.kr.md)
 
-Complete documentation for the CLI tools under `tools/`. `tools/` has one subdirectory per tool (32 subdirectories); one of them, `module_example`, is a C++20 module demo rather than a CLI tool. For a quick overview, see the [README](../README.md#cli-tools--examples).
+Complete documentation for the CLI tools under `tools/`. `tools/` has one subdirectory per tool (32 subdirectories); one of them, `module_example`, is a C++20 module demo rather than a CLI tool. For a quick overview, see the [README](../README.md).
 
 ## Build Examples
 
@@ -1089,7 +1089,7 @@ End-to-end integration test suite.
 The PACS system integrates with `common_system` Event Bus for inter-module communication and event-driven workflows.
 
 ```cpp
-#include "pacs/core/events.hpp"
+#include "kcenon/pacs/core/events.h"
 #include <kcenon/common/patterns/event_bus.h>
 
 // Subscribe to image storage events

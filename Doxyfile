@@ -140,7 +140,8 @@ EXCLUDE                = ./build \
                          ./build_simple \
                          ./vcpkg \
                          ./vcpkg_installed \
-                         ./documents
+                         ./documents \
+                         ./docs/archive
 EXCLUDE_SYMLINKS       = NO
 EXCLUDE_PATTERNS       = */CMakeFiles/* \
                          */.git/* \

@@ -1,3 +1,13 @@
+---
+doc_id: "PAC-GUID-037"
+doc_title: "Getting Started with pacs_system"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "pacs_system"
+category: "GUID"
+---
+
 # Getting Started with pacs_system
 
 A practical introduction to the PACS System library. This guide walks through
@@ -374,11 +384,13 @@ DICOMweb endpoints. This section shows how to configure and use them.
 ### Server-Side Setup
 
 ```cpp
-#include "kcenon/pacs/web/dicomweb_server.h"
+#include "kcenon/pacs/web/rest_config.h"
+#include "kcenon/pacs/web/rest_server.h"
+#include "kcenon/pacs/web/endpoints/dicomweb_endpoints.h"
 
-// DICOMweb endpoints are served by the pacs_server example.
-// Start the server with REST API enabled:
-//   pacs_server --port 11112 --rest-port 8080 --storage-dir ./archive
+// DICOMweb endpoints are served by rest_server and the pacs_server CLI tool.
+// Start the server with REST/DICOMweb enabled:
+//   pacs_server --port 11112 --http-port 8080 --storage-dir ./archive
 ```
 
 ### Client-Side: WADO-RS with curl
