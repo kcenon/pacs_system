@@ -1,8 +1,8 @@
 ---
-doc_id: "PAC-API-002-SECURITY"
+doc_id: "PAC-API-008"
 doc_title: "API Reference - Security, Monitoring, DI & Modules Support"
-doc_version: "0.1.5.0"
-doc_date: "2026-04-04"
+doc_version: "0.1.5"
+doc_date: "2026-12-21"
 doc_status: "Released"
 project: "pacs_system"
 category: "API"
@@ -36,7 +36,7 @@ category: "API"
 Thread-safe metrics collection for DICOM operations with atomic counters and timing data.
 
 ```cpp
-#include <pacs/monitoring/pacs_metrics.hpp>
+#include <kcenon/pacs/monitoring/pacs_metrics.h>
 
 namespace pacs::monitoring {
 
@@ -146,7 +146,7 @@ public:
 **Usage Example:**
 
 ```cpp
-#include <pacs/monitoring/pacs_metrics.hpp>
+#include <kcenon/pacs/monitoring/pacs_metrics.h>
 using namespace pacs::monitoring;
 
 // Get global metrics instance
@@ -171,7 +171,7 @@ std::string prom = metrics.to_prometheus();      // For Prometheus
 Collector for DICOM association lifecycle metrics. Provides integration with monitoring systems via a plugin-compatible interface.
 
 ```cpp
-#include <pacs/monitoring/collectors/dicom_association_collector.hpp>
+#include <kcenon/pacs/monitoring/collectors/dicom_association_collector.h>
 
 namespace pacs::monitoring {
 
@@ -224,7 +224,7 @@ public:
 Collector for DICOM DIMSE service operation metrics. Tracks all 11 DIMSE operations with counts, timing, and success/failure statistics.
 
 ```cpp
-#include <pacs/monitoring/collectors/dicom_service_collector.hpp>
+#include <kcenon/pacs/monitoring/collectors/dicom_service_collector.h>
 
 namespace pacs::monitoring {
 
@@ -282,7 +282,7 @@ Where `{op}` is one of: `c_echo`, `c_store`, `c_find`, `c_move`, `c_get`, `n_cre
 Collector for DICOM storage and data transfer metrics. Includes object pool statistics for memory management monitoring.
 
 ```cpp
-#include <pacs/monitoring/collectors/dicom_storage_collector.hpp>
+#include <kcenon/pacs/monitoring/collectors/dicom_storage_collector.h>
 
 namespace pacs::monitoring {
 
@@ -343,7 +343,7 @@ Where `{pool}` is one of: `element`, `dataset`, `pdu_buffer`.
 Unified monitoring class integrating all DICOM metric collectors with health check support and Prometheus export.
 
 ```cpp
-#include <pacs/monitoring/pacs_monitor.hpp>
+#include <kcenon/pacs/monitoring/pacs_monitor.h>
 
 namespace pacs::monitoring {
 
@@ -412,7 +412,7 @@ private:
 
 {% raw %}
 ```cpp
-#include <pacs/monitoring/pacs_monitor.hpp>
+#include <kcenon/pacs/monitoring/pacs_monitor.h>
 using namespace pacs::monitoring;
 
 // Initialize the global monitor
@@ -459,7 +459,7 @@ for (const auto& h : health) {
 Manages Users, Roles, and Permission enforcement.
 
 ```cpp
-#include <pacs/security/access_control_manager.hpp>
+#include <kcenon/pacs/security/access_control_manager.h>
 
 namespace pacs::security {
 
@@ -775,7 +775,7 @@ Alias for `pacs::storage::storage_interface`. Used for service registration and 
 Interface for DICOM network operations.
 
 ```cpp
-#include <pacs/di/service_interfaces.hpp>
+#include <kcenon/pacs/di/service_interfaces.h>
 
 namespace pacs::di {
 
@@ -805,7 +805,7 @@ public:
 Abstract logger interface for dependency injection. Enables testable logging by allowing mock implementations.
 
 ```cpp
-#include <pacs/di/ilogger.hpp>
+#include <kcenon/pacs/di/ilogger.h>
 
 namespace pacs::di {
 
@@ -856,8 +856,8 @@ class LoggerService final : public ILogger;
 All SCP/SCU services support optional logger injection:
 
 ```cpp
-#include <pacs/services/storage_scp.hpp>
-#include <pacs/di/ilogger.hpp>
+#include <kcenon/pacs/services/storage_scp.h>
+#include <kcenon/pacs/di/ilogger.h>
 
 // Default construction uses null_logger (silent)
 storage_scp scp;
@@ -879,7 +879,7 @@ current->info("Storage SCP ready");
 Register all PACS services with a ServiceContainer.
 
 ```cpp
-#include <pacs/di/service_registration.hpp>
+#include <kcenon/pacs/di/service_registration.h>
 
 // Create container and register services
 kcenon::common::di::service_container container;
@@ -907,7 +907,7 @@ auto result = pacs::di::register_services(container, config);
 Register a custom logger implementation:
 
 ```cpp
-#include <pacs/di/service_registration.hpp>
+#include <kcenon/pacs/di/service_registration.h>
 
 // Register a custom logger factory
 auto result = pacs::di::register_logger<MyCustomLogger>(
@@ -939,7 +939,7 @@ auto container = pacs::di::create_container();
 The module provides mock implementations for unit testing.
 
 ```cpp
-#include <pacs/di/test_support.hpp>
+#include <kcenon/pacs/di/test_support.h>
 
 // Create a test container with mock services
 auto container = pacs::di::test::create_test_container();

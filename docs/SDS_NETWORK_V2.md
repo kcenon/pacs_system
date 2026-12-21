@@ -1,8 +1,8 @@
 ---
 doc_id: "PAC-GUID-020"
 doc_title: "SDS - Network V2 Module"
-doc_version: "2.0.0"
-doc_date: "2026-04-04"
+doc_version: "2.1.0"
+doc_date: "2026-12-21"
 doc_status: "Released"
 project: "pacs_system"
 category: "GUID"
@@ -12,9 +12,10 @@ category: "GUID"
 
 > **SSOT**: This document is the single source of truth for **SDS - Network V2 Module**.
 
-> **Version:** 2.0.0
+> **Version:** 2.1.0
 > **Parent Document:** [SDS.md](SDS.md)
-> **Last Updated:** 2026-01-05
+> **Last Updated:** 2026-12-21
+> **Language:** **English** | [한국어](SDS_NETWORK_V2.kr.md)
 > **Status:** Complete
 
 ---
@@ -56,10 +57,11 @@ category: "GUID"
 
 This document specifies the Network V2 implementation for the PACS System. Network V2 introduces significant architectural improvements over V1:
 
-- **Enhanced Server Architecture**: Uses `messaging_server` from network_system for connection management
-- **Separation of Concerns**: PDU handling separated from server logic via `dicom_association_handler`
-- **Memory Optimization**: Object pooling for PDU buffers reduces allocation overhead
-- **Improved Thread Model**: Dedicated accept worker with `thread_base` integration
+- **Zero-Asio Transport (`tcp_facade`)**: Creates plaintext and TLS servers via `kcenon::network::facade::tcp_facade` (`create_server()` and `detail::make_tls_server()` -> `create_server_secure()`) backed by `i_protocol_server`
+- **Zero-Downtime TLS Rotation**: `dicom_server_v2::reload_tls(const tls_config&)` delegates to `detail::reload_tls_server()` -> `i_protocol_server::reload_tls()` for off-mutex `SSL_CTX` build and atomic context swap without dropping active associations
+- **Separation of Concerns**: PDU handling separated from server logic via `dicom_association_handler` with zero-copy `decode_p_data_tf_views`
+- **Memory Optimization**: Object pooling (`pdu_buffer_pool`) reduces allocation overhead
+- **Improved Thread Model**: Dedicated `accept_worker` (`thread_base`) for V1 and async session callbacks for V2
 
 ### 1.2 Scope
 
@@ -69,6 +71,7 @@ This document specifies the Network V2 implementation for the PACS System. Netwo
 | Accept Worker | 1 header, 1 source | DES-NET-007 |
 | DICOM Server V2 | 1 header, 1 source | DES-NET-008 |
 | Association Handler V2 | 1 header, 1 source | DES-NET-009 |
+| TLS Config & Server Adapter | 2 headers (`tls_config.h`, `detail/tls_server.h`), 1 source | DES-NET-010 |
 
 ### 1.3 Design Identifier Convention
 
@@ -85,14 +88,14 @@ Where:
 
 | Aspect | V1 (dicom_server) | V2 (dicom_server_v2) |
 |--------|-------------------|----------------------|
-| **Connection Management** | Manual socket management | `messaging_server` integration |
-| **Thread Model** | One thread per connection | Thread pool with async I/O |
+| **Connection Management** | Manual socket management | `tcp_facade` -> `i_protocol_server` |
+| **Thread Model** | One thread per connection | Thread pool with async Zero-Asio I/O |
 | **Buffer Management** | Per-PDU allocation | Object pool with buffer reuse |
-| **Accept Loop** | Inline in server class | Dedicated `accept_worker` class |
-| **Shutdown** | Signal-based interruption | Cooperative cancellation via `stop_token` |
+| **Accept Loop** | Inline in server class | Dedicated `accept_worker` / `tcp_facade` accept loop |
+| **Shutdown** | Signal-based interruption | Cooperative cancellation + off-callback session closer |
 | **State Machine** | Embedded in server | Separated to `dicom_association_handler` |
 | **Access Control** | Not supported | RBAC integration via `access_control_manager` |
-| **TLS Support** | Not available | Ready (via network_system) |
+| **TLS Support** | Not available | TLS 1.2/1.3 via `create_server_secure()` + zero-downtime `reload_tls()` |
 
 ---
 
@@ -102,7 +105,7 @@ Where:
 
 **Traces to:** SRS-PERF-005 (Memory Usage Optimization)
 
-**File:** `include/pacs/network/pdu_buffer_pool.hpp`
+**File:** `include/kcenon/pacs/network/pdu_buffer_pool.h`
 
 The `pdu_buffer_pool` provides object pooling for PDU-related data structures to reduce allocation overhead during high-throughput network operations.
 
@@ -203,7 +206,7 @@ public:
 
 **Traces to:** SRS-INT-004 (thread_system Integration)
 
-**File:** `include/pacs/network/detail/accept_worker.hpp`, `src/network/detail/accept_worker.cpp`
+**File:** `include/kcenon/pacs/network/detail/accept_worker.h`, `src/network/detail/accept_worker.cpp`
 
 The `accept_worker` class provides a dedicated thread for accepting incoming TCP connections, inheriting from `thread_base` for lifecycle management.
 
@@ -302,12 +305,12 @@ private:
 
 **Traces to:** SRS-INT-003 (network_system Integration)
 
-**File:** `include/pacs/network/v2/dicom_server_v2.hpp`, `src/network/v2/dicom_server_v2.cpp`
+**File:** `include/kcenon/pacs/network/v2/dicom_server_v2.h`, `src/network/v2/dicom_server_v2.cpp`, `include/kcenon/pacs/network/detail/tls_server.h`, `src/network/detail/tls_server.cpp`
 
-The `dicom_server_v2` class provides DICOM network server functionality using `network_system`'s `messaging_server` for connection management.
+The `dicom_server_v2` class provides DICOM network server functionality using `kcenon::network::facade::tcp_facade` (`create_server()` / `create_server_secure()`) and `i_protocol_server` for connection management and zero-downtime TLS rotation.
 
 ```cpp
-namespace pacs::network::v2 {
+namespace kcenon::pacs::network::v2 {
 
 class dicom_server_v2 {
 public:
@@ -331,10 +334,11 @@ public:
     void register_service(services::scp_service_ptr service);
     [[nodiscard]] std::vector<std::string> supported_sop_classes() const;
 
-    // Lifecycle Management
+    // Lifecycle & TLS Hot-Reload
     [[nodiscard]] Result<std::monostate> start();
     void stop(duration timeout = std::chrono::seconds{30});
     void wait_for_shutdown();
+    [[nodiscard]] VoidResult reload_tls(const tls_config& new_tls);
 
     // Status Queries
     [[nodiscard]] bool is_running() const noexcept;
@@ -376,7 +380,7 @@ private:
 
     // Member variables
     server_config config_;
-    std::shared_ptr<messaging_server> server_;
+    std::shared_ptr<kcenon::network::interfaces::i_protocol_server> server_;
     std::vector<services::scp_service_ptr> services_;
     std::map<std::string, services::scp_service*> sop_class_to_service_;
     std::unordered_map<std::string, std::shared_ptr<dicom_association_handler>> handlers_;
@@ -396,12 +400,18 @@ private:
     mutable std::mutex acl_mutex_;
 };
 
-} // namespace pacs::network::v2
+} // namespace kcenon::pacs::network::v2
 ```
+
+**Zero-Downtime TLS Rotation (`reload_tls`):**
+
+- `dicom_server_v2::reload_tls(const tls_config& new_tls)` rejects calls when stopped, when plaintext was configured, or when `new_tls.verify_peer != config_.tls.verify_peer` (runtime `verify_peer` mutation is prohibited).
+- Delegates to `detail::reload_tls_server(*srv, new_tls)` (`include/kcenon/pacs/network/detail/tls_server.h`), which validates certificate/key/CA files on disk, maps `tls_config` to `kcenon::network::tls_policy_config`, and invokes `i_protocol_server::reload_tls()` for an off-mutex `SSL_CTX` build and atomic context swap.
+- Active associations remain connected; subsequent TLS handshakes present the new certificate.
 
 **Design Rationale:**
 
-- **Delegation Pattern**: Delegates connection management to `messaging_server`
+- **Delegation Pattern**: Delegates TCP/TLS transport creation to `kcenon::network::facade::tcp_facade` (`create_server()` / `create_server_secure()`) and `i_protocol_server`
 - **Handler per Session**: Each connection gets a dedicated `dicom_association_handler`
 - **Service Registry**: SOP Class to service mapping for DIMSE dispatch
 - **RBAC Integration**: Optional access control via `access_control_manager`
@@ -425,7 +435,7 @@ private:
 
 **Traces to:** SRS-NET-002 (Association State Machine), SRS-SEC-002 (Access Control)
 
-**File:** `include/pacs/network/v2/dicom_association_handler.hpp`, `src/network/v2/dicom_association_handler.cpp`
+**File:** `include/kcenon/pacs/network/v2/dicom_association_handler.h`, `src/network/v2/dicom_association_handler.cpp`
 
 The `dicom_association_handler` bridges `network_system` sessions with DICOM protocol handling, managing PDU framing, state machine, and service dispatching.
 
@@ -613,86 +623,10 @@ private:
 
 ### 6.1 Network V2 Component Overview
 
-```
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│                           Network V2 Architecture                                │
-├─────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                  │
-│  External Dependencies                                                           │
-│  ──────────────────────                                                          │
-│                                                                                  │
-│  ┌─────────────────────┐     ┌─────────────────────┐                            │
-│  │   network_system    │     │   thread_system     │                            │
-│  │  (kcenon::network)  │     │  (kcenon::thread)   │                            │
-│  ├─────────────────────┤     ├─────────────────────┤                            │
-│  │ messaging_server    │     │ thread_base         │                            │
-│  │ messaging_session   │     │ (stop_token support)│                            │
-│  └──────────┬──────────┘     └──────────┬──────────┘                            │
-│             │                           │                                        │
-│             │                           │                                        │
-│  PACS Network V2 Layer                  │                                        │
-│  ─────────────────────                  │                                        │
-│             │                           │                                        │
-│             ▼                           ▼                                        │
-│  ┌─────────────────────────────────────────────────────────────────┐            │
-│  │                     dicom_server_v2 (DES-NET-008)                │            │
-│  ├─────────────────────────────────────────────────────────────────┤            │
-│  │ - config_: server_config                                         │            │
-│  │ - server_: shared_ptr<messaging_server>                         │            │
-│  │ - services_: vector<scp_service_ptr>                            │            │
-│  │ - handlers_: unordered_map<string, shared_ptr<handler>>         │            │
-│  │ - access_control_: shared_ptr<access_control_manager>           │            │
-│  ├─────────────────────────────────────────────────────────────────┤            │
-│  │ + start() / stop() / wait_for_shutdown()                        │            │
-│  │ + register_service(scp_service_ptr)                             │            │
-│  │ + set_access_control(access_control_manager)                    │            │
-│  │ + on_association_established/closed/error(callback)             │            │
-│  └──────────────────────────────┬──────────────────────────────────┘            │
-│                                 │                                                │
-│                                 │ creates per connection                         │
-│                                 ▼                                                │
-│  ┌─────────────────────────────────────────────────────────────────┐            │
-│  │               dicom_association_handler (DES-NET-009)            │            │
-│  ├─────────────────────────────────────────────────────────────────┤            │
-│  │ - session_: shared_ptr<messaging_session>                       │            │
-│  │ - config_: server_config                                         │            │
-│  │ - services_: map<string, scp_service*>                          │            │
-│  │ - association_: association                                      │            │
-│  │ - state_: atomic<handler_state>                                 │            │
-│  │ - receive_buffer_: vector<uint8_t>                              │            │
-│  │ - user_context_: optional<user_context>                         │            │
-│  ├─────────────────────────────────────────────────────────────────┤            │
-│  │ + start() / stop(graceful)                                      │            │
-│  │ + state() / is_established() / is_closed()                      │            │
-│  │ + calling_ae() / called_ae() / session_id()                     │            │
-│  │ - handle_associate_rq/p_data_tf/release_rq/abort()              │            │
-│  │ - dispatch_to_service(context_id, dimse_message)                │            │
-│  └──────────────────────────────┬──────────────────────────────────┘            │
-│                                 │                                                │
-│                                 │ uses                                           │
-│                                 ▼                                                │
-│  ┌───────────────────────────────────────────────────────────────────────────┐  │
-│  │                       Support Components                                    │  │
-│  ├───────────────────────────────────────────────────────────────────────────┤  │
-│  │                                                                            │  │
-│  │  ┌─────────────────────┐     ┌─────────────────────┐                      │  │
-│  │  │ pdu_buffer_pool     │     │    accept_worker    │                      │  │
-│  │  │ (DES-NET-006)       │     │   (DES-NET-007)     │                      │  │
-│  │  ├─────────────────────┤     ├─────────────────────┤                      │  │
-│  │  │ - buffer_pool_      │     │ - port_             │                      │  │
-│  │  │ - pdv_pool_         │     │ - listen_socket_    │                      │  │
-│  │  │ - p_data_pool_      │     │ - on_connection_    │                      │  │
-│  │  ├─────────────────────┤     │ - on_maintenance_   │                      │  │
-│  │  │ +get() (singleton)  │     ├─────────────────────┤                      │  │
-│  │  │ +acquire_buffer()   │     │ +before_start()     │                      │  │
-│  │  │ +acquire_pdv()      │     │ +do_work()          │                      │  │
-│  │  │ +buffer_statistics()│     │ +after_stop()       │                      │  │
-│  │  └─────────────────────┘     └─────────────────────┘                      │  │
-│  │                                                                            │  │
-│  └───────────────────────────────────────────────────────────────────────────┘  │
-│                                                                                  │
-└─────────────────────────────────────────────────────────────────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/network-v2-components-dark.svg">
+  <img src="assets/diagrams/network-v2-components.svg" alt="Network V2 Component Architecture with tcp_facade and reload_tls">
+</picture>
 
 ---
 
@@ -881,10 +815,11 @@ private:
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|----------------|-------------|-------------|
-| DES-NET-006 | `pdu_buffer_pool` | `include/pacs/network/pdu_buffer_pool.hpp` | (header-only) |
-| DES-NET-007 | `accept_worker` | `include/pacs/network/detail/accept_worker.hpp` | `src/network/detail/accept_worker.cpp` |
-| DES-NET-008 | `dicom_server_v2` | `include/pacs/network/v2/dicom_server_v2.hpp` | `src/network/v2/dicom_server_v2.cpp` |
-| DES-NET-009 | `dicom_association_handler` | `include/pacs/network/v2/dicom_association_handler.hpp` | `src/network/v2/dicom_association_handler.cpp` |
+| DES-NET-006 | `pdu_buffer_pool` | `include/kcenon/pacs/network/pdu_buffer_pool.h` | `src/network/pdu_buffer_pool.cpp` |
+| DES-NET-007 | `accept_worker` | `include/kcenon/pacs/network/detail/accept_worker.h` | `src/network/detail/accept_worker.cpp` |
+| DES-NET-008 | `dicom_server_v2` | `include/kcenon/pacs/network/v2/dicom_server_v2.h` | `src/network/v2/dicom_server_v2.cpp` |
+| DES-NET-009 | `dicom_association_handler` | `include/kcenon/pacs/network/v2/dicom_association_handler.h` | `src/network/v2/dicom_association_handler.cpp` |
+| DES-NET-010 | `tls_config` / `detail::tls_server` | `include/kcenon/pacs/network/tls_config.h`, `include/kcenon/pacs/network/detail/tls_server.h` | `src/network/detail/tls_server.cpp` |
 
 ### 8.3 SDS to Test Traceability
 

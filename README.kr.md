@@ -13,18 +13,15 @@ Status: active (v1.0을 향해 개발 진행 중) | 최신 릴리스: [v0.1.0](h
 
 ## 개요
 
-kcenon 에코시스템을 기반으로 구축된 C++20 PACS(Picture Archiving and Communication System)입니다.
-DICOM 데이터 모델, 인코딩, 네트워크 프로토콜, 서비스를 이 저장소에서 직접 구현하며 DCMTK나 GDCM에
-의존하지 않습니다. DCMTK는 [DCMTK 상호운용성 워크플로](.github/workflows/dcmtk-interop.yml)에서
-테스트 상대로만 사용됩니다.
+kcenon 에코시스템 기반 C++20 PACS(Picture Archiving and Communication System)입니다.
+DICOM 데이터 모델, 인코딩, 네트워크 프로토콜, 서비스를 직접 구현하며 DCMTK는 [DCMTK 상호운용성 워크플로](.github/workflows/dcmtk-interop.yml)의 테스트 상대로만 사용됩니다.
 
 ## 기능
 
-- **DICOM 서비스**: Storage, Query/Retrieve, Modality Worklist, MPPS, Storage Commitment, Print Management SCP/SCU; Crow REST 서버 위의 DICOMweb (WADO-RS, STOW-RS, QIDO-RS)
-- **모듈식 라이브러리**: core, encoding, network, services, storage, security와 개별적으로 링크할 수 있는 선택 컴포넌트 AI, monitoring, workflow, web, integration
-- **구성 요소**: thread_system의 스레드 풀과 큐, network_system의 TCP/TLS 전송, 바이트 스왑·RLE·광도 변환·window/level용 SIMD 코드 경로 (`include/kcenon/pacs/encoding/simd/`)
-- **품질 점검**: [새니타이저](.github/workflows/sanitizers.yml), [정적 분석](.github/workflows/static-analysis.yml), [퍼징](.github/workflows/fuzzing.yml)을 포함한 CI/CD
-- **플랫폼**: CI가 Ubuntu (GCC, Clang), macOS, Windows (MSVC)에서 빌드하고 각각 CTest를 실행합니다 ([ci.yml](.github/workflows/ci.yml))
+- **DICOM 서비스**: Storage, Query/Retrieve, Worklist, MPPS, Storage Commitment, Print SCP/SCU; Crow 기반 DICOMweb (WADO-RS, STOW-RS, QIDO-RS)
+- **모듈식 라이브러리**: 필수 6개 (`core`, `encoding`, `network`, `client`, `services`, `security`) + 선택 7개 (`storage`, `ai`, `monitoring`, `workflow`, `web`, `integration`, `ihe_xds`) 및 `pacs_system::pacs_system`
+- **구성 요소**: thread_system 스레드 풀, network_system Zero-Asio `tcp_facade` 전송, SIMD 경로 (`include/kcenon/pacs/encoding/simd/`)
+- **품질 및 플랫폼**: [새니타이저](.github/workflows/sanitizers.yml), [정적 분석](.github/workflows/static-analysis.yml), [퍼징](.github/workflows/fuzzing.yml)을 Ubuntu (GCC/Clang), macOS, Windows (MSVC)에서 실행 ([ci.yml](.github/workflows/ci.yml))
 
 ## 목차
 
@@ -48,14 +45,7 @@ DICOM 데이터 모델, 인코딩, 네트워크 프로토콜, 서비스를 이 �
 **계획된 마일스톤**: v1.0 — 미출시 API 계약이며, v1.0.0 태그·GitHub 릴리스·레지스트리 버전은 아직 없습니다 ([#1095](https://github.com/kcenon/pacs_system/issues/1095) 및 [#1164](https://github.com/kcenon/pacs_system/issues/1164)에서 관리)
 **프로젝트 단계**: 아래 표의 Phase 1-4 컴포넌트는 `v0.1.0` 태그에 포함되어 있으며, 그 이후 기본 브랜치의 작업(예: IHE XDS.b 액터, `include/kcenon/pacs/` 헤더 구조, `pacs_system::pacs_system` CMake 계약)은 미출시 상태입니다
 
-계획된 v1.0 계약은 `include/kcenon/pacs/` 아래의 공개 헤더 표면, `pacs_system::pacs_system` 집계 CMake
-타겟, 그리고 문서화된 Doxygen API를 대상으로 합니다. 이 표면은 검토를 위해 고정된 상태일 뿐 출시되지
-않았으며, #1095 준비 체크리스트가 닫히고 Tier 0-4 생태계 의존성이 모두 v1.0을 게시한 뒤(#1164)에
-출시됩니다. [검토 중인 헤더 목록](docs/v1.0-api-surface.md), [계획된 예외/`Result<T>` 계약](docs/v1.0-throw-policy.md),
-[고정 이전 지원 중단 감사](docs/v1.0-deprecation-inventory.md), [0.x → 1.0 마이그레이션 가이드](docs/migration/0.x-to-1.0.md)를
-참조하세요. [CHANGELOG](CHANGELOG.md)는 `samples/` → `examples/` 및 `examples/` → `tools/` 재배치(#1139)와
-CMake 계약(#1158)을 포함한 변경 사항을 `[Unreleased]` 아래에 기록하며, v1.0.0이 태그되기 전까지
-v1.0.0 섹션을 만들지 않습니다.
+계획된 v1.0 계약(`include/kcenon/pacs/`, `pacs_system::pacs_system`, Doxygen API)은 검토를 위해 고정되어 있으며 [#1095](https://github.com/kcenon/pacs_system/issues/1095) 및 Tier 0-4 v1.0 출시([#1164](https://github.com/kcenon/pacs_system/issues/1164)) 이후 게시됩니다. [헤더 목록](docs/v1.0-api-surface.md), [예외/`Result<T>` 계약](docs/v1.0-throw-policy.md), [지원 중단 감사](docs/v1.0-deprecation-inventory.md), [0.x → 1.0 마이그레이션 가이드](docs/migration/0.x-to-1.0.md), [CHANGELOG](CHANGELOG.md)(`[Unreleased]`, [#1139](https://github.com/kcenon/pacs_system/issues/1139)·[#1158](https://github.com/kcenon/pacs_system/issues/1158) 포함)를 참조하세요.
 
 | 단계 | 범위 | `v0.1.0` 포함 |
 |-------|-------|-------------|
@@ -200,13 +190,14 @@ store, find, move, get, print), 서버(Query/Retrieve, worklist, MPPS, `pacs_ser
 
 다운스트림 소비자: [dicom_viewer](https://github.com/kcenon/dicom_viewer)(필수) 및 [pacs_bridge](https://github.com/kcenon/pacs_bridge)(통합 모드); [dcmtk-docker](https://github.com/kcenon/dcmtk-docker)와 상호운용성 테스트를 수행합니다. [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md), [kcenon Ecosystem Overview](https://github.com/kcenon/common_system/blob/main/docs/ECOSYSTEM_OVERVIEW.md), [아키텍처](docs/ARCHITECTURE.kr.md#에코시스템-의존성), [IEC 62304 SOUP 등록부](docs/SOUP.md)를 참조하세요.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagrams/ecosystem-self-dark.svg">
+  <img src="docs/assets/diagrams/ecosystem-self.svg" alt="kcenon 에코시스템 내 pacs_system 위치">
+</picture>
+
 ## 아키텍처
 
-[계층 다이어그램](docs/ARCHITECTURE.kr.md#계층-개요)은 REST/DICOMweb, AI, 워크플로우 프런트엔드에서 IHE 액터,
-DICOM 서비스, 네트워크 및 보안, 코어/인코딩을 거쳐 kcenon 에코시스템 라이브러리까지 이어집니다.
-`src/modules/` 아래의 C++20 모듈 `kcenon.pacs`는 헤더 API를 재노출하며, [C++20 Modules 워크플로우](.github/workflows/modules.yml)가
-Ubuntu 24.04에서 Clang 18과 CMake 3.31로 이를 빌드하고 `module_example`을 실행합니다
-([상태와 15개 파티션](docs/ARCHITECTURE.kr.md#c20-모듈-아키텍처)).
+[계층 다이어그램](docs/ARCHITECTURE.kr.md#계층-개요)은 REST/DICOMweb·AI·워크플로우, IHE 액터, DICOM 서비스, 네트워크(`tcp_facade`, `reload_tls`)·보안, 코어/인코딩에서 kcenon 라이브러리까지 이어집니다. `kcenon.pacs` 모듈(`src/modules/`, 15개 파티션)은 [modules.yml](.github/workflows/modules.yml)에서 Clang 18과 CMake 3.31로 검증합니다 ([세부 사항](docs/ARCHITECTURE.kr.md#c20-모듈-아키텍처)).
 
 ## 프로젝트 구조
 
@@ -229,8 +220,7 @@ pacs_system/
 
 ## 성능
 
-[벤치마크](docs/BENCHMARKS.kr.md)에는 스위트, 목표, 실행 명령, 그리고 환경·날짜·명령·결과 파일을 갖춘 기록된
-결과가 있으며, [스레드 시스템 마이그레이션 요약](docs/MIGRATION_COMPLETE.kr.md)도 참조하세요.
+[벤치마크](docs/BENCHMARKS.kr.md)에는 스위트, 목표, 실행 명령이 정리되어 있으며, [성능 기준선](docs/performance/BASELINE.kr.md)은 최신 `2026-12-20`(`#1366`–`#1368`) 기준선 수치를 제공합니다.
 
 ## 문서
 
@@ -258,15 +248,15 @@ pacs_system/
 |--------|-------|
 | **헤더 파일** | 307 파일 |
 | **소스 파일** | 228 파일 |
-| **헤더 LOC** | ~81,200 라인 |
-| **소스 LOC** | ~126,700 라인 |
+| **헤더 LOC** | ~81,500 라인 |
+| **소스 LOC** | ~128,300 라인 |
 | **예제 LOC** | ~4,200 라인 |
-| **테스트 LOC** | ~98,700 라인 |
-| **전체 LOC** | ~310,700 라인 |
+| **테스트 LOC** | ~100,400 라인 |
+| **전체 LOC** | ~314,300 라인 |
 | **테스트 파일** | 218 파일 |
-| **테스트 케이스** | 2882+ 테스트 |
+| **테스트 케이스** | 2892+ 테스트 |
 | **예제 프로그램** | 5 앱 |
-| **문서** | 111 마크다운 파일 |
+| **문서** | 115 마크다운 파일 |
 | **CI/CD 워크플로우** | 28 워크플로우 |
 | **버전** | 0.1.0 |
 

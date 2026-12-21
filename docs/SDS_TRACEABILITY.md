@@ -720,16 +720,16 @@ This section maps design elements to their corresponding source code files.
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-CORE-001 | `dicom_tag` | `include/pacs/core/dicom_tag.hpp` | `src/core/dicom_tag.cpp` |
-| DES-CORE-002 | `dicom_element` | `include/pacs/core/dicom_element.hpp` | `src/core/dicom_element.cpp` |
-| DES-CORE-003 | `dicom_dataset` | `include/pacs/core/dicom_dataset.hpp` | `src/core/dicom_dataset.cpp` |
-| DES-CORE-004 | `dicom_file` | `include/pacs/core/dicom_file.hpp` | `src/core/dicom_file.cpp` |
-| DES-CORE-005 | `dicom_dictionary` | `include/pacs/core/dicom_dictionary.hpp` | `src/core/dicom_dictionary.cpp`, `src/core/standard_tags_data.cpp` |
-| DES-CORE-006 | `pool_manager` | `include/pacs/core/pool_manager.hpp` | `src/core/pool_manager.cpp` |
-| DES-CORE-007 | `tag_info` | `include/pacs/core/tag_info.hpp` | `src/core/tag_info.cpp` |
-| - | `dicom_tag_constants` | `include/pacs/core/dicom_tag_constants.hpp` | (header-only) |
-| - | `events` | `include/pacs/core/events.hpp` | (header-only) |
-| - | `result` | `include/pacs/core/result.hpp` | (header-only) |
+| DES-CORE-001 | `dicom_tag` | `include/kcenon/pacs/core/dicom_tag.h` | `src/core/dicom_tag.cpp` |
+| DES-CORE-002 | `dicom_element` | `include/kcenon/pacs/core/dicom_element.h` | `src/core/dicom_element.cpp` |
+| DES-CORE-003 | `dicom_dataset` | `include/kcenon/pacs/core/dicom_dataset.h` | `src/core/dicom_dataset.cpp` |
+| DES-CORE-004 | `dicom_file` | `include/kcenon/pacs/core/dicom_file.h` | `src/core/dicom_file.cpp` |
+| DES-CORE-005 | `dicom_dictionary` | `include/kcenon/pacs/core/dicom_dictionary.h` | `src/core/dicom_dictionary.cpp`, `src/core/standard_tags_data.cpp` |
+| DES-CORE-006 | `pool_manager` | `include/kcenon/pacs/core/pool_manager.h` | `src/core/pool_manager.cpp` |
+| DES-CORE-007 | `tag_info` | `include/kcenon/pacs/core/tag_info.h` | `src/core/tag_info.cpp` |
+| - | `dicom_tag_constants` | `include/kcenon/pacs/core/dicom_tag_constants.h` | (header-only) |
+| - | `events` | `include/kcenon/pacs/core/events.h` | (header-only) |
+| - | `result` | `include/kcenon/pacs/core/result.h` | (header-only) |
 
 ### 5.2 Encoding Module Implementation
 
@@ -737,91 +737,91 @@ This section maps design elements to their corresponding source code files.
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-ENC-001 | `vr_type` | `include/pacs/encoding/vr_type.hpp` | (header-only, enum) |
-| DES-ENC-002 | `vr_info` | `include/pacs/encoding/vr_info.hpp` | `src/encoding/vr_info.cpp` |
-| DES-ENC-003 | `transfer_syntax` | `include/pacs/encoding/transfer_syntax.hpp` | `src/encoding/transfer_syntax.cpp` |
-| DES-ENC-004 | `implicit_vr_codec` | `include/pacs/encoding/implicit_vr_codec.hpp` | `src/encoding/implicit_vr_codec.cpp` |
-| DES-ENC-005 | `explicit_vr_codec` | `include/pacs/encoding/explicit_vr_codec.hpp` | `src/encoding/explicit_vr_codec.cpp` |
-| DES-ENC-006 | `explicit_vr_big_endian_codec` | `include/pacs/encoding/explicit_vr_big_endian_codec.hpp` | `src/encoding/explicit_vr_big_endian_codec.cpp` |
-| DES-ENC-007 | `codec_factory` | `include/pacs/encoding/compression/codec_factory.hpp` | `src/encoding/compression/codec_factory.cpp` |
-| DES-ENC-008 | `compression_codec` | `include/pacs/encoding/compression/compression_codec.hpp` | (header-only, interface) |
-| DES-ENC-009 | `jpeg_baseline_codec` | `include/pacs/encoding/compression/jpeg_baseline_codec.hpp` | `src/encoding/compression/jpeg_baseline_codec.cpp` |
-| DES-ENC-010 | `jpeg_lossless_codec` | `include/pacs/encoding/compression/jpeg_lossless_codec.hpp` | `src/encoding/compression/jpeg_lossless_codec.cpp` |
-| DES-ENC-011 | `jpeg_ls_codec` | `include/pacs/encoding/compression/jpeg_ls_codec.hpp` | `src/encoding/compression/jpeg_ls_codec.cpp` |
-| DES-ENC-012 | `jpeg2000_codec` | `include/pacs/encoding/compression/jpeg2000_codec.hpp` | `src/encoding/compression/jpeg2000_codec.cpp` |
-| DES-ENC-013 | `rle_codec` | `include/pacs/encoding/compression/rle_codec.hpp` | `src/encoding/compression/rle_codec.cpp` |
-| - | `byte_order` | `include/pacs/encoding/byte_order.hpp` | (header-only) |
-| - | `byte_swap` | `include/pacs/encoding/byte_swap.hpp` | (header-only) |
-| - | `image_params` | `include/pacs/encoding/compression/image_params.hpp` | (header-only) |
-| - | `simd_config` | `include/pacs/encoding/simd/simd_config.hpp` | (header-only) |
-| - | `simd_photometric` | `include/pacs/encoding/simd/simd_photometric.hpp` | (header-only) |
-| - | `simd_rle` | `include/pacs/encoding/simd/simd_rle.hpp` | (header-only) |
-| - | `simd_types` | `include/pacs/encoding/simd/simd_types.hpp` | (header-only) |
-| - | `simd_utils` | `include/pacs/encoding/simd/simd_utils.hpp` | (header-only) |
-| - | `simd_windowing` | `include/pacs/encoding/simd/simd_windowing.hpp` | (header-only) |
+| DES-ENC-001 | `vr_type` | `include/kcenon/pacs/encoding/vr_type.h` | (header-only, enum) |
+| DES-ENC-002 | `vr_info` | `include/kcenon/pacs/encoding/vr_info.h` | `src/encoding/vr_info.cpp` |
+| DES-ENC-003 | `transfer_syntax` | `include/kcenon/pacs/encoding/transfer_syntax.h` | `src/encoding/transfer_syntax.cpp` |
+| DES-ENC-004 | `implicit_vr_codec` | `include/kcenon/pacs/encoding/implicit_vr_codec.h` | `src/encoding/implicit_vr_codec.cpp` |
+| DES-ENC-005 | `explicit_vr_codec` | `include/kcenon/pacs/encoding/explicit_vr_codec.h` | `src/encoding/explicit_vr_codec.cpp` |
+| DES-ENC-006 | `explicit_vr_big_endian_codec` | `include/kcenon/pacs/encoding/explicit_vr_big_endian_codec.h` | `src/encoding/explicit_vr_big_endian_codec.cpp` |
+| DES-ENC-007 | `codec_factory` | `include/kcenon/pacs/encoding/compression/codec_factory.h` | `src/encoding/compression/codec_factory.cpp` |
+| DES-ENC-008 | `compression_codec` | `include/kcenon/pacs/encoding/compression/compression_codec.h` | (header-only, interface) |
+| DES-ENC-009 | `jpeg_baseline_codec` | `include/kcenon/pacs/encoding/compression/jpeg_baseline_codec.h` | `src/encoding/compression/jpeg_baseline_codec.cpp` |
+| DES-ENC-010 | `jpeg_lossless_codec` | `include/kcenon/pacs/encoding/compression/jpeg_lossless_codec.h` | `src/encoding/compression/jpeg_lossless_codec.cpp` |
+| DES-ENC-011 | `jpeg_ls_codec` | `include/kcenon/pacs/encoding/compression/jpeg_ls_codec.h` | `src/encoding/compression/jpeg_ls_codec.cpp` |
+| DES-ENC-012 | `jpeg2000_codec` | `include/kcenon/pacs/encoding/compression/jpeg2000_codec.h` | `src/encoding/compression/jpeg2000_codec.cpp` |
+| DES-ENC-013 | `rle_codec` | `include/kcenon/pacs/encoding/compression/rle_codec.h` | `src/encoding/compression/rle_codec.cpp` |
+| - | `byte_order` | `include/kcenon/pacs/encoding/byte_order.h` | (header-only) |
+| - | `byte_swap` | `include/kcenon/pacs/encoding/byte_swap.h` | (header-only) |
+| - | `image_params` | `include/kcenon/pacs/encoding/compression/image_params.h` | (header-only) |
+| - | `simd_config` | `include/kcenon/pacs/encoding/simd/simd_config.h` | (header-only) |
+| - | `simd_photometric` | `include/kcenon/pacs/encoding/simd/simd_photometric.h` | (header-only) |
+| - | `simd_rle` | `include/kcenon/pacs/encoding/simd/simd_rle.h` | (header-only) |
+| - | `simd_types` | `include/kcenon/pacs/encoding/simd/simd_types.h` | (header-only) |
+| - | `simd_utils` | `include/kcenon/pacs/encoding/simd/simd_utils.h` | (header-only) |
+| - | `simd_windowing` | `include/kcenon/pacs/encoding/simd/simd_windowing.h` | (header-only) |
 
 ### 5.3 Network Module Implementation
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-NET-001 | `pdu_encoder` | `include/pacs/network/pdu_encoder.hpp` | `src/network/pdu_encoder.cpp` |
-| DES-NET-002 | `pdu_decoder` | `include/pacs/network/pdu_decoder.hpp` | `src/network/pdu_decoder.cpp` |
-| DES-NET-003 | `dimse_message` | `include/pacs/network/dimse/dimse_message.hpp` | `src/network/dimse/dimse_message.cpp` |
-| DES-NET-004 | `association` | `include/pacs/network/association.hpp` | `src/network/association.cpp` |
-| DES-NET-005 | `dicom_server` | `include/pacs/network/dicom_server.hpp` | `src/network/dicom_server.cpp` |
-| DES-NET-006 | `pdu_buffer_pool` | `include/pacs/network/pdu_buffer_pool.hpp` | `src/network/pdu_buffer_pool.cpp` |
-| DES-NET-007 | `accept_worker` | `include/pacs/network/detail/accept_worker.hpp` | `src/network/detail/accept_worker.cpp` |
-| DES-NET-008 | `dicom_server_v2` | `include/pacs/network/v2/dicom_server_v2.hpp` | `src/network/v2/dicom_server_v2.cpp` |
-| DES-NET-009 | `dicom_association_handler` | `include/pacs/network/v2/dicom_association_handler.hpp` | `src/network/v2/dicom_association_handler.cpp` |
-| - | `pdu_types` | `include/pacs/network/pdu_types.hpp` | (header-only) |
-| - | `server_config` | `include/pacs/network/server_config.hpp` | (header-only) |
-| - | `command_field` | `include/pacs/network/dimse/command_field.hpp` | (header-only) |
-| - | `status_codes` | `include/pacs/network/dimse/status_codes.hpp` | (header-only) |
-| - | `n_action` | `include/pacs/network/dimse/n_action.hpp` | (header-only) |
-| - | `n_create` | `include/pacs/network/dimse/n_create.hpp` | (header-only) |
-| - | `n_delete` | `include/pacs/network/dimse/n_delete.hpp` | (header-only) |
-| - | `n_event_report` | `include/pacs/network/dimse/n_event_report.hpp` | (header-only) |
-| - | `n_get` | `include/pacs/network/dimse/n_get.hpp` | (header-only) |
-| - | `n_set` | `include/pacs/network/dimse/n_set.hpp` | (header-only) |
+| DES-NET-001 | `pdu_encoder` | `include/kcenon/pacs/network/pdu_encoder.h` | `src/network/pdu_encoder.cpp` |
+| DES-NET-002 | `pdu_decoder` | `include/kcenon/pacs/network/pdu_decoder.h` | `src/network/pdu_decoder.cpp` |
+| DES-NET-003 | `dimse_message` | `include/kcenon/pacs/network/dimse/dimse_message.h` | `src/network/dimse/dimse_message.cpp` |
+| DES-NET-004 | `association` | `include/kcenon/pacs/network/association.h` | `src/network/association.cpp` |
+| DES-NET-005 | `dicom_server` | `include/kcenon/pacs/network/dicom_server.h` | `src/network/dicom_server.cpp` |
+| DES-NET-006 | `pdu_buffer_pool` | `include/kcenon/pacs/network/pdu_buffer_pool.h` | `src/network/pdu_buffer_pool.cpp` |
+| DES-NET-007 | `accept_worker` | `include/kcenon/pacs/network/detail/accept_worker.h` | `src/network/detail/accept_worker.cpp` |
+| DES-NET-008 | `dicom_server_v2` | `include/kcenon/pacs/network/v2/dicom_server_v2.h` | `src/network/v2/dicom_server_v2.cpp` |
+| DES-NET-009 | `dicom_association_handler` | `include/kcenon/pacs/network/v2/dicom_association_handler.h` | `src/network/v2/dicom_association_handler.cpp` |
+| - | `pdu_types` | `include/kcenon/pacs/network/pdu_types.h` | (header-only) |
+| - | `server_config` | `include/kcenon/pacs/network/server_config.h` | (header-only) |
+| - | `command_field` | `include/kcenon/pacs/network/dimse/command_field.h` | (header-only) |
+| - | `status_codes` | `include/kcenon/pacs/network/dimse/status_codes.h` | (header-only) |
+| - | `n_action` | `include/kcenon/pacs/network/dimse/n_action.h` | (header-only) |
+| - | `n_create` | `include/kcenon/pacs/network/dimse/n_create.h` | (header-only) |
+| - | `n_delete` | `include/kcenon/pacs/network/dimse/n_delete.h` | (header-only) |
+| - | `n_event_report` | `include/kcenon/pacs/network/dimse/n_event_report.h` | (header-only) |
+| - | `n_get` | `include/kcenon/pacs/network/dimse/n_get.h` | (header-only) |
+| - | `n_set` | `include/kcenon/pacs/network/dimse/n_set.h` | (header-only) |
 
 ### 5.4 Services Module Implementation
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-SVC-001 | `verification_scp` | `include/pacs/services/verification_scp.hpp` | `src/services/verification_scp.cpp` |
-| DES-SVC-002 | `storage_scp` | `include/pacs/services/storage_scp.hpp` | `src/services/storage_scp.cpp` |
-| DES-SVC-003 | `storage_scu` | `include/pacs/services/storage_scu.hpp` | `src/services/storage_scu.cpp` |
-| DES-SVC-004 | `query_scp` | `include/pacs/services/query_scp.hpp` | `src/services/query_scp.cpp` |
-| DES-SVC-005 | `retrieve_scp` | `include/pacs/services/retrieve_scp.hpp` | `src/services/retrieve_scp.cpp` |
-| DES-SVC-006 | `worklist_scp` | `include/pacs/services/worklist_scp.hpp` | `src/services/worklist_scp.cpp` |
-| DES-SVC-007 | `mpps_scp` | `include/pacs/services/mpps_scp.hpp` | `src/services/mpps_scp.cpp` |
-| DES-SVC-008 | `sop_class_registry` | `include/pacs/services/sop_class_registry.hpp` | `src/services/sop_class_registry.cpp` |
-| DES-SVC-009 | XA Storage SOP Classes | `include/pacs/services/sop_classes/xa_storage.hpp` | `src/services/sop_classes/xa_storage.cpp` |
-| DES-SVC-010 | `xa_iod_validator` | `include/pacs/services/validation/xa_iod_validator.hpp` | `src/services/validation/xa_iod_validator.cpp` |
-| DES-SVC-011 | US Storage SOP Classes | `include/pacs/services/sop_classes/us_storage.hpp` | `src/services/sop_classes/us_storage.cpp` |
-| DES-SVC-012 | `us_iod_validator` | `include/pacs/services/validation/us_iod_validator.hpp` | `src/services/validation/us_iod_validator.cpp` |
-| DES-SVC-013 | DX Storage SOP Classes | `include/pacs/services/sop_classes/dx_storage.hpp` | `src/services/sop_classes/dx_storage.cpp` |
-| DES-SVC-014 | `dx_iod_validator` | `include/pacs/services/validation/dx_iod_validator.hpp` | `src/services/validation/dx_iod_validator.cpp` |
-| DES-SVC-015 | MG Storage SOP Classes | `include/pacs/services/sop_classes/mg_storage.hpp` | `src/services/sop_classes/mg_storage.cpp` |
-| DES-SVC-016 | `mg_iod_validator` | `include/pacs/services/validation/mg_iod_validator.hpp` | `src/services/validation/mg_iod_validator.cpp` |
-| DES-SVC-017 | NM Storage SOP Classes | `include/pacs/services/sop_classes/nm_storage.hpp` | `src/services/sop_classes/nm_storage.cpp` |
-| DES-SVC-018 | `nm_iod_validator` | `include/pacs/services/validation/nm_iod_validator.hpp` | `src/services/validation/nm_iod_validator.cpp` |
-| DES-SVC-019 | PET Storage SOP Classes | `include/pacs/services/sop_classes/pet_storage.hpp` | `src/services/sop_classes/pet_storage.cpp` |
-| DES-SVC-020 | `pet_iod_validator` | `include/pacs/services/validation/pet_iod_validator.hpp` | `src/services/validation/pet_iod_validator.cpp` |
-| DES-SVC-021 | RT Storage SOP Classes | `include/pacs/services/sop_classes/rt_storage.hpp` | `src/services/sop_classes/rt_storage.cpp` |
-| DES-SVC-022 | `rt_iod_validator` | `include/pacs/services/validation/rt_iod_validator.hpp` | `src/services/validation/rt_iod_validator.cpp` |
-| DES-SVC-023 | SEG Storage SOP Classes | `include/pacs/services/sop_classes/seg_storage.hpp` | `src/services/sop_classes/seg_storage.cpp` |
-| DES-SVC-024 | `seg_iod_validator` | `include/pacs/services/validation/seg_iod_validator.hpp` | `src/services/validation/seg_iod_validator.cpp` |
-| DES-SVC-025 | SR Storage SOP Classes | `include/pacs/services/sop_classes/sr_storage.hpp` | `src/services/sop_classes/sr_storage.cpp` |
-| DES-SVC-026 | `sr_iod_validator` | `include/pacs/services/validation/sr_iod_validator.hpp` | `src/services/validation/sr_iod_validator.cpp` |
-| DES-SVC-027 | `query_cache` | `include/pacs/services/cache/query_cache.hpp` | `src/services/cache/query_cache.cpp` |
-| DES-SVC-028 | `query_result_stream` | `include/pacs/services/cache/query_result_stream.hpp` | `src/services/cache/query_result_stream.cpp` |
-| DES-SVC-029 | `streaming_query_handler` | `include/pacs/services/cache/streaming_query_handler.hpp` | `src/services/cache/streaming_query_handler.cpp` |
-| DES-SVC-030 | `database_cursor` | `include/pacs/services/cache/database_cursor.hpp` | `src/services/cache/database_cursor.cpp` |
-| DES-SVC-031 | `parallel_query_executor` | `include/pacs/services/cache/parallel_query_executor.hpp` | `src/services/cache/parallel_query_executor.cpp` |
-| - | `scp_service` | `include/pacs/services/scp_service.hpp` | (header-only, interface) |
-| - | `storage_status` | `include/pacs/services/storage_status.hpp` | (header-only) |
-| - | `simple_lru_cache` | `include/pacs/services/cache/simple_lru_cache.hpp` | (header-only, template) |
+| DES-SVC-001 | `verification_scp` | `include/kcenon/pacs/services/verification_scp.h` | `src/services/verification_scp.cpp` |
+| DES-SVC-002 | `storage_scp` | `include/kcenon/pacs/services/storage_scp.h` | `src/services/storage_scp.cpp` |
+| DES-SVC-003 | `storage_scu` | `include/kcenon/pacs/services/storage_scu.h` | `src/services/storage_scu.cpp` |
+| DES-SVC-004 | `query_scp` | `include/kcenon/pacs/services/query_scp.h` | `src/services/query_scp.cpp` |
+| DES-SVC-005 | `retrieve_scp` | `include/kcenon/pacs/services/retrieve_scp.h` | `src/services/retrieve_scp.cpp` |
+| DES-SVC-006 | `worklist_scp` | `include/kcenon/pacs/services/worklist_scp.h` | `src/services/worklist_scp.cpp` |
+| DES-SVC-007 | `mpps_scp` | `include/kcenon/pacs/services/mpps_scp.h` | `src/services/mpps_scp.cpp` |
+| DES-SVC-008 | `sop_class_registry` | `include/kcenon/pacs/services/sop_class_registry.h` | `src/services/sop_class_registry.cpp` |
+| DES-SVC-009 | XA Storage SOP Classes | `include/kcenon/pacs/services/sop_classes/xa_storage.h` | `src/services/sop_classes/xa_storage.cpp` |
+| DES-SVC-010 | `xa_iod_validator` | `include/kcenon/pacs/services/validation/xa_iod_validator.h` | `src/services/validation/xa_iod_validator.cpp` |
+| DES-SVC-011 | US Storage SOP Classes | `include/kcenon/pacs/services/sop_classes/us_storage.h` | `src/services/sop_classes/us_storage.cpp` |
+| DES-SVC-012 | `us_iod_validator` | `include/kcenon/pacs/services/validation/us_iod_validator.h` | `src/services/validation/us_iod_validator.cpp` |
+| DES-SVC-013 | DX Storage SOP Classes | `include/kcenon/pacs/services/sop_classes/dx_storage.h` | `src/services/sop_classes/dx_storage.cpp` |
+| DES-SVC-014 | `dx_iod_validator` | `include/kcenon/pacs/services/validation/dx_iod_validator.h` | `src/services/validation/dx_iod_validator.cpp` |
+| DES-SVC-015 | MG Storage SOP Classes | `include/kcenon/pacs/services/sop_classes/mg_storage.h` | `src/services/sop_classes/mg_storage.cpp` |
+| DES-SVC-016 | `mg_iod_validator` | `include/kcenon/pacs/services/validation/mg_iod_validator.h` | `src/services/validation/mg_iod_validator.cpp` |
+| DES-SVC-017 | NM Storage SOP Classes | `include/kcenon/pacs/services/sop_classes/nm_storage.h` | `src/services/sop_classes/nm_storage.cpp` |
+| DES-SVC-018 | `nm_iod_validator` | `include/kcenon/pacs/services/validation/nm_iod_validator.h` | `src/services/validation/nm_iod_validator.cpp` |
+| DES-SVC-019 | PET Storage SOP Classes | `include/kcenon/pacs/services/sop_classes/pet_storage.h` | `src/services/sop_classes/pet_storage.cpp` |
+| DES-SVC-020 | `pet_iod_validator` | `include/kcenon/pacs/services/validation/pet_iod_validator.h` | `src/services/validation/pet_iod_validator.cpp` |
+| DES-SVC-021 | RT Storage SOP Classes | `include/kcenon/pacs/services/sop_classes/rt_storage.h` | `src/services/sop_classes/rt_storage.cpp` |
+| DES-SVC-022 | `rt_iod_validator` | `include/kcenon/pacs/services/validation/rt_iod_validator.h` | `src/services/validation/rt_iod_validator.cpp` |
+| DES-SVC-023 | SEG Storage SOP Classes | `include/kcenon/pacs/services/sop_classes/seg_storage.h` | `src/services/sop_classes/seg_storage.cpp` |
+| DES-SVC-024 | `seg_iod_validator` | `include/kcenon/pacs/services/validation/seg_iod_validator.h` | `src/services/validation/seg_iod_validator.cpp` |
+| DES-SVC-025 | SR Storage SOP Classes | `include/kcenon/pacs/services/sop_classes/sr_storage.h` | `src/services/sop_classes/sr_storage.cpp` |
+| DES-SVC-026 | `sr_iod_validator` | `include/kcenon/pacs/services/validation/sr_iod_validator.h` | `src/services/validation/sr_iod_validator.cpp` |
+| DES-SVC-027 | `query_cache` | `include/kcenon/pacs/services/cache/query_cache.h` | `src/services/cache/query_cache.cpp` |
+| DES-SVC-028 | `query_result_stream` | `include/kcenon/pacs/services/cache/query_result_stream.h` | `src/services/cache/query_result_stream.cpp` |
+| DES-SVC-029 | `streaming_query_handler` | `include/kcenon/pacs/services/cache/streaming_query_handler.h` | `src/services/cache/streaming_query_handler.cpp` |
+| DES-SVC-030 | `database_cursor` | `include/kcenon/pacs/services/cache/database_cursor.h` | `src/services/cache/database_cursor.cpp` |
+| DES-SVC-031 | `parallel_query_executor` | `include/kcenon/pacs/services/cache/parallel_query_executor.h` | `src/services/cache/parallel_query_executor.cpp` |
+| - | `scp_service` | `include/kcenon/pacs/services/scp_service.h` | (header-only, interface) |
+| - | `storage_status` | `include/kcenon/pacs/services/storage_status.h` | (header-only) |
+| - | `simple_lru_cache` | `include/kcenon/pacs/services/cache/simple_lru_cache.h` | (header-only, template) |
 
 ### 5.5 Storage Module Implementation
 
@@ -829,38 +829,38 @@ This section maps design elements to their corresponding source code files.
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-STOR-001 | `storage_interface` | `include/pacs/storage/storage_interface.hpp` | `src/storage/storage_interface.cpp` |
-| DES-STOR-002 | `file_storage` | `include/pacs/storage/file_storage.hpp` | `src/storage/file_storage.cpp` |
-| DES-STOR-003 | `index_database` | `include/pacs/storage/index_database.hpp` | `src/storage/index_database.cpp` |
-| DES-STOR-004 | `migration_runner` | `include/pacs/storage/migration_runner.hpp` | `src/storage/migration_runner.cpp` |
-| DES-STOR-005 | `s3_storage` | `include/pacs/storage/s3_storage.hpp` | `src/storage/s3_storage.cpp` |
-| DES-STOR-006 | `azure_blob_storage` | `include/pacs/storage/azure_blob_storage.hpp` | `src/storage/azure_blob_storage.cpp` |
-| DES-STOR-007 | `hsm_storage` | `include/pacs/storage/hsm_storage.hpp` | `src/storage/hsm_storage.cpp` |
-| DES-STOR-008 | `hsm_migration_service` | `include/pacs/storage/hsm_migration_service.hpp` | `src/storage/hsm_migration_service.cpp` |
-| DES-STOR-009 | `sqlite_security_storage` | `include/pacs/storage/sqlite_security_storage.hpp` | `src/storage/sqlite_security_storage.cpp` |
-| - | `patient_record` | `include/pacs/storage/patient_record.hpp` | (header-only, struct) |
-| - | `study_record` | `include/pacs/storage/study_record.hpp` | (header-only, struct) |
-| - | `series_record` | `include/pacs/storage/series_record.hpp` | (header-only, struct) |
-| - | `instance_record` | `include/pacs/storage/instance_record.hpp` | (header-only, struct) |
-| - | `worklist_record` | `include/pacs/storage/worklist_record.hpp` | (header-only, struct) |
-| - | `mpps_record` | `include/pacs/storage/mpps_record.hpp` | (header-only, struct) |
-| - | `migration_record` | `include/pacs/storage/migration_record.hpp` | (header-only, struct) |
-| - | `audit_record` | `include/pacs/storage/audit_record.hpp` | (header-only, struct) |
-| - | `hsm_types` | `include/pacs/storage/hsm_types.hpp` | (header-only) |
+| DES-STOR-001 | `storage_interface` | `include/kcenon/pacs/storage/storage_interface.h` | `src/storage/storage_interface.cpp` |
+| DES-STOR-002 | `file_storage` | `include/kcenon/pacs/storage/file_storage.h` | `src/storage/file_storage.cpp` |
+| DES-STOR-003 | `index_database` | `include/kcenon/pacs/storage/index_database.h` | `src/storage/index_database.cpp` |
+| DES-STOR-004 | `migration_runner` | `include/kcenon/pacs/storage/migration_runner.h` | `src/storage/migration_runner.cpp` |
+| DES-STOR-005 | `s3_storage` | `include/kcenon/pacs/storage/s3_storage.h` | `src/storage/s3_storage.cpp` |
+| DES-STOR-006 | `azure_blob_storage` | `include/kcenon/pacs/storage/azure_blob_storage.h` | `src/storage/azure_blob_storage.cpp` |
+| DES-STOR-007 | `hsm_storage` | `include/kcenon/pacs/storage/hsm_storage.h` | `src/storage/hsm_storage.cpp` |
+| DES-STOR-008 | `hsm_migration_service` | `include/kcenon/pacs/storage/hsm_migration_service.h` | `src/storage/hsm_migration_service.cpp` |
+| DES-STOR-009 | `sqlite_security_storage` | `include/kcenon/pacs/storage/sqlite_security_storage.h` | `src/storage/sqlite_security_storage.cpp` |
+| - | `patient_record` | `include/kcenon/pacs/storage/patient_record.h` | (header-only, struct) |
+| - | `study_record` | `include/kcenon/pacs/storage/study_record.h` | (header-only, struct) |
+| - | `series_record` | `include/kcenon/pacs/storage/series_record.h` | (header-only, struct) |
+| - | `instance_record` | `include/kcenon/pacs/storage/instance_record.h` | (header-only, struct) |
+| - | `worklist_record` | `include/kcenon/pacs/storage/worklist_record.h` | (header-only, struct) |
+| - | `mpps_record` | `include/kcenon/pacs/storage/mpps_record.h` | (header-only, struct) |
+| - | `migration_record` | `include/kcenon/pacs/storage/migration_record.h` | (header-only, struct) |
+| - | `audit_record` | `include/kcenon/pacs/storage/audit_record.h` | (header-only, struct) |
+| - | `hsm_types` | `include/kcenon/pacs/storage/hsm_types.h` | (header-only) |
 
 ### 5.6 Integration Module Implementation
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-INT-001 | `container_adapter` | `include/pacs/integration/container_adapter.hpp` | `src/integration/container_adapter.cpp` |
-| DES-INT-002 | `network_adapter` | `include/pacs/integration/network_adapter.hpp` | `src/integration/network_adapter.cpp` |
-| DES-INT-003 | `thread_adapter` | `include/pacs/integration/thread_adapter.hpp` | `src/integration/thread_adapter.cpp` |
-| DES-INT-004 | `logger_adapter` | `include/pacs/integration/logger_adapter.hpp` | `src/integration/logger_adapter.cpp` |
-| DES-INT-005 | `monitoring_adapter` | `include/pacs/integration/monitoring_adapter.hpp` | `src/integration/monitoring_adapter.cpp` |
-| DES-INT-006 | `dicom_session` | `include/pacs/integration/dicom_session.hpp` | `src/integration/dicom_session.cpp` |
-| DES-INT-007 | `thread_pool_adapter` | `include/pacs/integration/thread_pool_adapter.hpp` | `src/integration/thread_pool_adapter.cpp` |
-| DES-INT-009 | `executor_adapter` | `include/pacs/integration/executor_adapter.hpp` | `src/integration/executor_adapter.cpp` |
-| - | `thread_pool_interface` | `include/pacs/integration/thread_pool_interface.hpp` | (header-only, interface) |
+| DES-INT-001 | `container_adapter` | `include/kcenon/pacs/integration/container_adapter.h` | `src/integration/container_adapter.cpp` |
+| DES-INT-002 | `network_adapter` | `include/kcenon/pacs/integration/network_adapter.h` | `src/integration/network_adapter.cpp` |
+| DES-INT-003 | `thread_pool_adapter` | `include/kcenon/pacs/integration/thread_pool_adapter.h` | `src/integration/thread_pool_adapter.cpp` |
+| DES-INT-004 | `logger_adapter` | `include/kcenon/pacs/integration/logger_adapter.h` | `src/integration/logger_adapter.cpp` |
+| DES-INT-005 | `monitoring_adapter` | `include/kcenon/pacs/integration/monitoring_adapter.h` | `src/integration/monitoring_adapter.cpp` |
+| DES-INT-006 | `dicom_session` | `include/kcenon/pacs/integration/dicom_session.h` | `src/integration/dicom_session.cpp` |
+| DES-INT-007 | `thread_pool_adapter` | `include/kcenon/pacs/integration/thread_pool_adapter.h` | `src/integration/thread_pool_adapter.cpp` |
+| DES-INT-009 | `executor_adapter` | `include/kcenon/pacs/integration/executor_adapter.h` | `src/integration/executor_adapter.cpp` |
+| - | `thread_pool_interface` | `include/kcenon/pacs/integration/thread_pool_interface.h` | (header-only, interface) |
 
 ### 5.7 Security Module Implementation
 
@@ -870,34 +870,34 @@ This section maps design elements to their corresponding source code files.
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-SEC-001 | `User` | `include/pacs/security/user.hpp` | (header-only) |
-| DES-SEC-002 | `Role` | `include/pacs/security/role.hpp` | (header-only) |
-| DES-SEC-003 | `Permission` | `include/pacs/security/permission.hpp` | (header-only) |
-| DES-SEC-004 | `user_context` | `include/pacs/security/user_context.hpp` | (header-only) |
-| DES-SEC-005 | `access_control_manager` | `include/pacs/security/access_control_manager.hpp` | `src/security/access_control_manager.cpp` |
+| DES-SEC-001 | `User` | `include/kcenon/pacs/security/user.h` | (header-only) |
+| DES-SEC-002 | `Role` | `include/kcenon/pacs/security/role.h` | (header-only) |
+| DES-SEC-003 | `Permission` | `include/kcenon/pacs/security/permission.h` | (header-only) |
+| DES-SEC-004 | `user_context` | `include/kcenon/pacs/security/user_context.h` | (header-only) |
+| DES-SEC-005 | `access_control_manager` | `include/kcenon/pacs/security/access_control_manager.h` | `src/security/access_control_manager.cpp` |
 
 #### DICOM Anonymization (DES-SEC-006 to DES-SEC-009)
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-SEC-006 | `anonymization_profile` | `include/pacs/security/anonymization_profile.hpp` | (header-only) |
-| DES-SEC-007 | `tag_action` | `include/pacs/security/tag_action.hpp` | `src/security/tag_action.cpp` |
-| DES-SEC-008 | `uid_mapping` | `include/pacs/security/uid_mapping.hpp` | `src/security/uid_mapping.cpp` |
-| DES-SEC-009 | `anonymizer` | `include/pacs/security/anonymizer.hpp` | `src/security/anonymizer.cpp` |
+| DES-SEC-006 | `anonymization_profile` | `include/kcenon/pacs/security/anonymization_profile.h` | (header-only) |
+| DES-SEC-007 | `tag_action` | `include/kcenon/pacs/security/tag_action.h` | `src/security/tag_action.cpp` |
+| DES-SEC-008 | `uid_mapping` | `include/kcenon/pacs/security/uid_mapping.h` | `src/security/uid_mapping.cpp` |
+| DES-SEC-009 | `anonymizer` | `include/kcenon/pacs/security/anonymizer.h` | `src/security/anonymizer.cpp` |
 
 #### Digital Signatures (DES-SEC-010 to DES-SEC-012)
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-SEC-010 | `certificate`, `private_key`, `certificate_chain` | `include/pacs/security/certificate.hpp` | `src/security/certificate.cpp` |
-| DES-SEC-011 | `signature_algorithm`, `signature_status`, `signature_info` | `include/pacs/security/signature_types.hpp` | (header-only) |
-| DES-SEC-012 | `digital_signature` | `include/pacs/security/digital_signature.hpp` | `src/security/digital_signature.cpp` |
+| DES-SEC-010 | `certificate`, `private_key`, `certificate_chain` | `include/kcenon/pacs/security/certificate.h` | `src/security/certificate.cpp` |
+| DES-SEC-011 | `signature_algorithm`, `signature_status`, `signature_info` | `include/kcenon/pacs/security/signature_types.h` | (header-only) |
+| DES-SEC-012 | `digital_signature` | `include/kcenon/pacs/security/digital_signature.h` | `src/security/digital_signature.cpp` |
 
 #### Security Storage (DES-SEC-013)
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-SEC-013 | `security_storage_interface` | `include/pacs/security/security_storage_interface.hpp` | (header-only, interface) |
+| DES-SEC-013 | `security_storage_interface` | `include/kcenon/pacs/security/security_storage_interface.h` | (header-only, interface) |
 
 ### 5.7.1 Client Module Implementation
 
@@ -905,11 +905,11 @@ This section maps design elements to their corresponding source code files.
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-CLI-001 | `job_manager` | `include/pacs/client/job_manager.hpp` | `src/client/job_manager.cpp` |
-| DES-CLI-002 | `routing_manager` | `include/pacs/client/routing_manager.hpp` | `src/client/routing_manager.cpp` |
-| DES-CLI-003 | `sync_manager` | `include/pacs/client/sync_manager.hpp` | `src/client/sync_manager.cpp` |
-| DES-CLI-004 | `prefetch_manager` | `include/pacs/client/prefetch_manager.hpp` | `src/client/prefetch_manager.cpp` |
-| DES-CLI-005 | `remote_node_manager` | `include/pacs/client/remote_node_manager.hpp` | `src/client/remote_node_manager.cpp` |
+| DES-CLI-001 | `job_manager` | `include/kcenon/pacs/client/job_manager.h` | `src/client/job_manager.cpp` |
+| DES-CLI-002 | `routing_manager` | `include/kcenon/pacs/client/routing_manager.h` | `src/client/routing_manager.cpp` |
+| DES-CLI-003 | `sync_manager` | `include/kcenon/pacs/client/sync_manager.h` | `src/client/sync_manager.cpp` |
+| DES-CLI-004 | `prefetch_manager` | `include/kcenon/pacs/client/prefetch_manager.h` | `src/client/prefetch_manager.cpp` |
+| DES-CLI-005 | `remote_node_manager` | `include/kcenon/pacs/client/remote_node_manager.h` | `src/client/remote_node_manager.cpp` |
 
 ### 5.8 Web Module Implementation
 
@@ -917,44 +917,44 @@ This section maps design elements to their corresponding source code files.
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-WEB-001 | `rest_server` | `include/pacs/web/rest_server.hpp` | `src/web/rest_server.cpp` |
-| DES-WEB-002 | `rest_config` | `include/pacs/web/rest_config.hpp` | (header-only) |
-| DES-WEB-003 | `rest_types` | `include/pacs/web/rest_types.hpp` | (header-only) |
-| DES-WEB-004 | `patient_endpoints` | `include/pacs/web/endpoints/patient_endpoints.hpp` | `src/web/endpoints/patient_endpoints.cpp` |
-| DES-WEB-005 | `study_endpoints` | `include/pacs/web/endpoints/study_endpoints.hpp` | `src/web/endpoints/study_endpoints.cpp` |
-| DES-WEB-006 | `series_endpoints` | `include/pacs/web/endpoints/series_endpoints.hpp` | `src/web/endpoints/series_endpoints.cpp` |
-| DES-WEB-007 | `dicomweb_endpoints` | `include/pacs/web/endpoints/dicomweb_endpoints.hpp` | `src/web/endpoints/dicomweb_endpoints.cpp` |
-| DES-WEB-008 | `worklist_endpoints` | `include/pacs/web/endpoints/worklist_endpoints.hpp` | `src/web/endpoints/worklist_endpoints.cpp` |
-| DES-WEB-009 | `audit_endpoints` | `include/pacs/web/endpoints/audit_endpoints.hpp` | `src/web/endpoints/audit_endpoints.cpp` |
-| DES-WEB-010 | `security_endpoints` | `include/pacs/web/endpoints/security_endpoints.hpp` | `src/web/endpoints/security_endpoints.cpp` |
-| DES-WEB-011 | `system_endpoints` | `include/pacs/web/endpoints/system_endpoints.hpp` | `src/web/endpoints/system_endpoints.cpp` |
-| DES-WEB-012 | `association_endpoints` | `include/pacs/web/endpoints/association_endpoints.hpp` | `src/web/endpoints/association_endpoints.cpp` |
-| DES-WEB-013 | `annotation_endpoints` | `include/pacs/web/endpoints/annotation_endpoints.hpp` | `src/web/endpoints/annotation_endpoints.cpp` |
-| DES-WEB-014 | `jobs_endpoints` | `include/pacs/web/endpoints/jobs_endpoints.hpp` | `src/web/endpoints/jobs_endpoints.cpp` |
-| DES-WEB-015 | `key_image_endpoints` | `include/pacs/web/endpoints/key_image_endpoints.hpp` | `src/web/endpoints/key_image_endpoints.cpp` |
-| DES-WEB-016 | `measurement_endpoints` | `include/pacs/web/endpoints/measurement_endpoints.hpp` | `src/web/endpoints/measurement_endpoints.cpp` |
-| DES-WEB-017 | `metadata_endpoints` | `include/pacs/web/endpoints/metadata_endpoints.hpp` | `src/web/endpoints/metadata_endpoints.cpp` |
-| DES-WEB-018 | `metrics_endpoints` | `include/pacs/web/endpoints/metrics_endpoints.hpp` | `src/web/endpoints/metrics_endpoints.cpp` |
-| DES-WEB-019 | `remote_nodes_endpoints` | `include/pacs/web/endpoints/remote_nodes_endpoints.hpp` | `src/web/endpoints/remote_nodes_endpoints.cpp` |
-| DES-WEB-020 | `routing_endpoints` | `include/pacs/web/endpoints/routing_endpoints.hpp` | `src/web/endpoints/routing_endpoints.cpp` |
-| DES-WEB-021 | `thumbnail_endpoints` | `include/pacs/web/endpoints/thumbnail_endpoints.hpp` | `src/web/endpoints/thumbnail_endpoints.cpp` |
-| DES-WEB-022 | `viewer_state_endpoints` | `include/pacs/web/endpoints/viewer_state_endpoints.hpp` | `src/web/endpoints/viewer_state_endpoints.cpp` |
+| DES-WEB-001 | `rest_server` | `include/kcenon/pacs/web/rest_server.h` | `src/web/rest_server.cpp` |
+| DES-WEB-002 | `rest_config` | `include/kcenon/pacs/web/rest_config.h` | (header-only) |
+| DES-WEB-003 | `rest_types` | `include/kcenon/pacs/web/rest_types.h` | (header-only) |
+| DES-WEB-004 | `patient_endpoints` | `include/kcenon/pacs/web/endpoints/patient_endpoints.h` | `src/web/endpoints/patient_endpoints.cpp` |
+| DES-WEB-005 | `study_endpoints` | `include/kcenon/pacs/web/endpoints/study_endpoints.h` | `src/web/endpoints/study_endpoints.cpp` |
+| DES-WEB-006 | `series_endpoints` | `include/kcenon/pacs/web/endpoints/series_endpoints.h` | `src/web/endpoints/series_endpoints.cpp` |
+| DES-WEB-007 | `dicomweb_endpoints` | `include/kcenon/pacs/web/endpoints/dicomweb_endpoints.h` | `src/web/endpoints/dicomweb_endpoints.cpp` |
+| DES-WEB-008 | `worklist_endpoints` | `include/kcenon/pacs/web/endpoints/worklist_endpoints.h` | `src/web/endpoints/worklist_endpoints.cpp` |
+| DES-WEB-009 | `audit_endpoints` | `include/kcenon/pacs/web/endpoints/audit_endpoints.h` | `src/web/endpoints/audit_endpoints.cpp` |
+| DES-WEB-010 | `security_endpoints` | `include/kcenon/pacs/web/endpoints/security_endpoints.h` | `src/web/endpoints/security_endpoints.cpp` |
+| DES-WEB-011 | `system_endpoints` | `include/kcenon/pacs/web/endpoints/system_endpoints.h` | `src/web/endpoints/system_endpoints.cpp` |
+| DES-WEB-012 | `association_endpoints` | `include/kcenon/pacs/web/endpoints/association_endpoints.h` | `src/web/endpoints/association_endpoints.cpp` |
+| DES-WEB-013 | `annotation_endpoints` | `include/kcenon/pacs/web/endpoints/annotation_endpoints.h` | `src/web/endpoints/annotation_endpoints.cpp` |
+| DES-WEB-014 | `jobs_endpoints` | `include/kcenon/pacs/web/endpoints/jobs_endpoints.h` | `src/web/endpoints/jobs_endpoints.cpp` |
+| DES-WEB-015 | `key_image_endpoints` | `include/kcenon/pacs/web/endpoints/key_image_endpoints.h` | `src/web/endpoints/key_image_endpoints.cpp` |
+| DES-WEB-016 | `measurement_endpoints` | `include/kcenon/pacs/web/endpoints/measurement_endpoints.h` | `src/web/endpoints/measurement_endpoints.cpp` |
+| DES-WEB-017 | `metadata_endpoints` | `include/kcenon/pacs/web/endpoints/metadata_endpoints.h` | `src/web/endpoints/metadata_endpoints.cpp` |
+| DES-WEB-018 | `metrics_endpoints` | `include/kcenon/pacs/web/endpoints/metrics_endpoints.h` | `src/web/endpoints/metrics_endpoints.cpp` |
+| DES-WEB-019 | `remote_nodes_endpoints` | `include/kcenon/pacs/web/endpoints/remote_nodes_endpoints.h` | `src/web/endpoints/remote_nodes_endpoints.cpp` |
+| DES-WEB-020 | `routing_endpoints` | `include/kcenon/pacs/web/endpoints/routing_endpoints.h` | `src/web/endpoints/routing_endpoints.cpp` |
+| DES-WEB-021 | `thumbnail_endpoints` | `include/kcenon/pacs/web/endpoints/thumbnail_endpoints.h` | `src/web/endpoints/thumbnail_endpoints.cpp` |
+| DES-WEB-022 | `viewer_state_endpoints` | `include/kcenon/pacs/web/endpoints/viewer_state_endpoints.h` | `src/web/endpoints/viewer_state_endpoints.cpp` |
 
 ### 5.8.1 Storage Repository Implementation (Extended)
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-STOR-010 | `annotation_repository` | `include/pacs/storage/annotation_repository.hpp` | `src/storage/annotation_repository.cpp` |
-| DES-STOR-011 | `viewer_state_repository` | `include/pacs/storage/viewer_state_repository.hpp` | `src/storage/viewer_state_repository.cpp` |
-| DES-STOR-012 | `job_repository` | `include/pacs/storage/job_repository.hpp` | `src/storage/job_repository.cpp` |
-| DES-STOR-013 | `node_repository` | `include/pacs/storage/node_repository.hpp` | `src/storage/node_repository.cpp` |
-| DES-STOR-014 | `routing_repository` | `include/pacs/storage/routing_repository.hpp` | `src/storage/routing_repository.cpp` |
-| DES-STOR-015 | `prefetch_repository` | `include/pacs/storage/prefetch_repository.hpp` | `src/storage/prefetch_repository.cpp` |
-| DES-STOR-016 | `sync_repository` | `include/pacs/storage/sync_repository.hpp` | `src/storage/sync_repository.cpp` |
-| DES-STOR-017 | `key_image_repository` | `include/pacs/storage/key_image_repository.hpp` | `src/storage/key_image_repository.cpp` |
-| DES-STOR-018 | `measurement_repository` | `include/pacs/storage/measurement_repository.hpp` | `src/storage/measurement_repository.cpp` |
-| DES-STOR-019 | `repository_factory` | `include/pacs/storage/repository_factory.hpp` | `src/storage/repository_factory.cpp` |
-| DES-STOR-020 | `pacs_database_adapter` | `include/pacs/storage/pacs_database_adapter.hpp` | `src/storage/pacs_database_adapter.cpp` |
+| DES-STOR-010 | `annotation_repository` | `include/kcenon/pacs/storage/annotation_repository.h` | `src/storage/annotation_repository.cpp` |
+| DES-STOR-011 | `viewer_state_repository` | `include/kcenon/pacs/storage/viewer_state_repository.h` | `src/storage/viewer_state_repository.cpp` |
+| DES-STOR-012 | `job_repository` | `include/kcenon/pacs/storage/job_repository.h` | `src/storage/job_repository.cpp` |
+| DES-STOR-013 | `node_repository` | `include/kcenon/pacs/storage/node_repository.h` | `src/storage/node_repository.cpp` |
+| DES-STOR-014 | `routing_repository` | `include/kcenon/pacs/storage/routing_repository.h` | `src/storage/routing_repository.cpp` |
+| DES-STOR-015 | `prefetch_repository` | `include/kcenon/pacs/storage/prefetch_repository.h` | `src/storage/prefetch_repository.cpp` |
+| DES-STOR-016 | `sync_repository` | `include/kcenon/pacs/storage/sync_repository.h` | `src/storage/sync_repository.cpp` |
+| DES-STOR-017 | `key_image_repository` | `include/kcenon/pacs/storage/key_image_repository.h` | `src/storage/key_image_repository.cpp` |
+| DES-STOR-018 | `measurement_repository` | `include/kcenon/pacs/storage/measurement_repository.h` | `src/storage/measurement_repository.cpp` |
+| DES-STOR-019 | `repository_factory` | `include/kcenon/pacs/storage/repository_factory.h` | `src/storage/repository_factory.cpp` |
+| DES-STOR-020 | `pacs_database_adapter` | `include/kcenon/pacs/storage/pacs_database_adapter.h` | `src/storage/pacs_database_adapter.cpp` |
 
 ### 5.9 Workflow Module Implementation
 
@@ -962,48 +962,48 @@ This section maps design elements to their corresponding source code files.
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-WKF-001 | `auto_prefetch_service` | `include/pacs/workflow/auto_prefetch_service.hpp` | `src/workflow/auto_prefetch_service.cpp` |
-| DES-WKF-002 | `prefetch_config` | `include/pacs/workflow/prefetch_config.hpp` | (header-only) |
-| DES-WKF-003 | `task_scheduler` | `include/pacs/workflow/task_scheduler.hpp` | `src/workflow/task_scheduler.cpp` |
-| DES-WKF-004 | `task_scheduler_config` | `include/pacs/workflow/task_scheduler_config.hpp` | (header-only) |
-| DES-WKF-005 | `study_lock_manager` | `include/pacs/workflow/study_lock_manager.hpp` | `src/workflow/study_lock_manager.cpp` |
+| DES-WKF-001 | `auto_prefetch_service` | `include/kcenon/pacs/workflow/auto_prefetch_service.h` | `src/workflow/auto_prefetch_service.cpp` |
+| DES-WKF-002 | `prefetch_config` | `include/kcenon/pacs/workflow/prefetch_config.h` | (header-only) |
+| DES-WKF-003 | `task_scheduler` | `include/kcenon/pacs/workflow/task_scheduler.h` | `src/workflow/task_scheduler.cpp` |
+| DES-WKF-004 | `task_scheduler_config` | `include/kcenon/pacs/workflow/task_scheduler_config.h` | (header-only) |
+| DES-WKF-005 | `study_lock_manager` | `include/kcenon/pacs/workflow/study_lock_manager.h` | `src/workflow/study_lock_manager.cpp` |
 
 ### 5.10 AI Module Implementation
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-AI-001 | `ai_service_connector` | `include/pacs/ai/ai_service_connector.hpp` | `src/ai/ai_service_connector.cpp` |
-| DES-AI-002 | `ai_result_handler` | `include/pacs/ai/ai_result_handler.hpp` | `src/ai/ai_result_handler.cpp` |
+| DES-AI-001 | `ai_service_connector` | `include/kcenon/pacs/ai/ai_service_connector.h` | `src/ai/ai_service_connector.cpp` |
+| DES-AI-002 | `ai_result_handler` | `include/kcenon/pacs/ai/ai_result_handler.h` | `src/ai/ai_result_handler.cpp` |
 
 ### 5.11 DI Module Implementation
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-DI-001 | `service_interfaces` | `include/pacs/di/service_interfaces.hpp` | (header-only) |
-| DES-DI-002 | `service_registration` | `include/pacs/di/service_registration.hpp` | (header-only) |
-| DES-DI-003 | `ilogger` | `include/pacs/di/ilogger.hpp` | (header-only) |
-| DES-DI-004 | `test_support` | `include/pacs/di/test_support.hpp` | (header-only) |
+| DES-DI-001 | `service_interfaces` | `include/kcenon/pacs/di/service_interfaces.h` | (header-only) |
+| DES-DI-002 | `service_registration` | `include/kcenon/pacs/di/service_registration.h` | (header-only) |
+| DES-DI-003 | `ilogger` | `include/kcenon/pacs/di/ilogger.h` | (header-only) |
+| DES-DI-004 | `test_support` | `include/kcenon/pacs/di/test_support.h` | (header-only) |
 
 ### 5.12 Monitoring Module Implementation
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-MON-001 | `pacs_monitor` | `include/pacs/monitoring/pacs_monitor.hpp` | (header-only) |
-| DES-MON-002 | `pacs_metrics` | `include/pacs/monitoring/pacs_metrics.hpp` | `src/monitoring/pacs_metrics.cpp` |
-| DES-MON-003 | `health_checker` | `include/pacs/monitoring/health_checker.hpp` | `src/monitoring/health_checker.cpp` |
-| DES-MON-004 | `dicom_association_collector` | `include/pacs/monitoring/collectors/dicom_association_collector.hpp` | (header-only) |
-| DES-MON-005 | `dicom_service_collector` | `include/pacs/monitoring/collectors/dicom_service_collector.hpp` | (header-only) |
-| DES-MON-006 | `dicom_storage_collector` | `include/pacs/monitoring/collectors/dicom_storage_collector.hpp` | (header-only) |
-| DES-MON-007 | `database_metrics_service` | `include/pacs/services/monitoring/database_metrics_service.hpp` | `src/services/monitoring/database_metrics_service.cpp` |
-| - | `health_status` | `include/pacs/monitoring/health_status.hpp` | (header-only) |
-| - | `health_json` | `include/pacs/monitoring/health_json.hpp` | (header-only) |
+| DES-MON-001 | `pacs_monitor` | `include/kcenon/pacs/monitoring/pacs_monitor.h` | (header-only) |
+| DES-MON-002 | `pacs_metrics` | `include/kcenon/pacs/monitoring/pacs_metrics.h` | `src/monitoring/pacs_metrics.cpp` |
+| DES-MON-003 | `health_checker` | `include/kcenon/pacs/monitoring/health_checker.h` | `src/monitoring/health_checker.cpp` |
+| DES-MON-004 | `dicom_association_collector` | `include/kcenon/pacs/monitoring/collectors/dicom_association_collector.h` | (header-only) |
+| DES-MON-005 | `dicom_service_collector` | `include/kcenon/pacs/monitoring/collectors/dicom_service_collector.h` | (header-only) |
+| DES-MON-006 | `dicom_storage_collector` | `include/kcenon/pacs/monitoring/collectors/dicom_storage_collector.h` | (header-only) |
+| DES-MON-007 | `database_metrics_service` | `include/kcenon/pacs/services/monitoring/database_metrics_service.h` | `src/services/monitoring/database_metrics_service.cpp` |
+| - | `health_status` | `include/kcenon/pacs/monitoring/health_status.h` | (header-only) |
+| - | `health_json` | `include/kcenon/pacs/monitoring/health_json.h` | (header-only) |
 
 ### 5.13 Compat Module Implementation
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-COMPAT-001 | `format` | `include/pacs/compat/format.hpp` | (header-only) |
-| DES-COMPAT-002 | `time` | `include/pacs/compat/time.hpp` | (header-only) |
+| DES-COMPAT-001 | `format` | `include/kcenon/pacs/compat/format.h` | (header-only) |
+| DES-COMPAT-002 | `time` | `include/kcenon/pacs/compat/time.h` | (header-only) |
 
 ### 5.14 Implementation Summary
 
@@ -1139,7 +1139,7 @@ This section maps design elements to their corresponding test files for **Verifi
 |--------|---------------|-----------|------------|
 | DES-INT-001 | `container_adapter` | `tests/integration/container_adapter_test.cpp` | - |
 | DES-INT-002 | `network_adapter` | `tests/integration/network_adapter_test.cpp` | - |
-| DES-INT-003 | `thread_adapter` | `tests/integration/thread_adapter_test.cpp` | - |
+| DES-INT-003 | `thread_pool_adapter` | `tests/integration/thread_system_direct_test.cpp` | - |
 | DES-INT-004 | `logger_adapter` | `tests/integration/logger_adapter_test.cpp` | - |
 | DES-INT-005 | `monitoring_adapter` | `tests/integration/monitoring_adapter_test.cpp` | - |
 | - | Thread System Direct | `tests/integration/thread_system_direct_test.cpp` | - |

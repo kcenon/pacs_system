@@ -105,7 +105,7 @@ Where:
 
 **Traces to:** SRS-STOR-001 (Storage Interface)
 
-**File:** `include/pacs/storage/storage_interface.hpp`
+**File:** `include/kcenon/pacs/storage/storage_interface.h`
 
 Abstract base class for all storage backends using Strategy pattern. All cloud storage implementations inherit from this interface.
 
@@ -199,7 +199,7 @@ is tracked separately in #1324. Outbound DIMSE serialization is tracked in #1314
 
 **Traces to:** SRS-STOR-003 (Cloud Storage Backend), FR-4.2 (Cloud Storage)
 
-**File:** `include/pacs/storage/s3_storage.hpp`, `src/storage/s3_storage.cpp`
+**File:** `include/kcenon/pacs/storage/s3_storage.h`, `src/storage/s3_storage.cpp`
 
 AWS S3-compatible storage backend for DICOM files. Supports AWS S3 and S3-compatible services (MinIO, etc.).
 
@@ -315,7 +315,7 @@ Files exceeding `multipart_threshold` use multipart upload for reliability:
 
 **Traces to:** SRS-STOR-004 (Cloud Storage Backend), FR-4.2 (Cloud Storage)
 
-**File:** `include/pacs/storage/azure_blob_storage.hpp`, `src/storage/azure_blob_storage.cpp`
+**File:** `include/kcenon/pacs/storage/azure_blob_storage.h`, `src/storage/azure_blob_storage.cpp`
 
 Azure Blob Storage backend for DICOM files. Supports Azure Storage and Azurite emulator.
 
@@ -424,7 +424,7 @@ Similar to S3 multipart upload:
 
 **Traces to:** SRS-STOR-010 (Hierarchical Storage), FR-4.5 (HSM)
 
-**File:** `include/pacs/storage/hsm_storage.hpp`, `src/storage/hsm_storage.cpp`
+**File:** `include/kcenon/pacs/storage/hsm_storage.h`, `src/storage/hsm_storage.cpp`
 
 Multi-tier storage that combines local and cloud backends with automatic data migration.
 
@@ -554,7 +554,7 @@ if (time_since_access >= warm_to_cold) and (current_tier == warm):
 
 **Traces to:** SRS-STOR-011 (HSM Migration), FR-4.5 (HSM)
 
-**File:** `include/pacs/storage/hsm_migration_service.hpp`, `src/storage/hsm_migration_service.cpp`
+**File:** `include/kcenon/pacs/storage/hsm_migration_service.h`, `src/storage/hsm_migration_service.cpp`
 
 Background service for automatic tier migration with configurable scheduling.
 
@@ -640,7 +640,7 @@ struct migration_result {
 
 **Traces to:** SRS-SEC-002 (Security Storage), FR-5.3 (RBAC)
 
-**File:** `include/pacs/storage/sqlite_security_storage.hpp`, `src/storage/sqlite_security_storage.cpp`
+**File:** `include/kcenon/pacs/storage/sqlite_security_storage.h`, `src/storage/sqlite_security_storage.cpp`
 
 SQLite-based storage for security entities (users, roles, permissions) with SQL injection protection.
 
@@ -890,7 +890,7 @@ auto escaped = escape_string(username);
 ### 10.1 AWS S3 Configuration
 
 ```cpp
-#include <pacs/storage/s3_storage.hpp>
+#include <kcenon/pacs/storage/s3_storage.h>
 
 // AWS S3 production configuration
 pacs::storage::cloud_storage_config s3_config;
@@ -919,7 +919,7 @@ auto minio = std::make_unique<pacs::storage::s3_storage>(minio_config);
 ### 10.2 Azure Blob Storage Configuration
 
 ```cpp
-#include <pacs/storage/azure_blob_storage.hpp>
+#include <kcenon/pacs/storage/azure_blob_storage.h>
 
 // Azure production configuration
 pacs::storage::azure_storage_config azure_config;
@@ -952,9 +952,9 @@ auto azurite = std::make_unique<pacs::storage::azure_blob_storage>(azurite_confi
 ### 10.3 HSM Configuration
 
 ```cpp
-#include <pacs/storage/hsm_storage.hpp>
-#include <pacs/storage/file_storage.hpp>
-#include <pacs/storage/s3_storage.hpp>
+#include <kcenon/pacs/storage/hsm_storage.h>
+#include <kcenon/pacs/storage/file_storage.h>
+#include <kcenon/pacs/storage/s3_storage.h>
 
 // Create tier backends
 auto hot = std::make_unique<pacs::storage::file_storage>(
@@ -987,7 +987,7 @@ auto hsm = std::make_unique<pacs::storage::hsm_storage>(
 ### 10.4 Migration Service Configuration
 
 ```cpp
-#include <pacs/storage/hsm_migration_service.hpp>
+#include <kcenon/pacs/storage/hsm_migration_service.h>
 
 pacs::storage::migration_service_config migration_config;
 migration_config.migration_interval = std::chrono::hours{1};

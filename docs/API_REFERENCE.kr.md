@@ -1,8 +1,8 @@
 ---
 doc_id: "PAC-API-001"
 doc_title: "API 참조 - PACS 시스템"
-doc_version: "1.0.0"
-doc_date: "2026-04-04"
+doc_version: "0.1.5"
+doc_date: "2026-12-21"
 doc_status: "Released"
 project: "pacs_system"
 category: "API"
@@ -39,9 +39,10 @@ category: "API"
 DICOM 태그 (그룹, 요소 쌍)를 나타냅니다.
 
 ```cpp
-#include <pacs/core/dicom_tags.h>
+#include <kcenon/pacs/core/dicom_tag.h>
+#include <kcenon/pacs/core/dicom_tag_constants.h>
 
-namespace pacs::core {
+namespace kcenon::pacs::core {
 
 class dicom_tag {
 public:
@@ -92,10 +93,10 @@ namespace tags {
     constexpr dicom_tag BitsAllocated{0x0028, 0x0100};
     constexpr dicom_tag PixelData{0x7FE0, 0x0010};
 
-    // ... (전체 목록은 dicom_tags.h 참조)
+    // ... (전체 목록은 dicom_tag_constants.h 참조)
 }
 
-} // namespace pacs::core
+} // namespace kcenon::pacs::core
 ```
 
 ---
@@ -105,7 +106,7 @@ namespace tags {
 DICOM 데이터 요소를 나타냅니다.
 
 ```cpp
-#include <pacs/core/dicom_element.h>
+#include <kcenon/pacs/core/dicom_element.h>
 
 namespace pacs::core {
 
@@ -201,7 +202,7 @@ if (auto result = patient_name.as_string(); result.is_ok()) {
 DICOM 데이터 요소의 정렬된 컬렉션.
 
 ```cpp
-#include <pacs/core/dicom_dataset.h>
+#include <kcenon/pacs/core/dicom_dataset.h>
 
 namespace pacs::core {
 
@@ -313,7 +314,7 @@ for (const auto& element : dataset) {
 DICOM Part 10 파일 처리.
 
 ```cpp
-#include <pacs/core/dicom_file.h>
+#include <kcenon/pacs/core/dicom_file.h>
 
 namespace pacs::core {
 
@@ -385,9 +386,9 @@ auto write_result = file.write("/path/to/modified.dcm");
 DICOM Value Representation의 열거형.
 
 ```cpp
-#include <pacs/encoding/vr_types.h>
+#include <kcenon/pacs/encoding/vr_type.h>
 
-namespace pacs::encoding {
+namespace kcenon::pacs::encoding {
 
 enum class vr_type : uint16_t {
     AE = 0x4145,  // Application Entity
@@ -447,7 +448,7 @@ public:
 Transfer Syntax 관리.
 
 ```cpp
-#include <pacs/encoding/transfer_syntax.h>
+#include <kcenon/pacs/encoding/transfer_syntax.h>
 
 namespace pacs::encoding {
 
@@ -487,7 +488,7 @@ public:
 이미지 압축 코덱의 추상 기본 클래스.
 
 ```cpp
-#include <pacs/encoding/compression/compression_codec.hpp>
+#include <kcenon/pacs/encoding/compression/compression_codec.h>
 
 namespace pacs::encoding::compression {
 
@@ -549,7 +550,7 @@ public:
 libjpeg-turbo를 사용한 JPEG Baseline (Process 1) 코덱.
 
 ```cpp
-#include <pacs/encoding/compression/jpeg_baseline_codec.hpp>
+#include <kcenon/pacs/encoding/compression/jpeg_baseline_codec.h>
 
 namespace pacs::encoding::compression {
 
@@ -613,7 +614,7 @@ void compress_image() {
 진단 품질 이미지를 위한 JPEG 무손실 (Process 14, Selection Value 1) 코덱.
 
 ```cpp
-#include <pacs/encoding/compression/jpeg_lossless_codec.hpp>
+#include <kcenon/pacs/encoding/compression/jpeg_lossless_codec.h>
 
 namespace pacs::encoding::compression {
 
@@ -695,7 +696,7 @@ void compress_ct_image_lossless() {
 무손실 및 손실 압축 모드를 모두 지원하는 JPEG 2000 코덱.
 
 ```cpp
-#include <pacs/encoding/compression/jpeg2000_codec.hpp>
+#include <kcenon/pacs/encoding/compression/jpeg2000_codec.h>
 
 namespace pacs::encoding::compression {
 
@@ -804,7 +805,7 @@ void compress_xray_lossy() {
 무손실 및 근무손실 압축 모드를 지원하는 JPEG-LS 코덱.
 
 ```cpp
-#include <pacs/encoding/compression/jpeg_ls_codec.hpp>
+#include <kcenon/pacs/encoding/compression/jpeg_ls_codec.h>
 
 namespace pacs::encoding::compression {
 
@@ -910,7 +911,7 @@ void compress_xray_near_lossless() {
 Transfer Syntax UID로 압축 코덱을 생성하는 팩토리.
 
 ```cpp
-#include <pacs/encoding/compression/codec_factory.hpp>
+#include <kcenon/pacs/encoding/compression/codec_factory.h>
 
 namespace pacs::encoding::compression {
 
@@ -957,7 +958,7 @@ public:
 압축을 위한 이미지 픽셀 데이터 파라미터.
 
 ```cpp
-#include <pacs/encoding/compression/image_params.hpp>
+#include <kcenon/pacs/encoding/compression/image_params.h>
 
 namespace pacs::encoding::compression {
 
@@ -1010,7 +1011,7 @@ struct image_params {
 DICOM 연결 관리.
 
 ```cpp
-#include <pacs/network/association.h>
+#include <kcenon/pacs/network/association.h>
 
 namespace pacs::network {
 
@@ -1117,15 +1118,17 @@ assoc.release();
 
 ---
 
-### `pacs::network::v2::dicom_server_v2`
+### `kcenon::pacs::network::v2::dicom_server_v2`
 
-network_system의 messaging_server를 사용하는 DICOM 서버 구현.
-새로운 애플리케이션에 권장되는 서버 구현입니다.
+`network_system::facade::tcp_facade`(`create_server()` / `detail::make_tls_server()` ->
+`tcp_facade::create_server_secure()`)와 `i_protocol_server`를 사용하는 Zero-Asio DICOM 서버 구현입니다.
+`reload_tls(const tls_config&)`를 통해 활성 연결을 끊지 않고 TLS 인증서를 무중단 교체할 수 있습니다.
 
 ```cpp
-#include <pacs/network/v2/dicom_server_v2.hpp>
+#include <kcenon/pacs/network/tls_config.h>
+#include <kcenon/pacs/network/v2/dicom_server_v2.h>
 
-namespace pacs::network::v2 {
+namespace kcenon::pacs::network::v2 {
 
 class dicom_server_v2 {
 public:
@@ -1151,18 +1154,19 @@ public:
 
     // 서비스 등록 (start 전에 호출)
     void register_service(services::scp_service_ptr service);
-    std::vector<std::string> supported_sop_classes() const;
+    [[nodiscard]] std::vector<std::string> supported_sop_classes() const;
 
-    // 생명주기
-    Result<std::monostate> start();
+    // 생명주기 및 무중단 TLS 인증서 교체
+    [[nodiscard]] Result<std::monostate> start();
     void stop(duration timeout = std::chrono::seconds{30});
     void wait_for_shutdown();
+    [[nodiscard]] VoidResult reload_tls(const tls_config& new_tls);
 
     // 상태
-    bool is_running() const noexcept;
-    size_t active_associations() const noexcept;
-    server_statistics get_statistics() const;
-    const server_config& config() const noexcept;
+    [[nodiscard]] bool is_running() const noexcept;
+    [[nodiscard]] size_t active_associations() const noexcept;
+    [[nodiscard]] server_statistics get_statistics() const;
+    [[nodiscard]] const server_config& config() const noexcept;
 
     // 콜백
     void on_association_established(association_established_callback callback);
@@ -1170,15 +1174,20 @@ public:
     void on_error(error_callback callback);
 };
 
-} // namespace pacs::network::v2
+} // namespace kcenon::pacs::network::v2
 ```
+
+**무중단 TLS 인증서 교체 (`reload_tls`):**
+`dicom_server_v2::reload_tls()`는 실행 상태 및 `verify_peer` 불변성을 검증한 뒤
+`detail::reload_tls_server()` -> `i_protocol_server::reload_tls()`로 위임하여 락 밖에서
+`SSL_CTX`를 생성하고 원자적으로 교체합니다.
 
 **사용 예제:**
 
 ```cpp
-#include <pacs/network/v2/dicom_server_v2.hpp>
-#include <pacs/services/verification_scp.hpp>
-#include <pacs/services/storage_scp.hpp>
+#include <kcenon/pacs/network/v2/dicom_server_v2.h>
+#include <kcenon/pacs/services/verification_scp.h>
+#include <kcenon/pacs/services/storage_scp.h>
 
 using namespace pacs::network;
 using namespace pacs::network::v2;
@@ -1247,31 +1256,42 @@ server.wait_for_shutdown();
 
 ## 서비스 모듈
 
-### `pacs::services::verification_scu`
+### Verification SCU (C-ECHO: `association` + `make_c_echo_rq`)
 
-검증 SCU (C-ECHO).
+클라이언트 측 C-ECHO 연결 확인은 `<kcenon/pacs/network/association.h>`,
+`<kcenon/pacs/network/dimse/dimse_message.h>`, `<kcenon/pacs/services/verification_scp.h>`를
+사용합니다 (`tools/echo_scu/main.cpp` 참조).
 
 ```cpp
-#include <pacs/services/verification_scu.h>
+#include <kcenon/pacs/network/association.h>
+#include <kcenon/pacs/network/dimse/dimse_message.h>
+#include <kcenon/pacs/services/verification_scp.h>
 
-namespace pacs::services {
+using namespace kcenon::pacs::network;
+using namespace kcenon::pacs::network::dimse;
 
-class verification_scu {
-public:
-    explicit verification_scu(const std::string& ae_title);
+association_config config;
+config.calling_ae_title = "ECHOSCU";
+config.called_ae_title = "PACS_SCP";
+config.presentation_contexts.push_back({
+    1,
+    std::string(kcenon::pacs::services::verification_sop_class_uid),
+    {"1.2.840.10008.1.2.1", "1.2.840.10008.1.2"}
+});
 
-    // 간단한 에코
-    common::Result<void> echo(
-        const std::string& remote_ae,
-        const std::string& host,
-        uint16_t port
-    );
-
-    // 기존 연결로 에코
-    common::Result<void> echo(network::association& assoc);
-};
-
-} // namespace pacs::services
+auto conn = association::connect("localhost", 11112, config);
+if (conn.is_ok()) {
+    auto& assoc = conn.value();
+    auto ctx_id = assoc.accepted_context_id(
+        kcenon::pacs::services::verification_sop_class_uid);
+    if (ctx_id) {
+        auto echo_rq = make_c_echo_rq(
+            1, kcenon::pacs::services::verification_sop_class_uid);
+        (void)assoc.send_dimse(*ctx_id, echo_rq);
+        auto rsp = assoc.receive_dimse();
+    }
+    (void)assoc.release();
+}
 ```
 
 ---
@@ -1281,7 +1301,7 @@ public:
 저장 SCP (C-STORE 수신자).
 
 ```cpp
-#include <pacs/services/storage_scp.h>
+#include <kcenon/pacs/services/storage_scp.h>
 
 namespace pacs::services {
 
@@ -1361,7 +1381,7 @@ if (result.is_ok()) {
 저장 SCU (C-STORE 전송자).
 
 ```cpp
-#include <pacs/services/storage_scu.h>
+#include <kcenon/pacs/services/storage_scu.h>
 
 namespace pacs::services {
 
@@ -1403,7 +1423,7 @@ public:
 X-Ray 혈관조영술 및 방사선투시 저장 SOP 클래스.
 
 ```cpp
-#include <pacs/services/sop_classes/xa_storage.hpp>
+#include <kcenon/pacs/services/sop_classes/xa_storage.h>
 
 namespace pacs::services::sop_classes {
 
@@ -1505,7 +1525,7 @@ double real_size = calculate_real_world_size(100.0, cal.imager_pixel_spacing[0],
 X-Ray 혈관조영술 이미지용 IOD 검증기.
 
 ```cpp
-#include <pacs/services/validation/xa_iod_validator.hpp>
+#include <kcenon/pacs/services/validation/xa_iod_validator.h>
 
 namespace pacs::services::validation {
 
@@ -1631,7 +1651,7 @@ if (xa_iod_validator::has_calibration_data(dataset)) {
 TTL 지원이 포함된 스레드 안전 LRU (Least Recently Used) 캐시.
 
 ```cpp
-#include <pacs/services/cache/simple_lru_cache.hpp>
+#include <kcenon/pacs/services/cache/simple_lru_cache.h>
 
 namespace pacs::services::cache {
 
@@ -1725,7 +1745,7 @@ logger_adapter::info("캐시 히트율: {:.1f}%", rate);
 DICOM C-FIND 쿼리 결과를 위한 특화된 캐시.
 
 ```cpp
-#include <pacs/services/cache/query_cache.hpp>
+#include <kcenon/pacs/services/cache/query_cache.h>
 
 namespace pacs::services::cache {
 
@@ -1847,7 +1867,7 @@ cache.invalidate_if([](const auto& key, const cached_query_result& r) {
 페이지네이션을 지원하는 메모리 효율적인 C-FIND 응답용 스트리밍 쿼리 핸들러.
 
 ```cpp
-#include <pacs/services/cache/streaming_query_handler.hpp>
+#include <kcenon/pacs/services/cache/streaming_query_handler.h>
 
 namespace pacs::services {
 
@@ -1932,7 +1952,7 @@ scp.start();
 데이터베이스 커서 결과를 DICOM 데이터셋으로 변환하며 배치 지원.
 
 ```cpp
-#include <pacs/services/cache/query_result_stream.hpp>
+#include <kcenon/pacs/services/cache/query_result_stream.h>
 
 namespace pacs::services {
 
@@ -1983,7 +2003,7 @@ public:
 지연 평가를 지원하는 스트리밍 쿼리 결과용 저수준 SQLite 커서.
 
 ```cpp
-#include <pacs/services/cache/database_cursor.hpp>
+#include <kcenon/pacs/services/cache/database_cursor.h>
 
 namespace pacs::services {
 
@@ -2069,7 +2089,7 @@ if (cursor_result.is_ok()) {
 추상 저장 백엔드 인터페이스.
 
 ```cpp
-#include <pacs/storage/storage_interface.h>
+#include <kcenon/pacs/storage/storage_interface.h>
 
 namespace pacs::storage {
 
@@ -2107,7 +2127,7 @@ public:
 파일시스템 기반 저장 구현.
 
 ```cpp
-#include <pacs/storage/file_storage.h>
+#include <kcenon/pacs/storage/file_storage.h>
 
 namespace pacs::storage {
 
@@ -2155,7 +2175,7 @@ PACS 메타데이터를 위한 SQLite 기반 인덱스 데이터베이스.
 모든 쿼리 메서드는 적절한 에러 처리를 위해 `Result<T>`를 반환합니다.
 
 ```cpp
-#include <pacs/storage/index_database.hpp>
+#include <kcenon/pacs/storage/index_database.h>
 
 namespace pacs::storage {
 
@@ -2254,7 +2274,7 @@ for (const auto& study : studies_result.value()) {
 일반 방사선 촬영을 위한 Digital X-Ray (DX) SOP 클래스 정의 및 유틸리티.
 
 ```cpp
-#include <pacs/services/sop_classes/dx_storage.hpp>
+#include <kcenon/pacs/services/sop_classes/dx_storage.h>
 
 namespace pacs::services::sop_classes {
 
@@ -2347,7 +2367,7 @@ auto view = parse_view_position("PA");       // dx_view_position::pa 반환
 DICOM PS3.3 Section A.26에 따른 Digital X-Ray 이미지용 IOD 검증기.
 
 ```cpp
-#include <pacs/services/validation/dx_iod_validator.hpp>
+#include <kcenon/pacs/services/validation/dx_iod_validator.h>
 
 namespace pacs::services::validation {
 
@@ -2435,7 +2455,7 @@ if (is_for_presentation_dx(dataset)) {
 유방 영상을 위한 디지털 맘모그래피 X-Ray SOP 클래스 정의 및 유틸리티.
 
 ```cpp
-#include <pacs/services/sop_classes/mg_storage.hpp>
+#include <kcenon/pacs/services/sop_classes/mg_storage.h>
 
 namespace pacs::services::sop_classes {
 
@@ -2513,7 +2533,7 @@ if (is_valid_compression_force(compression_force)) {
 DICOM PS3.3 섹션 A.26.2에 따른 디지털 맘모그래피 이미지용 IOD 검증기.
 
 ```cpp
-#include <pacs/services/validation/mg_iod_validator.hpp>
+#include <kcenon/pacs/services/validation/mg_iod_validator.h>
 
 namespace pacs::services::validation {
 
@@ -2598,7 +2618,7 @@ if (has_breast_implant(dataset)) {
 비동기 작업 제출, 상태 추적 및 결과 검색을 지원하는 외부 AI 추론 서비스 커넥터.
 
 ```cpp
-#include <pacs/ai/ai_service_connector.hpp>
+#include <kcenon/pacs/ai/ai_service_connector.h>
 
 namespace pacs::ai {
 
@@ -2744,9 +2764,9 @@ private:
 **사용 예제:**
 
 ```cpp
-#include <pacs/ai/ai_service_connector.hpp>
-#include <pacs/integration/logger_adapter.hpp>
-#include <pacs/integration/monitoring_adapter.hpp>
+#include <kcenon/pacs/ai/ai_service_connector.h>
+#include <kcenon/pacs/integration/logger_adapter.h>
+#include <kcenon/pacs/integration/monitoring_adapter.h>
 
 using namespace pacs::ai;
 
@@ -2821,7 +2841,7 @@ ai_service_connector::shutdown();
 DICOM 작업에 대한 원자적 카운터와 타이밍 데이터를 사용한 스레드 안전 메트릭 수집.
 
 ```cpp
-#include <pacs/monitoring/pacs_metrics.hpp>
+#include <kcenon/pacs/monitoring/pacs_metrics.h>
 
 namespace pacs::monitoring {
 
@@ -2931,7 +2951,7 @@ public:
 **사용 예제:**
 
 ```cpp
-#include <pacs/monitoring/pacs_metrics.hpp>
+#include <kcenon/pacs/monitoring/pacs_metrics.h>
 using namespace pacs::monitoring;
 
 // 전역 메트릭 인스턴스 가져오기
@@ -2956,7 +2976,7 @@ std::string prom = metrics.to_prometheus();      // Prometheus용
 DICOM 연결 수명주기 메트릭 수집기. 플러그인 호환 인터페이스를 통해 모니터링 시스템과 통합.
 
 ```cpp
-#include <pacs/monitoring/collectors/dicom_association_collector.hpp>
+#include <kcenon/pacs/monitoring/collectors/dicom_association_collector.h>
 
 namespace pacs::monitoring {
 
@@ -3009,7 +3029,7 @@ public:
 DICOM DIMSE 서비스 작업 메트릭 수집기. 11개 DIMSE 작업의 횟수, 타이밍, 성공/실패 통계 추적.
 
 ```cpp
-#include <pacs/monitoring/collectors/dicom_service_collector.hpp>
+#include <kcenon/pacs/monitoring/collectors/dicom_service_collector.h>
 
 namespace pacs::monitoring {
 
@@ -3067,7 +3087,7 @@ public:
 DICOM 저장 및 데이터 전송 메트릭 수집기. 메모리 관리 모니터링을 위한 오브젝트 풀 통계 포함.
 
 ```cpp
-#include <pacs/monitoring/collectors/dicom_storage_collector.hpp>
+#include <kcenon/pacs/monitoring/collectors/dicom_storage_collector.h>
 
 namespace pacs::monitoring {
 
@@ -3128,7 +3148,7 @@ public:
 모든 DICOM 메트릭 수집기를 통합하고 상태 확인 및 Prometheus 내보내기를 지원하는 통합 모니터링 클래스.
 
 ```cpp
-#include <pacs/monitoring/pacs_monitor.hpp>
+#include <kcenon/pacs/monitoring/pacs_monitor.h>
 
 namespace pacs::monitoring {
 
@@ -3197,7 +3217,7 @@ private:
 
 {% raw %}
 ```cpp
-#include <pacs/monitoring/pacs_monitor.hpp>
+#include <kcenon/pacs/monitoring/pacs_monitor.h>
 using namespace pacs::monitoring;
 
 // 전역 모니터 초기화
@@ -3243,72 +3263,74 @@ for (const auto& h : health) {
 ### 오류 코드
 
 ```cpp
-#include <pacs/common/error_codes.h>
+#include <kcenon/pacs/core/result.h>
 
-namespace pacs::error_codes {
+namespace kcenon::pacs::error_codes {
 
-// DICOM 파싱 오류 (-800 ~ -819)
-constexpr int INVALID_DICOM_FILE = -800;
-constexpr int INVALID_VR = -801;
-constexpr int MISSING_REQUIRED_TAG = -802;
-constexpr int INVALID_TRANSFER_SYNTAX = -803;
-constexpr int INVALID_DATA_ELEMENT = -804;
-constexpr int SEQUENCE_ENCODING_ERROR = -805;
+// PACS 전용 오류 코드 (-700 ~ -799)
+constexpr int pacs_base = -700;
 
-// 연결 오류 (-820 ~ -839)
-constexpr int ASSOCIATION_REJECTED = -820;
-constexpr int ASSOCIATION_ABORTED = -821;
-constexpr int NO_PRESENTATION_CONTEXT = -822;
-constexpr int INVALID_PDU = -823;
-constexpr int PDU_TOO_LARGE = -824;
-constexpr int ASSOCIATION_TIMEOUT = -825;
+// DICOM 파일 오류 (-700 ~ -719)
+constexpr int file_not_found = pacs_base - 0;              // -700
+constexpr int file_read_error = pacs_base - 1;             // -701
+constexpr int file_write_error = pacs_base - 2;            // -702
+constexpr int invalid_dicom_file = pacs_base - 3;          // -703
 
-// DIMSE 오류 (-840 ~ -859)
-constexpr int DIMSE_FAILURE = -840;
-constexpr int DIMSE_TIMEOUT = -841;
-constexpr int DIMSE_INVALID_RESPONSE = -842;
-constexpr int DIMSE_CANCELLED = -843;
-constexpr int DIMSE_STATUS_ERROR = -844;
+// DICOM 엘리먼트 오류 (-720 ~ -739)
+constexpr int element_not_found = pacs_base - 20;          // -720
+constexpr int value_conversion_error = pacs_base - 21;     // -721
+constexpr int invalid_vr = pacs_base - 22;                 // -722
 
-// 저장 오류 (-860 ~ -879)
-constexpr int STORAGE_FAILED = -860;
-constexpr int DUPLICATE_SOP_INSTANCE = -861;
-constexpr int INVALID_SOP_CLASS = -862;
-constexpr int STORAGE_FULL = -863;
-constexpr int FILE_WRITE_ERROR = -864;
+// 인코딩/디코딩 오류 (-740 ~ -759)
+constexpr int decode_error = pacs_base - 40;               // -740
+constexpr int encode_error = pacs_base - 41;               // -741
+constexpr int compression_error = pacs_base - 42;          // -742
 
-// 조회 오류 (-880 ~ -899)
-constexpr int QUERY_FAILED = -880;
-constexpr int NO_MATCHES_FOUND = -881;
-constexpr int TOO_MANY_MATCHES = -882;
-constexpr int INVALID_QUERY_LEVEL = -883;
-constexpr int DATABASE_ERROR = -884;
+// 네트워크/연결 오류 (-760 ~ -779)
+constexpr int association_rejected = pacs_base - 60;       // -760
+constexpr int association_aborted = pacs_base - 61;        // -761
+constexpr int connection_failed = pacs_base - 64;          // -764
 
-} // namespace pacs::error_codes
+// 저장 오류 (-780 ~ -799)
+constexpr int storage_failed = pacs_base - 80;             // -780
+constexpr int database_open_error = pacs_base - 83;        // -783
+
+// 서비스 전용 오류 코드 (-800 ~ -899)
+constexpr int service_base = -800;
+constexpr int store_handler_not_set = service_base - 0;    // -800
+
+// 전체 목록은 include/kcenon/pacs/core/result.h 참조
+
+} // namespace kcenon::pacs::error_codes
 ```
 
 ---
 
-### UID 생성기
+### UID 생성 및 매핑 (`kcenon::pacs::security::uid_mapping`)
 
 ```cpp
-#include <pacs/common/uid_generator.h>
+#include <kcenon/pacs/security/uid_mapping.h>
 
-namespace pacs::common {
+namespace kcenon::pacs::security {
 
-class uid_generator {
+class uid_mapping {
 public:
-    // 새 UID 생성
-    static std::string generate();
+    uid_mapping() = default;
+    explicit uid_mapping(std::string uid_root);
 
-    // 접두사(조직 루트)로 생성
-    static std::string generate(const std::string& root);
+    [[nodiscard]] auto get_or_create(std::string_view original_uid)
+        -> kcenon::common::Result<std::string>;
+    [[nodiscard]] auto get_anonymized(std::string_view original_uid) const
+        -> std::optional<std::string>;
+    [[nodiscard]] auto get_original(std::string_view anonymized_uid) const
+        -> std::optional<std::string>;
 
-    // UID 형식 검증
-    static bool is_valid(const std::string& uid);
+    void set_uid_root(std::string root);
+    [[nodiscard]] auto get_uid_root() const -> std::string;
+    [[nodiscard]] auto generate_uid() const -> std::string;
 };
 
-} // namespace pacs::common
+} // namespace kcenon::pacs::security
 ```
 
 ---
@@ -3320,7 +3342,7 @@ public:
 Crow 프레임워크를 사용한 REST API 서버 구현체입니다.
 
 ```cpp
-#include <pacs/web/rest_server.hpp>
+#include <kcenon/pacs/web/rest_server.h>
 
 namespace pacs::web {
 
@@ -3346,28 +3368,30 @@ public:
 } // namespace pacs::web
 ```
 
-### `pacs::web::rest_server_config`
+### `kcenon::pacs::web::rest_server_config`
 
-REST 서버 설정입니다.
+REST 서버 설정입니다 (`include/kcenon/pacs/web/rest_config.h`).
 
 ```cpp
-#include <pacs/web/rest_server_config.hpp>
+#include <kcenon/pacs/web/rest_config.h>
 
-namespace pacs::web {
+namespace kcenon::pacs::web {
 
 struct rest_server_config {
-    uint16_t port = 8080;
-    size_t concurrency = 2;
-    bool enable_cors = true;
-    std::string bind_address = "0.0.0.0";
-
-    // TLS 옵션 (향후)
-    bool use_tls = false;
-    std::string cert_file;
-    std::string key_file;
+    std::string bind_address{"0.0.0.0"};
+    std::uint16_t port{8080};
+    std::size_t concurrency{4};
+    bool enable_cors{true};
+    std::string cors_allowed_origins{"*"};
+    bool enable_tls{false};
+    std::string tls_cert_path;
+    std::string tls_key_path;
+    std::uint32_t request_timeout_seconds{30};
+    std::size_t max_body_size{10 * 1024 * 1024};
+    bool enable_rest_api{true};
 };
 
-} // namespace pacs::web
+} // namespace kcenon::pacs::web
 ```
 
 ### DICOMweb (WADO-RS) API
@@ -3380,7 +3404,7 @@ WADO-RS (Web Access to DICOM Objects - RESTful) 사양을 구현합니다.
 여러 DICOM 객체를 반환하기 위한 multipart/related MIME 응답을 생성합니다.
 
 ```cpp
-#include <pacs/web/endpoints/dicomweb_endpoints.hpp>
+#include <kcenon/pacs/web/endpoints/dicomweb_endpoints.h>
 
 namespace pacs::web::dicomweb {
 
@@ -3593,7 +3617,7 @@ struct media_type {
 #### 프레임 조회 유틸리티
 
 ```cpp
-#include <pacs/web/endpoints/dicomweb_endpoints.hpp>
+#include <kcenon/pacs/web/endpoints/dicomweb_endpoints.h>
 
 namespace pacs::web::dicomweb {
 
@@ -3623,7 +3647,7 @@ namespace pacs::web::dicomweb {
 #### 렌더링 이미지 유틸리티
 
 ```cpp
-#include <pacs/web/endpoints/dicomweb_endpoints.hpp>
+#include <kcenon/pacs/web/endpoints/dicomweb_endpoints.h>
 
 namespace pacs::web::dicomweb {
 
@@ -3701,7 +3725,7 @@ Store Over the Web - RESTful 사양을 구현합니다.
 STOW-RS 업로드를 위한 multipart/related 요청 본문을 파싱합니다.
 
 ```cpp
-#include <pacs/web/endpoints/dicomweb_endpoints.hpp>
+#include <kcenon/pacs/web/endpoints/dicomweb_endpoints.h>
 
 namespace pacs::web::dicomweb {
 
@@ -3887,7 +3911,7 @@ DI (Dependency Injection) 모듈은 PACS 서비스를 위한 ServiceContainer �
 DICOM 네트워크 작업을 위한 인터페이스입니다.
 
 ```cpp
-#include <pacs/di/service_interfaces.hpp>
+#include <kcenon/pacs/di/service_interfaces.h>
 
 namespace pacs::di {
 
@@ -3913,7 +3937,7 @@ public:
 의존성 주입을 위한 추상 로거 인터페이스입니다. 모의 구현을 허용하여 테스트 가능한 로깅을 지원합니다.
 
 ```cpp
-#include <pacs/di/ilogger.hpp>
+#include <kcenon/pacs/di/ilogger.h>
 
 namespace pacs::di {
 
@@ -3957,8 +3981,8 @@ class LoggerService final : public ILogger;
 모든 SCP/SCU 서비스는 선택적 로거 주입을 지원합니다:
 
 ```cpp
-#include <pacs/services/storage_scp.hpp>
-#include <pacs/di/ilogger.hpp>
+#include <kcenon/pacs/services/storage_scp.h>
+#include <kcenon/pacs/di/ilogger.h>
 
 // 기본 생성은 null_logger 사용 (무출력)
 storage_scp scp;
@@ -3980,7 +4004,7 @@ current->info("Storage SCP 준비 완료");
 ServiceContainer에 모든 PACS 서비스를 등록합니다.
 
 ```cpp
-#include <pacs/di/service_registration.hpp>
+#include <kcenon/pacs/di/service_registration.h>
 
 // 컨테이너 생성 및 서비스 등록
 kcenon::common::di::service_container container;
@@ -4008,7 +4032,7 @@ auto result = pacs::di::register_services(container, config);
 사용자 지정 로거 구현 등록:
 
 ```cpp
-#include <pacs/di/service_registration.hpp>
+#include <kcenon/pacs/di/service_registration.h>
 
 // 사용자 지정 로거 팩토리 등록
 auto result = pacs::di::register_logger<MyCustomLogger>(
@@ -4031,7 +4055,7 @@ logger->info("DI 컨테이너에서 로거 해결됨");
 이 모듈은 단위 테스트를 위한 모의 구현을 제공합니다.
 
 ```cpp
-#include <pacs/di/test_support.hpp>
+#include <kcenon/pacs/di/test_support.h>
 
 // 모의 서비스가 포함된 테스트 컨테이너 생성
 auto container = pacs::di::test::create_test_container();

@@ -92,7 +92,7 @@ Where:
 
 **Traces to:** SRS-SEC-002 (Access Control), NFR-3 (Security)
 
-**File:** `include/pacs/security/user.hpp`
+**File:** `include/kcenon/pacs/security/user.h`
 
 The `User` struct represents an authenticated user in the PACS system.
 
@@ -122,7 +122,7 @@ struct User {
 
 **Traces to:** SRS-SEC-002 (Access Control)
 
-**File:** `include/pacs/security/role.hpp`
+**File:** `include/kcenon/pacs/security/role.h`
 
 Predefined roles in the PACS system following the principle of least privilege.
 
@@ -172,7 +172,7 @@ std::optional<Role> parse_role(std::string_view str);
 
 **Traces to:** SRS-SEC-002 (Access Control)
 
-**File:** `include/pacs/security/permission.hpp`
+**File:** `include/kcenon/pacs/security/permission.h`
 
 Fine-grained permission model using resource types and action bitmasks.
 
@@ -228,7 +228,7 @@ struct Permission {
 
 **Traces to:** SRS-SEC-002 (Access Control), SRS-SEC-003 (Audit Trail)
 
-**File:** `include/pacs/security/user_context.hpp`
+**File:** `include/kcenon/pacs/security/user_context.h`
 
 Session-based security context for access control decisions and audit logging.
 
@@ -292,7 +292,7 @@ private:
 
 **Traces to:** SRS-SEC-002 (Access Control), SRS-SEC-003 (Audit Trail)
 
-**File:** `include/pacs/security/access_control_manager.hpp`, `src/security/access_control_manager.cpp`
+**File:** `include/kcenon/pacs/security/access_control_manager.h`, `src/security/access_control_manager.cpp`
 
 Central component for permission checks and DICOM operation authorization.
 
@@ -402,7 +402,7 @@ private:
 
 **Traces to:** SRS-SEC-001 (Data Protection), NFR-3 (Security)
 
-**File:** `include/pacs/security/anonymization_profile.hpp`
+**File:** `include/kcenon/pacs/security/anonymization_profile.h`
 
 Predefined de-identification profiles based on DICOM PS3.15 Annex E.
 
@@ -443,7 +443,7 @@ std::optional<anonymization_profile> profile_from_string(std::string_view name);
 
 **Traces to:** SRS-SEC-001 (Data Protection)
 
-**File:** `include/pacs/security/tag_action.hpp`, `src/security/tag_action.cpp`
+**File:** `include/kcenon/pacs/security/tag_action.h`, `src/security/tag_action.cpp`
 
 Tag-level de-identification actions per PS3.15 Annex E Table E.1-1.
 
@@ -524,7 +524,7 @@ namespace hipaa_identifiers {
 
 **Traces to:** SRS-SEC-001 (Data Protection)
 
-**File:** `include/pacs/security/uid_mapping.hpp`, `src/security/uid_mapping.cpp`
+**File:** `include/kcenon/pacs/security/uid_mapping.h`, `src/security/uid_mapping.cpp`
 
 Thread-safe UID mapping for consistent de-identification across datasets.
 
@@ -586,7 +586,7 @@ private:
 
 **Traces to:** SRS-SEC-001 (Data Protection), NFR-3 (Security)
 
-**File:** `include/pacs/security/anonymizer.hpp`, `src/security/anonymizer.cpp`
+**File:** `include/kcenon/pacs/security/anonymizer.h`, `src/security/anonymizer.cpp`
 
 Main de-identification engine implementing PS3.15 Annex E profiles.
 
@@ -713,7 +713,7 @@ The per-call IV generation ensures that encrypting the same value twice produces
 
 **Traces to:** SRS-SEC-001 (Data Protection), NFR-3 (Security)
 
-**File:** `include/pacs/security/certificate.hpp`, `src/security/certificate.cpp`
+**File:** `include/kcenon/pacs/security/certificate.h`, `src/security/certificate.cpp`
 
 X.509 certificate handling for DICOM digital signatures.
 
@@ -819,7 +819,7 @@ private:
 
 **Traces to:** SRS-SEC-001 (Data Protection)
 
-**File:** `include/pacs/security/signature_types.hpp`
+**File:** `include/kcenon/pacs/security/signature_types.h`
 
 Type definitions for digital signature operations per PS3.15.
 
@@ -883,7 +883,7 @@ constexpr std::string_view to_dicom_term(certificate_type type);
 
 **Traces to:** SRS-SEC-001 (Data Protection), NFR-3 (Security)
 
-**File:** `include/pacs/security/digital_signature.hpp`, `src/security/digital_signature.cpp`
+**File:** `include/kcenon/pacs/security/digital_signature.h`, `src/security/digital_signature.cpp`
 
 DICOM Digital Signature creation and verification per PS3.15 Section C.
 
@@ -965,7 +965,7 @@ private:
 
 **Traces to:** SRS-SEC-002 (Access Control), NFR-2 (Reliability)
 
-**File:** `include/pacs/security/security_storage_interface.hpp`
+**File:** `include/kcenon/pacs/security/security_storage_interface.h`
 
 Abstract interface for persisting RBAC data (Users, Roles).
 
@@ -1385,19 +1385,19 @@ protected:
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|----------------|-------------|-------------|
-| DES-SEC-001 | User | `include/pacs/security/user.hpp` | - |
-| DES-SEC-002 | Role | `include/pacs/security/role.hpp` | - |
-| DES-SEC-003 | Permission | `include/pacs/security/permission.hpp` | - |
-| DES-SEC-004 | user_context | `include/pacs/security/user_context.hpp` | - |
-| DES-SEC-005 | access_control_manager | `include/pacs/security/access_control_manager.hpp` | `src/security/access_control_manager.cpp` |
-| DES-SEC-006 | anonymization_profile | `include/pacs/security/anonymization_profile.hpp` | - |
-| DES-SEC-007 | tag_action, tag_action_config | `include/pacs/security/tag_action.hpp` | `src/security/tag_action.cpp` |
-| DES-SEC-008 | uid_mapping | `include/pacs/security/uid_mapping.hpp` | `src/security/uid_mapping.cpp` |
-| DES-SEC-009 | anonymizer | `include/pacs/security/anonymizer.hpp` | `src/security/anonymizer.cpp` |
-| DES-SEC-010 | certificate, private_key, certificate_chain | `include/pacs/security/certificate.hpp` | `src/security/certificate.cpp` |
-| DES-SEC-011 | signature_algorithm, signature_status, signature_info | `include/pacs/security/signature_types.hpp` | - |
-| DES-SEC-012 | digital_signature | `include/pacs/security/digital_signature.hpp` | `src/security/digital_signature.cpp` |
-| DES-SEC-013 | security_storage_interface | `include/pacs/security/security_storage_interface.hpp` | - |
+| DES-SEC-001 | User | `include/kcenon/pacs/security/user.h` | - |
+| DES-SEC-002 | Role | `include/kcenon/pacs/security/role.h` | - |
+| DES-SEC-003 | Permission | `include/kcenon/pacs/security/permission.h` | - |
+| DES-SEC-004 | user_context | `include/kcenon/pacs/security/user_context.h` | - |
+| DES-SEC-005 | access_control_manager | `include/kcenon/pacs/security/access_control_manager.h` | `src/security/access_control_manager.cpp` |
+| DES-SEC-006 | anonymization_profile | `include/kcenon/pacs/security/anonymization_profile.h` | - |
+| DES-SEC-007 | tag_action, tag_action_config | `include/kcenon/pacs/security/tag_action.h` | `src/security/tag_action.cpp` |
+| DES-SEC-008 | uid_mapping | `include/kcenon/pacs/security/uid_mapping.h` | `src/security/uid_mapping.cpp` |
+| DES-SEC-009 | anonymizer | `include/kcenon/pacs/security/anonymizer.h` | `src/security/anonymizer.cpp` |
+| DES-SEC-010 | certificate, private_key, certificate_chain | `include/kcenon/pacs/security/certificate.h` | `src/security/certificate.cpp` |
+| DES-SEC-011 | signature_algorithm, signature_status, signature_info | `include/kcenon/pacs/security/signature_types.h` | - |
+| DES-SEC-012 | digital_signature | `include/kcenon/pacs/security/digital_signature.h` | `src/security/digital_signature.cpp` |
+| DES-SEC-013 | security_storage_interface | `include/kcenon/pacs/security/security_storage_interface.h` | - |
 
 ### 8.3 SDS to Test Traceability
 
@@ -1468,7 +1468,7 @@ The following 18 categories of identifiers must be removed for HIPAA Safe Harbor
 
 ### Memory-Mapped File I/O (`memory_mapped_file`)
 
-**File:** `include/pacs/core/memory_mapped_file.hpp`, `src/core/memory_mapped_file.cpp`
+**File:** `include/kcenon/pacs/core/memory_mapped_file.h`, `src/core/memory_mapped_file.cpp`
 
 **Related Issue:** [#989](https://github.com/kcenon/pacs_system/issues/989)
 

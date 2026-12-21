@@ -1,3 +1,13 @@
+---
+doc_id: "PAC-GUID-038"
+doc_title: "PACS Domain Release Gates"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "pacs_system"
+category: "GUID"
+---
+
 # PACS Domain Release Gates
 
 This document defines the **release gates** that must demonstrably pass before a

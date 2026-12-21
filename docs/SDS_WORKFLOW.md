@@ -129,7 +129,7 @@ auto_prefetch_service(database, executor, config);
 
 **Traces to:** SRS-WKF-001 (Auto Prefetch Service), FR-4.6 (Automatic Prior Study Prefetch)
 
-**File:** `include/pacs/workflow/auto_prefetch_service.hpp`
+**File:** `include/kcenon/pacs/workflow/auto_prefetch_service.h`
 
 The auto_prefetch_service automatically prefetches prior patient studies from remote PACS servers when patients appear in the modality worklist.
 
@@ -311,7 +311,7 @@ Worklist Query
 
 **Traces to:** SRS-WKF-001 (Auto Prefetch Service), FR-4.6 (Automatic Prior Study Prefetch)
 
-**File:** `include/pacs/workflow/prefetch_config.hpp`
+**File:** `include/kcenon/pacs/workflow/prefetch_config.h`
 
 Configuration structures for the auto prefetch service.
 
@@ -451,7 +451,7 @@ struct prefetch_service_config {
 
 **Traces to:** SRS-WKF-002 (Task Scheduler Service), FR-4.7 (Automated Maintenance Tasks)
 
-**File:** `include/pacs/workflow/task_scheduler.hpp`
+**File:** `include/kcenon/pacs/workflow/task_scheduler.h`
 
 The task_scheduler manages recurring maintenance tasks such as cleanup, archiving, and verification.
 
@@ -634,7 +634,7 @@ Scheduler Thread
 
 **Traces to:** SRS-WKF-002 (Task Scheduler Service), FR-4.7 (Automated Maintenance Tasks)
 
-**File:** `include/pacs/workflow/task_scheduler_config.hpp`
+**File:** `include/kcenon/pacs/workflow/task_scheduler_config.h`
 
 Configuration structures for the task scheduler service.
 
@@ -874,7 +874,7 @@ struct scheduler_stats {
 
 **Traces to:** SRS-WKF-003 (Study Lock Manager), FR-4.8 (Study Modification Control)
 
-**File:** `include/pacs/workflow/study_lock_manager.hpp`
+**File:** `include/kcenon/pacs/workflow/study_lock_manager.h`
 
 The study_lock_manager provides thread-safe locking mechanisms for DICOM studies to prevent concurrent modifications and ensure data integrity.
 
@@ -1472,11 +1472,11 @@ struct lock_manager_stats {
 
 | Design ID | Implementation Files |
 |-----------|---------------------|
-| DES-WKF-001 | `include/pacs/workflow/auto_prefetch_service.hpp`, `src/workflow/auto_prefetch_service.cpp` |
-| DES-WKF-002 | `include/pacs/workflow/prefetch_config.hpp` |
-| DES-WKF-003 | `include/pacs/workflow/task_scheduler.hpp`, `src/workflow/task_scheduler.cpp` |
-| DES-WKF-004 | `include/pacs/workflow/task_scheduler_config.hpp` |
-| DES-WKF-005 | `include/pacs/workflow/study_lock_manager.hpp`, `src/workflow/study_lock_manager.cpp` |
+| DES-WKF-001 | `include/kcenon/pacs/workflow/auto_prefetch_service.h`, `src/workflow/auto_prefetch_service.cpp` |
+| DES-WKF-002 | `include/kcenon/pacs/workflow/prefetch_config.h` |
+| DES-WKF-003 | `include/kcenon/pacs/workflow/task_scheduler.h`, `src/workflow/task_scheduler.cpp` |
+| DES-WKF-004 | `include/kcenon/pacs/workflow/task_scheduler_config.h` |
+| DES-WKF-005 | `include/kcenon/pacs/workflow/study_lock_manager.h`, `src/workflow/study_lock_manager.cpp` |
 
 ### 9.3 Design to Test Mapping
 
@@ -1501,7 +1501,7 @@ struct lock_manager_stats {
 ### A.1 Auto Prefetch Service Example
 
 ```cpp
-#include "pacs/workflow/auto_prefetch_service.hpp"
+#include "kcenon/pacs/workflow/auto_prefetch_service.h"
 
 // Configure prefetch service
 prefetch_service_config config;
@@ -1533,7 +1533,7 @@ service.stop();
 ### A.2 Task Scheduler Example
 
 ```cpp
-#include "pacs/workflow/task_scheduler.hpp"
+#include "kcenon/pacs/workflow/task_scheduler.h"
 
 // Configure scheduler
 task_scheduler_config config;
@@ -1566,7 +1566,7 @@ auto tasks = scheduler.list_tasks();
 ### A.3 Study Lock Manager Example
 
 ```cpp
-#include "pacs/workflow/study_lock_manager.hpp"
+#include "kcenon/pacs/workflow/study_lock_manager.h"
 
 // Configure lock manager
 study_lock_manager_config config;

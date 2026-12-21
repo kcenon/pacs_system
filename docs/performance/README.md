@@ -21,10 +21,12 @@ This directory contains performance-related documentation for PACS System.
 - [BENCHMARKS.md](../BENCHMARKS.md) - Benchmark suites, targets, recorded results with environment and date, and how to run them
 - [BENCHMARKS.kr.md](../BENCHMARKS.kr.md) - Korean version
 
-### Performance Reports
+### Performance Baselines & Reports
 
-- [PERFORMANCE_BASELINE.md](../PERFORMANCE_BASELINE.md) - Baseline measurements for thread migration
-- [PERFORMANCE_RESULTS.md](../PERFORMANCE_RESULTS.md) - Latest performance test results
+- [BASELINE.md](BASELINE.md) - Consolidated 2026-12-20 (`#1366`–`#1368`, `ce195816`) performance baseline (English)
+- [BASELINE.kr.md](BASELINE.kr.md) - Consolidated 2026-12-20 (`#1366`–`#1368`, `ce195816`) performance baseline (Korean)
+- [archive/PERFORMANCE_BASELINE.md](../archive/PERFORMANCE_BASELINE.md) - Historical thread migration baseline targets (archived)
+- [archive/PERFORMANCE_RESULTS.md](../archive/PERFORMANCE_RESULTS.md) - Historical thread migration test results (archived)
 
 ## Running Performance Tests
 

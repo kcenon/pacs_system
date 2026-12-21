@@ -3,10 +3,12 @@ doc_id: "PAC-PROJ-002"
 doc_title: "Changelog - PACS System"
 doc_version: "1.0.0"
 doc_date: "2026-04-04"
-doc_status: "Released"
+doc_status: "Deprecated"
 project: "pacs_system"
 category: "PROJ"
 ---
+
+> **Deprecated / Archived**: Superseded by the authoritative root [CHANGELOG.md](../../CHANGELOG.md).
 
 # Changelog - PACS System
 

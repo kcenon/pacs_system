@@ -1,3 +1,13 @@
+---
+doc_id: "PAC-SECU-004"
+doc_title: "PR-001 — SOUP provenance: dangling and divergent dependency SHAs"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "pacs_system"
+category: "SECU"
+---
+
 # PR-001 — SOUP provenance: dangling and divergent dependency SHAs
 
 > Problem-resolution record per **IEC 62304 §9 (Software problem resolution)**.

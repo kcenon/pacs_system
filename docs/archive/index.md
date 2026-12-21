@@ -3,11 +3,12 @@ doc_id: "PAC-GUID-031"
 doc_title: "PACS System Documentation"
 doc_version: "1.0.0"
 doc_date: "2026-04-04"
-doc_status: "Released"
+doc_status: "Deprecated"
 project: "pacs_system"
 category: "GUID"
 ---
 
+> **Deprecated / Archived**: Superseded by the SSOT registry at [docs/README.md](../README.md).
 
 # PACS System Documentation
 

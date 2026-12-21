@@ -3,10 +3,12 @@ doc_id: "PAC-QUAL-003"
 doc_title: "Thread System Stability Verification Report"
 doc_version: "1.0.0"
 doc_date: "2026-04-04"
-doc_status: "Released"
+doc_status: "Deprecated"
 project: "pacs_system"
 category: "QUAL"
 ---
+
+> **Deprecated / Archived**: Historical migration stability report preserved for reference. See [performance/BASELINE.md](../performance/BASELINE.md) for current baselines.
 
 # Thread System Stability Verification Report
 

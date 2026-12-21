@@ -1,8 +1,8 @@
 ---
 doc_id: "PAC-ARCH-002"
 doc_title: "Architecture Documentation - PACS System"
-doc_version: "0.1.4.0"
-doc_date: "2026-04-04"
+doc_version: "0.1.5"
+doc_date: "2026-12-21"
 doc_status: "Released"
 project: "pacs_system"
 category: "ARCH"
@@ -12,8 +12,8 @@ category: "ARCH"
 
 > **SSOT**: This document is the single source of truth for **Architecture Documentation - PACS System**.
 
-> **Version:** 0.1.4.0
-> **Last Updated:** 2026-02-09
+> **Version:** 0.1.5
+> **Last Updated:** 2026-12-21
 > **Language:** **English** | [한국어](ARCHITECTURE.kr.md)
 
 ---
@@ -175,43 +175,12 @@ Memory and thread safety enforced through modern C++ idioms:
 
 ### Layer Overview
 
-The layers and the ecosystem libraries beneath them (moved from the README):
+The 13 library targets (6 required, 7 optional), `pacs_system::pacs_system` umbrella contract, Zero-Asio `tcp_facade` transport, and direct kcenon ecosystem dependencies:
 
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│                            PACS System                               │
-├──────────────────────────────────────────────────────────────────────┤
-│  ┌──────────┐ ┌──────────┐ ┌─────────┐ ┌──────────┐ ┌───────────┐  │
-│  │ REST API │ │ DICOMweb │ │ Web UI  │ │ AI Svc   │ │ Workflow  │  │
-│  │ (Crow)   │ │ WADO/STOW│ │ (React) │ │Connector │ │ Scheduler │  │
-│  └────┬─────┘ └────┬─────┘ └────┬────┘ └────┬─────┘ └─────┬─────┘  │
-│       └─────────────┼───────────┼───────────┼──────────────┘        │
-│  ┌──────────────────▼───────────▼───────────▼────────────────────┐  │
-│  │  IHE Actors (XDS.b Source / Consumer / Registry Query + ATNA) │  │
-│  └──────────────────────────────┬────────────────────────────────┘  │
-│  ┌──────────────────────────────▼────────────────────────────────┐  │
-│  │  Services (Storage/Query/Retrieve/Worklist/MPPS/Commit/Print) │  │
-│  └──────────────────────────────┬────────────────────────────────┘  │
-│  ┌──────────────────────────────▼────────────────────────────────┐  │
-│  │  Network (PDU/Association/DIMSE) + Security (RBAC/TLS/Anon)   │  │
-│  └──────────────────────────────┬────────────────────────────────┘  │
-│  ┌──────────────────────────────▼────────────────────────────────┐  │
-│  │  Core (Tag/Element/Dataset/File) + Encoding (VR/Codecs/SIMD)  │  │
-│  └──────────────────────────────┬────────────────────────────────┘  │
-│  ┌─────────────┐  ┌─────────────┴──────────┐  ┌─────────────────┐  │
-│  │  Storage    │  │  Client Module         │  │  Monitoring     │  │
-│  │  (DB/File/  │  │  (Job/Route/Sync/      │  │  (Health/       │  │
-│  │   S3/Azure) │  │   Prefetch/RemoteNode) │  │   Metrics)      │  │
-│  └──────┬──────┘  └────────────────────────┘  └─────────────────┘  │
-├─────────┼────────────────────────────────────────────────────────────┤
-│         │             Integration Adapters + DI                      │
-│  container │ network │ thread │ logger │ monitoring                  │
-├─────────┼────────────────────────────────────────────────────────────┤
-│         │              kcenon Ecosystem                               │
-│  common_system │ container_system │ thread_system │ network_system   │
-│  logger_system │ monitoring_system │ database_system (opt)           │
-└──────────────────────────────────────────────────────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/pacs-layered-architecture-dark.svg">
+  <img src="assets/diagrams/pacs-layered-architecture.svg" alt="pacs_system 13-target layered architecture and ecosystem dependencies">
+</picture>
 
 ### High-Level Architecture
 
@@ -497,43 +466,15 @@ The network module implements DICOM Upper Layer Protocol:
 
 ### DICOM Communication Flow
 
-```
-┌────────────────┐                              ┌────────────────┐
-│      SCU       │                              │      SCP       │
-│  (Modality)    │                              │    (PACS)      │
-└───────┬────────┘                              └───────┬────────┘
-        │                                               │
-        │  1. TCP Connection                            │
-        │──────────────────────────────────────────────►│
-        │                                               │
-        │  2. A-ASSOCIATE-RQ                            │
-        │  [Called AE, Calling AE, Contexts]           │
-        │──────────────────────────────────────────────►│
-        │                                               │
-        │  3. A-ASSOCIATE-AC                            │
-        │  [Accepted Contexts]                          │
-        │◄──────────────────────────────────────────────│
-        │                                               │
-        │  4. P-DATA-TF (C-STORE-RQ Command)           │
-        │──────────────────────────────────────────────►│
-        │                                               │
-        │  5. P-DATA-TF (C-STORE-RQ Data Set)          │
-        │──────────────────────────────────────────────►│
-        │                                               │
-        │  6. P-DATA-TF (C-STORE-RSP)                  │
-        │  [Status: Success]                            │
-        │◄──────────────────────────────────────────────│
-        │                                               │
-        │  7. A-RELEASE-RQ                              │
-        │──────────────────────────────────────────────►│
-        │                                               │
-        │  8. A-RELEASE-RP                              │
-        │◄──────────────────────────────────────────────│
-        │                                               │
-        │  9. TCP Close                                 │
-        │──────────────────────────────────────────────►│
-        │                                               │
-```
+`dicom_server_v2` delegates TCP/TLS transport creation to `kcenon::network::facade::tcp_facade`
+(`create_server()` / `create_server_secure()`) and supports zero-downtime certificate rotation
+via `dicom_server_v2::reload_tls(const tls_config&)` -> `detail::reload_tls_server()` ->
+`i_protocol_server::reload_tls()`.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/dicom-communication-flow-dark.svg">
+  <img src="assets/diagrams/dicom-communication-flow.svg" alt="DICOM Communication Flow over tcp_facade">
+</picture>
 
 ### Multi-Association Architecture
 
@@ -582,38 +523,18 @@ The network module implements DICOM Upper Layer Protocol:
 
 The 6-stage I/O pipeline provides high-throughput DICOM operation processing:
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    Pipeline Coordinator                          │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│  Stage 1: Network I/O (Receive)     ← 4 workers (low latency)   │
-│           │ [Queue 1: PDU Bytes]                                 │
-│           ▼                                                      │
-│  Stage 2: PDU Decode                ← 2 workers                  │
-│           │ [Queue 2: Decoded PDU]                               │
-│           ▼                                                      │
-│  Stage 3: DIMSE Processing          ← 2 workers                  │
-│           │ [Queue 3: Service Request]                           │
-│           ▼                                                      │
-│  Stage 4: Storage/Query Execution   ← 8 workers (blocking OK)    │
-│           │ [Queue 4: Service Result]                            │
-│           ▼                                                      │
-│  Stage 5: Response Encoding         ← 2 workers                  │
-│           │ [Queue 5: Encoded PDU]                               │
-│           ▼                                                      │
-│  Stage 6: Network I/O (Send)        ← 4 workers (low latency)   │
-│                                                                  │
-└─────────────────────────────────────────────────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/six-stage-io-pipeline-dark.svg">
+  <img src="assets/diagrams/six-stage-io-pipeline.svg" alt="6-Stage DICOM I/O Pipeline Architecture">
+</picture>
 
 **Pipeline Components:**
 
 | Component | File | Description |
 |-----------|------|-------------|
-| `pipeline_coordinator` | `pipeline_coordinator.hpp` | Manages stage thread pools and job routing |
-| `pipeline_metrics` | `metrics/pipeline_metrics.hpp` | Atomic metrics for throughput monitoring |
-| `pipeline_adapter` | `pipeline_adapter.hpp` | Bridges pipeline with existing components |
+| `pipeline_coordinator` | `pipeline_coordinator.h` | Manages stage thread pools and job routing |
+| `pipeline_metrics` | `metrics/pipeline_metrics.h` | Atomic metrics for throughput monitoring |
+| `pipeline_adapter` | `pipeline_adapter.h` | Bridges pipeline with existing components |
 
 **Job Types:**
 
@@ -639,106 +560,16 @@ The 6-stage I/O pipeline provides high-throughput DICOM operation processing:
 
 ## Data Flow Architecture
 
-### Storage Flow (C-STORE)
+### Storage (C-STORE) and Query (C-FIND) Workflows
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                     C-STORE Data Flow                            │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│  Modality                                                        │
-│     │                                                            │
-│     │ C-STORE-RQ                                                 │
-│     ▼                                                            │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  1. PDU Decode                                               ││
-│  │     • Parse P-DATA-TF PDUs                                   ││
-│  │     • Reassemble DIMSE fragments                             ││
-│  └────────────────────────────┬────────────────────────────────┘│
-│                               ▼                                  │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  2. DIMSE Parse                                              ││
-│  │     • Parse Command Set                                      ││
-│  │     • Parse Data Set (image data)                            ││
-│  └────────────────────────────┬────────────────────────────────┘│
-│                               ▼                                  │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  3. Validation                                               ││
-│  │     • Verify SOP Class                                       ││
-│  │     • Check mandatory attributes                             ││
-│  │     • Validate Transfer Syntax                               ││
-│  └────────────────────────────┬────────────────────────────────┘│
-│                               ▼                                  │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  4. Duplicate Check                                          ││
-│  │     • Query index for SOP Instance UID                       ││
-│  │     • Handle duplicate policy (reject/replace)               ││
-│  └────────────────────────────┬────────────────────────────────┘│
-│                               ▼                                  │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  5. Storage                                                  ││
-│  │     • Write DICOM file to storage                            ││
-│  │     • Update index database                                  ││
-│  │     • (Atomic transaction)                                   ││
-│  └────────────────────────────┬────────────────────────────────┘│
-│                               ▼                                  │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  6. Response                                                 ││
-│  │     • Build C-STORE-RSP                                      ││
-│  │     • Status: Success (0x0000)                               ││
-│  │     • Send via PDU Encoder                                   ││
-│  └─────────────────────────────────────────────────────────────┘│
-│                               │                                  │
-│                               ▼                                  │
-│                           Modality                               │
-└─────────────────────────────────────────────────────────────────┘
-```
+Both hot paths combine zero-copy DIMSE/PDU framing (`#1366`) with SQLite optimizations (`#1368`):
+- **C-STORE**: Single-transaction `instance_archive` batches patient/study/series/instance inserts, uses per-connection `sqlite_statement_cache` LRU prepared statements (`SQLITE_STATIC` + RAII reset), and skips redundant `update_modalities_in_study` updates.
+- **C-FIND**: Bounded SQLite WAL read-only connection pool (`SQLITE_OPEN_READONLY | SQLITE_OPEN_URI | SQLITE_OPEN_NOMUTEX`) serves concurrent queries via `sqlite_statement_cache` without blocking the writer connection (`sqlite3_busy_timeout` configured).
 
-### Query Flow (C-FIND)
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                      C-FIND Data Flow                            │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│  Viewer                                                          │
-│     │                                                            │
-│     │ C-FIND-RQ (Query: PatientName=Doe*)                       │
-│     ▼                                                            │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  1. Parse Query                                              ││
-│  │     • Extract query level (PATIENT/STUDY/SERIES/IMAGE)      ││
-│  │     • Parse matching keys                                    ││
-│  │     • Parse return keys                                      ││
-│  └────────────────────────────┬────────────────────────────────┘│
-│                               ▼                                  │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  2. Build SQL Query                                          ││
-│  │     • Map DICOM attributes to database columns              ││
-│  │     • Handle wildcards (*, ?)                                ││
-│  │     • Apply range queries (dates)                            ││
-│  └────────────────────────────┬────────────────────────────────┘│
-│                               ▼                                  │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  3. Execute Query                                            ││
-│  │     • Run optimized SQL                                      ││
-│  │     • Apply limit (max matches)                              ││
-│  │     • Stream results                                         ││
-│  └────────────────────────────┬────────────────────────────────┘│
-│                               ▼                                  │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  4. Send Results                                             ││
-│  │     • For each match:                                        ││
-│  │         • Build C-FIND-RSP (Status: Pending)                ││
-│  │         • Include matching attributes                        ││
-│  │         • Send to viewer                                     ││
-│  │     • Final C-FIND-RSP (Status: Success)                    ││
-│  └─────────────────────────────────────────────────────────────┘│
-│                               │                                  │
-│                               ▼                                  │
-│                            Viewer                                │
-└─────────────────────────────────────────────────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/cstore-cfind-workflow-dark.svg">
+  <img src="assets/diagrams/cstore-cfind-workflow.svg" alt="C-STORE and C-FIND Workflows with SQLite WAL Read Pool and Statement LRU Cache">
+</picture>
 
 ---
 
@@ -888,7 +719,7 @@ namespace pacs::error_codes {
     // DICOM File Errors (-700 to -719)
     constexpr int file_not_found = pacs_base - 0;       // -700
     constexpr int invalid_dicom_file = pacs_base - 3;   // -703
-    // ... (see result.hpp for complete list)
+    // ... (see include/kcenon/pacs/core/result.h for complete list)
 
     constexpr int service_base = -800;
     // C-STORE service errors (-800 to -819)
@@ -1114,30 +945,24 @@ int main() {
 
 ## Ecosystem Dependencies
 
-pacs_system sits at **Tier 5** in the kcenon ecosystem, the highest-level application.
+pacs_system sits at **Tier 5** in the kcenon ecosystem and directly discovers all required
+Tier 0–4 dependencies (`common_system`, `container_system`, `thread_system`, `logger_system`,
+`network_system`) plus optional Tier 3 dependencies (`database_system` when
+`PACS_BUILD_STORAGE=ON`, `monitoring_system`).
 
-```mermaid
-graph TD
-    A[common_system] --> B[thread_system]
-    A --> C[container_system]
-    B --> D[logger_system]
-    B --> E[monitoring_system]
-    D --> F[database_system]
-    E --> F
-    F --> G[network_system]
-    G --> H[pacs_system]
-
-    style H fill:#f9f,stroke:#333,stroke-width:3px
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/ecosystem-self-dark.svg">
+  <img src="assets/diagrams/ecosystem-self.svg" alt="pacs_system ecosystem dependency graph">
+</picture>
 
 > **Ecosystem reference**:
-> [common_system](https://github.com/kcenon/common_system) — Tier 0: Result&lt;T&gt;, IExecutor
-> [container_system](https://github.com/kcenon/container_system) — Tier 1: DICOM data serialization
-> [thread_system](https://github.com/kcenon/thread_system) — Tier 1: Concurrency (via network_system)
-> [logger_system](https://github.com/kcenon/logger_system) — Tier 2: Logging (via network_system)
+> [common_system](https://github.com/kcenon/common_system) — Tier 0: Result&lt;T&gt;, IExecutor (required)
+> [container_system](https://github.com/kcenon/container_system) — Tier 1: DICOM data serialization (required)
+> [thread_system](https://github.com/kcenon/thread_system) — Tier 1: Concurrency & thread pools (required, directly discovered)
+> [logger_system](https://github.com/kcenon/logger_system) — Tier 2: Async logging & audit sinks (required, directly discovered)
 > [monitoring_system](https://github.com/kcenon/monitoring_system) — Tier 3: Observability (optional)
-> [network_system](https://github.com/kcenon/network_system) — Tier 4: TCP/TLS transport for DICOM
-> [database_system](https://github.com/kcenon/database_system) — Tier 3: Database abstraction (optional)
+> [database_system](https://github.com/kcenon/database_system) — Tier 3: Database query builder (optional, auto-detected when `PACS_BUILD_STORAGE=ON`)
+> [network_system](https://github.com/kcenon/network_system) — Tier 4: Zero-Asio TCP/TLS transport via `tcp_facade` (required)
 
 ---
 
