@@ -153,7 +153,7 @@ category: "QUAL"
 
 | # | 기준 | 결과 | 증거 |
 |---|------|------|------|
-| 1 | 모든 34개 VR 타입 구현 | ✅ 합격 | `vr_type.hpp`에 34개 값 enum |
+| 1 | 모든 34개 VR 타입 구현 | ✅ 합격 | `vr_type.h`에 34개 값 enum |
 | 2 | 콘텐츠에 대한 VR 유효성 검사 | ✅ 합격 | `vr_info.cpp` 유효성 검사 함수 |
 | 3 | VR별 길이 제약 조건 | ✅ 합격 | VR별 최대 길이 적용 |
 
@@ -510,7 +510,7 @@ category: "QUAL"
 | # | 기준 | 결과 | 증거 |
 |---|------|------|------|
 | 1 | 100개 이상 동시 Association | ✅ 합격 | 스레드 풀 아키텍처 |
-| 2 | 구성 가능한 최대 제한 | ✅ 합격 | `server_config.hpp` |
+| 2 | 구성 가능한 최대 제한 | ✅ 합격 | `server_config.h` |
 | 3 | 독립적인 상태 머신 | ✅ 합격 | 세션별 상태 |
 | 4 | 공정한 리소스 할당 | ✅ 합격 | 락프리 작업 큐 |
 
@@ -912,7 +912,7 @@ storage_root/
 | # | 기준 | 결과 | 증거 |
 |---|------|------|------|
 | 1 | 모든 실패 가능 연산이 Result<T> 반환 | ✅ 합격 | 일관된 API |
-| 2 | -800 ~ -899 범위의 오류 코드 | ✅ 합격 | `error_codes.hpp` |
+| 2 | -700 ~ -899 범위의 오류 코드 | ✅ 합격 | `result.h` |
 | 3 | 비동기 작업에 IExecutor | ✅ 합격 | 작업 제출 |
 
 **상태:** ✅ **검증 완료**
@@ -953,9 +953,9 @@ storage_root/
 
 | # | 기준 | 결과 | 증거 |
 |---|------|------|------|
-| 1 | SCP 기반으로 messaging_server | ✅ 합격 | `dicom_server.hpp` |
+| 1 | SCP 기반으로 messaging_server | ✅ 합격 | `dicom_server.h` |
 | 2 | SCU 기반으로 messaging_client | ✅ 합격 | SCU 구현 |
-| 3 | messaging_session 래퍼 | ✅ 합격 | `dicom_session.hpp` |
+| 3 | messaging_session 래퍼 | ✅ 합격 | `dicom_session.h` |
 | 4 | TLS 1.2+ 지원 | ✅ 합격 | `secure_dicom` 예제 |
 
 **상태:** ✅ **검증 완료**
@@ -1333,7 +1333,7 @@ storage_root/
 | 동시 연산 | >50 ops/s | 124 ops/s | ✅ 합격 |
 | 정상 종료 (활성 연결 5개) | <5,000 ms | 107 ms | ✅ 합격 |
 
-*상세 벤치마크 데이터는 [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md)를 참조하세요.*
+*상세 벤치마크 데이터는 [performance/BASELINE.kr.md](performance/BASELINE.kr.md) 및 [archive/PERFORMANCE_RESULTS.md](archive/PERFORMANCE_RESULTS.md)를 참조하세요.*
 
 **검증 방법:** 시뮬레이션된 DICOM 트래픽으로 부하 테스트
 
@@ -1606,8 +1606,8 @@ PACS 시스템은 전체 74개 SRS 요구사항에 대한 검증 상태입니다
 | SDS_TRACEABILITY.md | 설계 추적성 | [SDS_TRACEABILITY.md](SDS_TRACEABILITY.md) |
 | VERIFICATION_REPORT.kr.md | 설계 확인 | [VERIFICATION_REPORT.kr.md](VERIFICATION_REPORT.kr.md) |
 | PRD.md | 제품 요구사항 문서 | [PRD.md](PRD.md) |
-| PERFORMANCE_RESULTS.md | 스레드 마이그레이션 성능 | [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md) |
-| MIGRATION_COMPLETE.md | 스레드 시스템 마이그레이션 요약 | [MIGRATION_COMPLETE.md](MIGRATION_COMPLETE.md) |
+| PERFORMANCE_RESULTS.md | 스레드 마이그레이션 성능 | [archive/PERFORMANCE_RESULTS.md](archive/PERFORMANCE_RESULTS.md) |
+| MIGRATION_COMPLETE.md | 스레드 시스템 마이그레이션 요약 | [archive/MIGRATION_COMPLETE.md](archive/MIGRATION_COMPLETE.md) |
 
 ---
 

@@ -1,3 +1,5 @@
+> **Deprecated / Archived**: This point-in-time documentation review snapshot (2026-04-14) is archived. See [docs/README.md](../README.md) for current documentation.
+
 # Document Review Report — pacs_system
 
 **Generated**: 2026-04-14

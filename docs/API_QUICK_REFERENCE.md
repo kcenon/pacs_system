@@ -1,3 +1,13 @@
+---
+doc_id: "PAC-API-012"
+doc_title: "API Quick Reference"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "pacs_system"
+category: "API"
+---
+
 # API Quick Reference
 
 Cheat sheet for common pacs_system operations. For full details see the

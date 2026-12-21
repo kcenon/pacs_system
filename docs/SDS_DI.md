@@ -98,7 +98,7 @@ Where:
 
 **Traces to:** SRS-MAINT-005 (Modular Design)
 
-**File:** `include/pacs/di/service_interfaces.hpp`
+**File:** `include/kcenon/pacs/di/service_interfaces.h`
 
 The service_interfaces header provides type aliases and interface definitions for PACS services that can be injected through the DI container.
 
@@ -183,7 +183,7 @@ public:
 
 **Traces to:** SRS-MAINT-005 (Modular Design)
 
-**File:** `include/pacs/di/service_registration.hpp`
+**File:** `include/kcenon/pacs/di/service_registration.h`
 
 The service_registration header provides functions for registering PACS services with the `kcenon::common::di::service_container`.
 
@@ -281,7 +281,7 @@ template<typename TLogger>
 #### 3.1.4 Usage Example
 
 ```cpp
-#include <pacs/di/service_registration.hpp>
+#include <kcenon/pacs/di/service_registration.h>
 
 // Create container with default services
 auto container = pacs::di::create_container();
@@ -315,7 +315,7 @@ auto custom_container = pacs::di::create_container(config);
 
 **Traces to:** SRS-INT-005 (logger_system Integration)
 
-**File:** `include/pacs/di/ilogger.hpp`
+**File:** `include/kcenon/pacs/di/ilogger.h`
 
 The logger interface provides a standardized logging API that can be injected into PACS services, enabling testable code through mock implementations.
 
@@ -455,7 +455,7 @@ public:
 
 **Traces to:** SRS-MAINT-001 (Code Coverage)
 
-**File:** `include/pacs/di/test_support.hpp`
+**File:** `include/kcenon/pacs/di/test_support.h`
 
 The test_support header provides mock implementations and utilities for unit testing code that depends on PACS services.
 
@@ -589,7 +589,7 @@ void register_mock_network(
 #### 5.1.5 Usage Example
 
 ```cpp
-#include <pacs/di/test_support.hpp>
+#include <kcenon/pacs/di/test_support.h>
 #include <gtest/gtest.h>
 
 TEST(StorageServiceTest, StoreDataset) {
@@ -861,10 +861,10 @@ TEST(NetworkServiceTest, ConnectionFailure) {
 
 | Design ID | Component | Header File | Source File |
 |-----------|-----------|-------------|-------------|
-| DES-DI-001 | service_interfaces | `include/pacs/di/service_interfaces.hpp` | (header-only) |
-| DES-DI-002 | service_registration | `include/pacs/di/service_registration.hpp` | (header-only) |
-| DES-DI-003 | ilogger | `include/pacs/di/ilogger.hpp` | (header-only) |
-| DES-DI-004 | test_support | `include/pacs/di/test_support.hpp` | (header-only) |
+| DES-DI-001 | service_interfaces | `include/kcenon/pacs/di/service_interfaces.h` | (header-only) |
+| DES-DI-002 | service_registration | `include/kcenon/pacs/di/service_registration.h` | (header-only) |
+| DES-DI-003 | ilogger | `include/kcenon/pacs/di/ilogger.h` | (header-only) |
+| DES-DI-004 | test_support | `include/kcenon/pacs/di/test_support.h` | (header-only) |
 
 ### 8.3 Design to Test
 

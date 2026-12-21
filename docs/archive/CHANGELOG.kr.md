@@ -3,10 +3,12 @@ doc_id: "PAC-PROJ-001"
 doc_title: "변경 이력 - PACS System"
 doc_version: "1.0.0"
 doc_date: "2026-04-04"
-doc_status: "Released"
+doc_status: "Deprecated"
 project: "pacs_system"
 category: "PROJ"
 ---
+
+> **Deprecated / Archived**: 루트 [CHANGELOG.md](../../CHANGELOG.md)로 대체되어 아카이브되었습니다.
 
 # 변경 이력 - PACS System
 

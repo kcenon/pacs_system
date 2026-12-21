@@ -3,10 +3,12 @@ doc_id: "PAC-MIGR-003"
 doc_title: "Thread Pool Migration Guide"
 doc_version: "1.0.0"
 doc_date: "2026-04-04"
-doc_status: "Released"
+doc_status: "Deprecated"
 project: "pacs_system"
 category: "MIGR"
 ---
+
+> **Deprecated / Archived**: Historical migration guide preserved for reference. See [ARCHITECTURE.md](../ARCHITECTURE.md) for current threading design.
 
 # Thread Pool Migration Guide
 

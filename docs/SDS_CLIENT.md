@@ -143,7 +143,7 @@ Where:
 **Traces to:** FR-10.1 (Job Management)
 
 **Files:**
-- `include/pacs/client/job_manager.hpp`
+- `include/kcenon/pacs/client/job_manager.h`
 - `src/client/job_manager.cpp`
 
 The `job_manager` class provides centralized management of asynchronous DICOM operations with a priority queue, worker thread pool, and progress tracking. It supports multiple job types (retrieve, store, query, sync, prefetch) with configurable concurrency and automatic retry.
@@ -277,7 +277,7 @@ private:
 **Traces to:** FR-10.2 (Routing Manager)
 
 **Files:**
-- `include/pacs/client/routing_manager.hpp`
+- `include/kcenon/pacs/client/routing_manager.h`
 - `src/client/routing_manager.cpp`
 
 The `routing_manager` class provides rule-based automatic forwarding of DICOM images to configured destinations. Rules support wildcard pattern matching on DICOM fields with priority-based evaluation.
@@ -385,7 +385,7 @@ private:
 **Traces to:** FR-10.3 (Sync Manager)
 
 **Files:**
-- `include/pacs/client/sync_manager.hpp`
+- `include/kcenon/pacs/client/sync_manager.h`
 - `src/client/sync_manager.cpp`
 
 The `sync_manager` class provides bidirectional synchronization of DICOM data between local PACS and remote nodes with conflict detection, resolution strategies, and scheduled sync support.
@@ -474,7 +474,7 @@ private:
 **Traces to:** FR-10.5 (Prefetch Manager)
 
 **Files:**
-- `include/pacs/client/prefetch_manager.hpp`
+- `include/kcenon/pacs/client/prefetch_manager.h`
 - `src/client/prefetch_manager.cpp`
 
 The `prefetch_manager` class proactively loads DICOM data based on worklist entries, scheduled exams, or prior study rules. It integrates with the worklist service for continuous monitoring and supports cron-based scheduled prefetching.
@@ -562,7 +562,7 @@ private:
 **Traces to:** FR-10.4 (Remote Node Manager)
 
 **Files:**
-- `include/pacs/client/remote_node_manager.hpp`
+- `include/kcenon/pacs/client/remote_node_manager.h`
 - `src/client/remote_node_manager.cpp`
 
 The `remote_node_manager` class provides centralized management of remote PACS node connections with health monitoring, connection pooling, and status change notifications.
@@ -772,11 +772,11 @@ private:
 
 | DES ID | Design Element | Header File | Source File |
 |--------|---------------|-------------|-------------|
-| DES-CLI-001 | `job_manager` | `include/pacs/client/job_manager.hpp` | `src/client/job_manager.cpp` |
-| DES-CLI-002 | `routing_manager` | `include/pacs/client/routing_manager.hpp` | `src/client/routing_manager.cpp` |
-| DES-CLI-003 | `sync_manager` | `include/pacs/client/sync_manager.hpp` | `src/client/sync_manager.cpp` |
-| DES-CLI-004 | `prefetch_manager` | `include/pacs/client/prefetch_manager.hpp` | `src/client/prefetch_manager.cpp` |
-| DES-CLI-005 | `remote_node_manager` | `include/pacs/client/remote_node_manager.hpp` | `src/client/remote_node_manager.cpp` |
+| DES-CLI-001 | `job_manager` | `include/kcenon/pacs/client/job_manager.h` | `src/client/job_manager.cpp` |
+| DES-CLI-002 | `routing_manager` | `include/kcenon/pacs/client/routing_manager.h` | `src/client/routing_manager.cpp` |
+| DES-CLI-003 | `sync_manager` | `include/kcenon/pacs/client/sync_manager.h` | `src/client/sync_manager.cpp` |
+| DES-CLI-004 | `prefetch_manager` | `include/kcenon/pacs/client/prefetch_manager.h` | `src/client/prefetch_manager.cpp` |
+| DES-CLI-005 | `remote_node_manager` | `include/kcenon/pacs/client/remote_node_manager.h` | `src/client/remote_node_manager.cpp` |
 
 ### 9.3 Design to Test
 

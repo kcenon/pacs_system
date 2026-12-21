@@ -231,7 +231,7 @@ private:
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/rest_server.hpp` | Public interface declaration |
+| `include/kcenon/pacs/web/rest_server.h` | Public interface declaration |
 | `src/web/rest_server.cpp` | Server implementation, endpoint registration |
 
 ---
@@ -293,7 +293,7 @@ struct rest_config {
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/rest_config.hpp` | Configuration structure (header-only) |
+| `include/kcenon/pacs/web/rest_config.h` | Configuration structure (header-only) |
 
 ---
 
@@ -347,7 +347,7 @@ std::string make_success_json(const std::string& message);
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/rest_types.hpp` | Type definitions and utilities (header-only) |
+| `include/kcenon/pacs/web/rest_types.h` | Type definitions and utilities (header-only) |
 
 ---
 
@@ -402,7 +402,7 @@ Response:
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/patient_endpoints.hpp` | Endpoint registration function |
+| `include/kcenon/pacs/web/endpoints/patient_endpoints.h` | Endpoint registration function |
 | `src/web/endpoints/patient_endpoints.cpp` | Endpoint implementation |
 
 ---
@@ -439,7 +439,7 @@ RESTful endpoints for study record management.
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/study_endpoints.hpp` | Endpoint registration |
+| `include/kcenon/pacs/web/endpoints/study_endpoints.h` | Endpoint registration |
 | `src/web/endpoints/study_endpoints.cpp` | Implementation |
 
 ---
@@ -480,7 +480,7 @@ RESTful endpoints for series record management.
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/series_endpoints.hpp` | Endpoint registration |
+| `include/kcenon/pacs/web/endpoints/series_endpoints.h` | Endpoint registration |
 | `src/web/endpoints/series_endpoints.cpp` | Implementation |
 
 ---
@@ -590,7 +590,7 @@ Implementation of DICOMweb standard services (WADO-RS, STOW-RS, QIDO-RS) as defi
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/dicomweb_endpoints.hpp` | DICOMweb endpoint registration |
+| `include/kcenon/pacs/web/endpoints/dicomweb_endpoints.h` | DICOMweb endpoint registration |
 | `src/web/endpoints/dicomweb_endpoints.cpp` | Complete DICOMweb implementation |
 
 ---
@@ -658,7 +658,7 @@ RESTful endpoints for Modality Worklist (MWL) management.
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/worklist_endpoints.hpp` | Endpoint registration |
+| `include/kcenon/pacs/web/endpoints/worklist_endpoints.h` | Endpoint registration |
 | `src/web/endpoints/worklist_endpoints.cpp` | Full CRUD implementation |
 
 ---
@@ -716,7 +716,7 @@ RESTful endpoints for audit log access and export.
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/audit_endpoints.hpp` | Endpoint registration |
+| `include/kcenon/pacs/web/endpoints/audit_endpoints.h` | Endpoint registration |
 | `src/web/endpoints/audit_endpoints.cpp` | Query and export implementation |
 
 ---
@@ -764,7 +764,7 @@ Supported roles:
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/security_endpoints.hpp` | Endpoint registration |
+| `include/kcenon/pacs/web/endpoints/security_endpoints.h` | Endpoint registration |
 | `src/web/endpoints/security_endpoints.cpp` | User/role management |
 
 ---
@@ -828,7 +828,7 @@ RESTful endpoints for system health, metrics, and configuration.
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/system_endpoints.hpp` | Endpoint registration + utilities |
+| `include/kcenon/pacs/web/endpoints/system_endpoints.h` | Endpoint registration + utilities |
 | `src/web/endpoints/system_endpoints.cpp` | Health, info, metrics implementation |
 
 ---
@@ -879,7 +879,7 @@ RESTful endpoints for monitoring and managing active DICOM associations.
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/association_endpoints.hpp` | Endpoint registration |
+| `include/kcenon/pacs/web/endpoints/association_endpoints.h` | Endpoint registration |
 | `src/web/endpoints/association_endpoints.cpp` | Placeholder implementation |
 
 ---
@@ -925,7 +925,7 @@ REST API for creating, retrieving, updating, and deleting annotations on DICOM i
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/annotation_endpoints.hpp` | Endpoint declarations |
+| `include/kcenon/pacs/web/endpoints/annotation_endpoints.h` | Endpoint declarations |
 | `src/web/endpoints/annotation_endpoints.cpp` | Route handlers |
 
 ---
@@ -981,7 +981,7 @@ again. A stop ends a running store, sync or prefetch job at the next object or s
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/jobs_endpoints.hpp` | Endpoint declarations |
+| `include/kcenon/pacs/web/endpoints/jobs_endpoints.h` | Endpoint declarations |
 | `src/web/endpoints/jobs_endpoints.cpp` | Route handlers and WebSocket support |
 
 ---
@@ -1014,7 +1014,7 @@ Manage key images (clinically significant images marked by radiologists) on DICO
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/key_image_endpoints.hpp` | Endpoint declarations |
+| `include/kcenon/pacs/web/endpoints/key_image_endpoints.h` | Endpoint declarations |
 | `src/web/endpoints/key_image_endpoints.cpp` | Route handlers |
 
 ---
@@ -1048,7 +1048,7 @@ REST API for managing image measurements (distances, areas, volumes) on DICOM in
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/measurement_endpoints.hpp` | Endpoint declarations |
+| `include/kcenon/pacs/web/endpoints/measurement_endpoints.h` | Endpoint declarations |
 | `src/web/endpoints/measurement_endpoints.cpp` | Route handlers |
 
 ---
@@ -1083,7 +1083,7 @@ Selective metadata retrieval endpoints optimized for viewer performance. Provide
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/metadata_endpoints.hpp` | Endpoint declarations |
+| `include/kcenon/pacs/web/endpoints/metadata_endpoints.h` | Endpoint declarations |
 | `src/web/endpoints/metadata_endpoints.cpp` | Route handlers |
 
 ---
@@ -1138,7 +1138,7 @@ Requires `PACS_WITH_DATABASE_SYSTEM` preprocessor flag.
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/metrics_endpoints.hpp` | Endpoint declarations |
+| `include/kcenon/pacs/web/endpoints/metrics_endpoints.h` | Endpoint declarations |
 | `src/web/endpoints/metrics_endpoints.cpp` | Route handlers |
 
 ---
@@ -1176,7 +1176,7 @@ Complete remote PACS node management API supporting CRUD operations, connectivit
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/remote_nodes_endpoints.hpp` | Endpoint declarations |
+| `include/kcenon/pacs/web/endpoints/remote_nodes_endpoints.h` | Endpoint declarations |
 | `src/web/endpoints/remote_nodes_endpoints.cpp` | Route handlers |
 
 ---
@@ -1216,7 +1216,7 @@ Comprehensive routing rule management API supporting CRUD operations, rule reord
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/routing_endpoints.hpp` | Endpoint declarations |
+| `include/kcenon/pacs/web/endpoints/routing_endpoints.h` | Endpoint declarations |
 | `src/web/endpoints/routing_endpoints.cpp` | Route handlers |
 
 ---
@@ -1259,7 +1259,7 @@ Thumbnail generation and management API for DICOM viewer optimization. Supports 
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/thumbnail_endpoints.hpp` | Endpoint declarations |
+| `include/kcenon/pacs/web/endpoints/thumbnail_endpoints.h` | Endpoint declarations |
 | `src/web/endpoints/thumbnail_endpoints.cpp` | Route handlers |
 
 ---
@@ -1301,7 +1301,7 @@ Viewer state persistence API enabling save/restore of viewport state, window/lev
 
 | File | Description |
 |------|-------------|
-| `include/pacs/web/endpoints/viewer_state_endpoints.hpp` | Endpoint declarations |
+| `include/kcenon/pacs/web/endpoints/viewer_state_endpoints.h` | Endpoint declarations |
 | `src/web/endpoints/viewer_state_endpoints.cpp` | Route handlers |
 
 ---
@@ -1484,28 +1484,28 @@ config.cors_allowed_headers = "Content-Type, Authorization";
 
 | DES ID | Header File | Source File | Test File |
 |--------|-------------|-------------|-----------|
-| DES-WEB-001 | `include/pacs/web/rest_server.hpp` | `src/web/rest_server.cpp` | `tests/web/rest_server_test.cpp` |
-| DES-WEB-002 | `include/pacs/web/rest_config.hpp` | (header-only) | - |
-| DES-WEB-003 | `include/pacs/web/rest_types.hpp` | (header-only) | - |
-| DES-WEB-004 | `include/pacs/web/endpoints/patient_endpoints.hpp` | `src/web/endpoints/patient_endpoints.cpp` | `tests/web/patient_study_endpoints_test.cpp` |
-| DES-WEB-005 | `include/pacs/web/endpoints/study_endpoints.hpp` | `src/web/endpoints/study_endpoints.cpp` | `tests/web/patient_study_endpoints_test.cpp` |
-| DES-WEB-006 | `include/pacs/web/endpoints/series_endpoints.hpp` | `src/web/endpoints/series_endpoints.cpp` | - |
-| DES-WEB-007 | `include/pacs/web/endpoints/dicomweb_endpoints.hpp` | `src/web/endpoints/dicomweb_endpoints.cpp` | `tests/web/dicomweb_endpoints_test.cpp` |
-| DES-WEB-008 | `include/pacs/web/endpoints/worklist_endpoints.hpp` | `src/web/endpoints/worklist_endpoints.cpp` | `tests/web/worklist_audit_endpoints_test.cpp` |
-| DES-WEB-009 | `include/pacs/web/endpoints/audit_endpoints.hpp` | `src/web/endpoints/audit_endpoints.cpp` | `tests/web/worklist_audit_endpoints_test.cpp` |
-| DES-WEB-010 | `include/pacs/web/endpoints/security_endpoints.hpp` | `src/web/endpoints/security_endpoints.cpp` | - |
-| DES-WEB-011 | `include/pacs/web/endpoints/system_endpoints.hpp` | `src/web/endpoints/system_endpoints.cpp` | `tests/web/system_endpoints_test.cpp` |
-| DES-WEB-012 | `include/pacs/web/endpoints/association_endpoints.hpp` | `src/web/endpoints/association_endpoints.cpp` | - |
-| DES-WEB-013 | `include/pacs/web/endpoints/annotation_endpoints.hpp` | `src/web/endpoints/annotation_endpoints.cpp` | - |
-| DES-WEB-014 | `include/pacs/web/endpoints/jobs_endpoints.hpp` | `src/web/endpoints/jobs_endpoints.cpp` | - |
-| DES-WEB-015 | `include/pacs/web/endpoints/key_image_endpoints.hpp` | `src/web/endpoints/key_image_endpoints.cpp` | - |
-| DES-WEB-016 | `include/pacs/web/endpoints/measurement_endpoints.hpp` | `src/web/endpoints/measurement_endpoints.cpp` | - |
-| DES-WEB-017 | `include/pacs/web/endpoints/metadata_endpoints.hpp` | `src/web/endpoints/metadata_endpoints.cpp` | - |
-| DES-WEB-018 | `include/pacs/web/endpoints/metrics_endpoints.hpp` | `src/web/endpoints/metrics_endpoints.cpp` | - |
-| DES-WEB-019 | `include/pacs/web/endpoints/remote_nodes_endpoints.hpp` | `src/web/endpoints/remote_nodes_endpoints.cpp` | - |
-| DES-WEB-020 | `include/pacs/web/endpoints/routing_endpoints.hpp` | `src/web/endpoints/routing_endpoints.cpp` | - |
-| DES-WEB-021 | `include/pacs/web/endpoints/thumbnail_endpoints.hpp` | `src/web/endpoints/thumbnail_endpoints.cpp` | - |
-| DES-WEB-022 | `include/pacs/web/endpoints/viewer_state_endpoints.hpp` | `src/web/endpoints/viewer_state_endpoints.cpp` | - |
+| DES-WEB-001 | `include/kcenon/pacs/web/rest_server.h` | `src/web/rest_server.cpp` | `tests/web/rest_server_test.cpp` |
+| DES-WEB-002 | `include/kcenon/pacs/web/rest_config.h` | (header-only) | - |
+| DES-WEB-003 | `include/kcenon/pacs/web/rest_types.h` | (header-only) | - |
+| DES-WEB-004 | `include/kcenon/pacs/web/endpoints/patient_endpoints.h` | `src/web/endpoints/patient_endpoints.cpp` | `tests/web/patient_study_endpoints_test.cpp` |
+| DES-WEB-005 | `include/kcenon/pacs/web/endpoints/study_endpoints.h` | `src/web/endpoints/study_endpoints.cpp` | `tests/web/patient_study_endpoints_test.cpp` |
+| DES-WEB-006 | `include/kcenon/pacs/web/endpoints/series_endpoints.h` | `src/web/endpoints/series_endpoints.cpp` | - |
+| DES-WEB-007 | `include/kcenon/pacs/web/endpoints/dicomweb_endpoints.h` | `src/web/endpoints/dicomweb_endpoints.cpp` | `tests/web/dicomweb_endpoints_test.cpp` |
+| DES-WEB-008 | `include/kcenon/pacs/web/endpoints/worklist_endpoints.h` | `src/web/endpoints/worklist_endpoints.cpp` | `tests/web/worklist_audit_endpoints_test.cpp` |
+| DES-WEB-009 | `include/kcenon/pacs/web/endpoints/audit_endpoints.h` | `src/web/endpoints/audit_endpoints.cpp` | `tests/web/worklist_audit_endpoints_test.cpp` |
+| DES-WEB-010 | `include/kcenon/pacs/web/endpoints/security_endpoints.h` | `src/web/endpoints/security_endpoints.cpp` | - |
+| DES-WEB-011 | `include/kcenon/pacs/web/endpoints/system_endpoints.h` | `src/web/endpoints/system_endpoints.cpp` | `tests/web/system_endpoints_test.cpp` |
+| DES-WEB-012 | `include/kcenon/pacs/web/endpoints/association_endpoints.h` | `src/web/endpoints/association_endpoints.cpp` | - |
+| DES-WEB-013 | `include/kcenon/pacs/web/endpoints/annotation_endpoints.h` | `src/web/endpoints/annotation_endpoints.cpp` | - |
+| DES-WEB-014 | `include/kcenon/pacs/web/endpoints/jobs_endpoints.h` | `src/web/endpoints/jobs_endpoints.cpp` | - |
+| DES-WEB-015 | `include/kcenon/pacs/web/endpoints/key_image_endpoints.h` | `src/web/endpoints/key_image_endpoints.cpp` | - |
+| DES-WEB-016 | `include/kcenon/pacs/web/endpoints/measurement_endpoints.h` | `src/web/endpoints/measurement_endpoints.cpp` | - |
+| DES-WEB-017 | `include/kcenon/pacs/web/endpoints/metadata_endpoints.h` | `src/web/endpoints/metadata_endpoints.cpp` | - |
+| DES-WEB-018 | `include/kcenon/pacs/web/endpoints/metrics_endpoints.h` | `src/web/endpoints/metrics_endpoints.cpp` | - |
+| DES-WEB-019 | `include/kcenon/pacs/web/endpoints/remote_nodes_endpoints.h` | `src/web/endpoints/remote_nodes_endpoints.cpp` | - |
+| DES-WEB-020 | `include/kcenon/pacs/web/endpoints/routing_endpoints.h` | `src/web/endpoints/routing_endpoints.cpp` | - |
+| DES-WEB-021 | `include/kcenon/pacs/web/endpoints/thumbnail_endpoints.h` | `src/web/endpoints/thumbnail_endpoints.cpp` | - |
+| DES-WEB-022 | `include/kcenon/pacs/web/endpoints/viewer_state_endpoints.h` | `src/web/endpoints/viewer_state_endpoints.cpp` | - |
 
 ---
 

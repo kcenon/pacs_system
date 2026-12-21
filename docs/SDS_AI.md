@@ -97,7 +97,7 @@ Where:
 **Traces to:** SRS-AI-001 (AI Service Integration), FR-9.1 (AI Service Integration)
 
 **Files:**
-- `include/pacs/ai/ai_service_connector.hpp`
+- `include/kcenon/pacs/ai/ai_service_connector.h`
 - `src/ai/ai_service_connector.cpp`
 
 The `ai_service_connector` class provides a unified interface for interacting with external AI inference services, including sending DICOM studies for AI processing, tracking inference job status, and managing active jobs.
@@ -376,7 +376,7 @@ private:
 **Traces to:** SRS-AI-001 (AI Service Integration), FR-9.1 (AI Service Integration)
 
 **Files:**
-- `include/pacs/ai/ai_result_handler.hpp`
+- `include/kcenon/pacs/ai/ai_result_handler.h`
 - `src/ai/ai_result_handler.cpp`
 
 The `ai_result_handler` class manages the reception, validation, and storage of AI inference outputs, including Structured Reports (SR), Segmentation objects (SEG), and Presentation States (PR).
@@ -899,8 +899,8 @@ private:
 
 | Design ID | Class/Component | Header File | Source File |
 |-----------|-----------------|-------------|-------------|
-| DES-AI-001 | `ai_service_connector` | `include/pacs/ai/ai_service_connector.hpp` | `src/ai/ai_service_connector.cpp` |
-| DES-AI-002 | `ai_result_handler` | `include/pacs/ai/ai_result_handler.hpp` | `src/ai/ai_result_handler.cpp` |
+| DES-AI-001 | `ai_service_connector` | `include/kcenon/pacs/ai/ai_service_connector.h` | `src/ai/ai_service_connector.cpp` |
+| DES-AI-002 | `ai_result_handler` | `include/kcenon/pacs/ai/ai_result_handler.h` | `src/ai/ai_result_handler.cpp` |
 
 ### 6.3 Design to Test
 

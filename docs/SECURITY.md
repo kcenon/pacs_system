@@ -1,8 +1,8 @@
 ---
 doc_id: "PAC-SECU-002"
 doc_title: "Security Module Documentation"
-doc_version: "0.1.1.0"
-doc_date: "2026-04-04"
+doc_version: "0.1.2"
+doc_date: "2026-12-21"
 doc_status: "Released"
 project: "pacs_system"
 category: "SECU"
@@ -26,6 +26,7 @@ category: "SECU"
 - [DICOM Integration](#dicom-integration)
 - [AE Title Authentication](#ae-title-authentication)
 - [Audit Logging](#audit-logging)
+- [TLS Transport and Zero-Downtime Rotation](#tls-transport-and-zero-downtime-rotation)
 - [REST API Authentication](#rest-api-authentication)
 - [Configuration](#configuration)
 
@@ -162,14 +163,28 @@ acm->set_audit_callback(
     });
 ```
 
+## TLS Transport and Zero-Downtime Rotation
+
+DICOM network transport security is configured via `kcenon::pacs::network::tls_config`
+(`include/kcenon/pacs/network/tls_config.h`), supporting TLS 1.2 (`standard_tls12`) and
+TLS 1.3 (`messaging_tls13`) per DICOM PS3.15 and BCP 195 (`non_downgrading=true`):
+
+- **Server creation**: When `server_config::tls.enabled == true`, `dicom_server_v2::start()`
+  calls `detail::make_tls_server()`, which constructs a `tls_policy_config` and delegates
+  to `kcenon::network::facade::tcp_facade::create_server_secure()`.
+- **Zero-downtime certificate rotation**: `dicom_server_v2::reload_tls(const tls_config& new_tls)`
+  delegates to `detail::reload_tls_server()` (`include/kcenon/pacs/network/detail/tls_server.h`)
+  and `i_protocol_server::reload_tls()`, performing off-mutex `SSL_CTX` construction and an
+  atomic context swap while existing associations stay connected. Runtime mutation of
+  `verify_peer` during reload is rejected; new handshakes present the rotated certificate.
+
 ## REST API Authentication
 
-Currently, the system supports token-based authentication (integrated via header for MVP).
-
-*   **Header**: `X-User-ID`
-*   **Format**: `X-User-ID: <username>`
-
-> **Note**: In a future release, this will be replaced by JWT (JSON Web Tokens) or OIDC integration.
+REST endpoints and DICOMweb routes under `rest_server` are guarded by OAuth 2.0 / JWT
+validation (`include/kcenon/pacs/web/auth/oauth2_middleware.h`, `jwks_provider.h`,
+`jwt_validator.h`) requiring bearer scopes `pacs.read`, `pacs.write`, or `pacs.admin`.
+When OAuth 2.0 middleware is enabled, legacy `X-User-ID` headers are ignored; `pacs_server`
+refuses `--http-rest-api` unless OAuth 2.0 is configured.
 
 ## Anonymization Cryptography
 

@@ -13,18 +13,14 @@ Status: active (ongoing development toward v1.0) | Latest release: [v0.1.0](http
 
 ## Overview
 
-A C++20 PACS (Picture Archiving and Communication System) built on the kcenon ecosystem. The
-DICOM data model, encodings, network protocol, and services are implemented in this repository;
-there is no DCMTK or GDCM dependency. DCMTK appears only as a test peer in the
-[DCMTK interoperability workflow](.github/workflows/dcmtk-interop.yml).
+A C++20 PACS (Picture Archiving and Communication System) built on the kcenon ecosystem, implementing the DICOM data model, encodings, network protocol, and services without DCMTK or GDCM dependencies (DCMTK is used only as a test peer in [dcmtk-interop.yml](.github/workflows/dcmtk-interop.yml)).
 
 ## Features
 
-- **DICOM services**: Storage, Query/Retrieve, Modality Worklist, MPPS, Storage Commitment, and Print Management SCP/SCU; DICOMweb (WADO-RS, STOW-RS, QIDO-RS) on a Crow REST server
-- **Modular libraries**: core, encoding, network, services, storage, and security, plus optional AI, monitoring, workflow, web, and integration components that link separately
-- **Building blocks**: thread pools and queues from thread_system, TCP/TLS transport from network_system, and SIMD code paths for byte swapping, RLE, photometric conversion, and window/level (`include/kcenon/pacs/encoding/simd/`)
-- **Quality checks**: CI/CD with [sanitizers](.github/workflows/sanitizers.yml), [static analysis](.github/workflows/static-analysis.yml), and [fuzzing](.github/workflows/fuzzing.yml)
-- **Platforms**: CI builds on Ubuntu (GCC and Clang), macOS, and Windows (MSVC) and runs CTest on each ([ci.yml](.github/workflows/ci.yml))
+- **DICOM services**: Storage, Query/Retrieve, Worklist, MPPS, Storage Commitment, Print SCP/SCU; DICOMweb (WADO-RS, STOW-RS, QIDO-RS) on Crow
+- **Modular libraries**: 6 required (`core`, `encoding`, `network`, `client`, `services`, `security`) and 7 optional (`storage`, `ai`, `monitoring`, `workflow`, `web`, `integration`, `ihe_xds`) targets plus `pacs_system::pacs_system`
+- **Building blocks**: thread pools from thread_system, Zero-Asio `tcp_facade` transport from network_system, SIMD paths (`include/kcenon/pacs/encoding/simd/`)
+- **Quality & Platforms**: CI with [sanitizers](.github/workflows/sanitizers.yml), [static analysis](.github/workflows/static-analysis.yml), and [fuzzing](.github/workflows/fuzzing.yml) on Ubuntu (GCC/Clang), macOS, and Windows (MSVC) ([ci.yml](.github/workflows/ci.yml))
 
 ## Table of Contents
 
@@ -48,15 +44,7 @@ there is no DCMTK or GDCM dependency. DCMTK appears only as a test peer in the
 **Planned Milestone**: v1.0 — unreleased API contract; no v1.0.0 tag, GitHub release, or registry version exists yet (gated by [#1095](https://github.com/kcenon/pacs_system/issues/1095) and [#1164](https://github.com/kcenon/pacs_system/issues/1164))
 **Project Phase**: the components listed for Phases 1-4 below are in the `v0.1.0` tag; later work on the default branch (for example the IHE XDS.b actors, the `include/kcenon/pacs/` header layout, and the `pacs_system::pacs_system` CMake contract) is unreleased
 
-The planned v1.0 contract covers the public header surface under `include/kcenon/pacs/`, the
-`pacs_system::pacs_system` aggregate CMake target, and the documented Doxygen API. It is frozen for
-review, not released: it ships only after the #1095 readiness checklist closes and every Tier 0-4
-ecosystem dependency publishes v1.0 (#1164). See the [header inventory](docs/v1.0-api-surface.md),
-the [planned exception/`Result<T>` contract](docs/v1.0-throw-policy.md), the
-[pre-freeze deprecation audit](docs/v1.0-deprecation-inventory.md), and the
-[0.x → 1.0 Migration Guide](docs/migration/0.x-to-1.0.md). The [CHANGELOG](CHANGELOG.md) records the
-change set under `[Unreleased]`, including the `samples/` → `examples/` and `examples/` → `tools/`
-relocation (#1139) and the CMake contract (#1158), and gets no v1.0.0 section until v1.0.0 is tagged.
+The planned v1.0 contract (`include/kcenon/pacs/`, `pacs_system::pacs_system`, Doxygen API) is frozen for review and ships after [#1095](https://github.com/kcenon/pacs_system/issues/1095) and Tier 0–4 v1.0 releases ([#1164](https://github.com/kcenon/pacs_system/issues/1164)). See [header inventory](docs/v1.0-api-surface.md), [throw policy](docs/v1.0-throw-policy.md), [deprecation audit](docs/v1.0-deprecation-inventory.md), [0.x → 1.0 Migration Guide](docs/migration/0.x-to-1.0.md), and [CHANGELOG](CHANGELOG.md) (`[Unreleased]`, including [#1139](https://github.com/kcenon/pacs_system/issues/1139) and [#1158](https://github.com/kcenon/pacs_system/issues/1158)).
 
 | Phase | Scope | In `v0.1.0` |
 |-------|-------|-------------|
@@ -201,13 +189,14 @@ MPPS, `pacs_server`). Every tool and option: [CLI Reference](docs/CLI_REFERENCE.
 
 Downstream consumers: [dicom_viewer](https://github.com/kcenon/dicom_viewer) (required) and [pacs_bridge](https://github.com/kcenon/pacs_bridge) (integrated mode); interop-tested with [dcmtk-docker](https://github.com/kcenon/dcmtk-docker). See [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md), [kcenon Ecosystem Overview](https://github.com/kcenon/common_system/blob/main/docs/ECOSYSTEM_OVERVIEW.md), [Architecture](docs/ARCHITECTURE.md#ecosystem-dependencies), and the [IEC 62304 SOUP register](docs/SOUP.md).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagrams/ecosystem-self-dark.svg">
+  <img src="docs/assets/diagrams/ecosystem-self.svg" alt="pacs_system position in the kcenon ecosystem">
+</picture>
+
 ## Architecture
 
-The [layer diagram](docs/ARCHITECTURE.md#layer-overview) runs from the REST/DICOMweb, AI, and
-workflow front ends through IHE actors, DICOM services, network and security, and core/encoding to
-the kcenon ecosystem libraries. The C++20 module `kcenon.pacs` under `src/modules/` re-exports the header
-API; the [C++20 Modules workflow](.github/workflows/modules.yml) builds it with Clang 18 and CMake 3.31 on
-Ubuntu 24.04 and runs `module_example` ([status and the 15 partitions](docs/ARCHITECTURE.md#c20-module-architecture)).
+The [layer diagram](docs/ARCHITECTURE.md#layer-overview) spans REST/DICOMweb, AI, workflow, IHE actors, DICOM services, network (`tcp_facade`, `reload_tls`), security, and core/encoding. Module `kcenon.pacs` (`src/modules/`, 15 partitions) is built with Clang 18 and CMake 3.31 in [modules.yml](.github/workflows/modules.yml) ([details](docs/ARCHITECTURE.md#c20-module-architecture)).
 
 ## Project Structure
 
@@ -230,8 +219,7 @@ file, line, and test counts are in [Code Statistics](#code-statistics), checked 
 
 ## Performance
 
-[Benchmarks](docs/BENCHMARKS.md) lists the suites, targets, run commands, and recorded results with
-their environment, date, command, and result file; [Migration Complete](docs/MIGRATION_COMPLETE.md) summarizes the thread system migration.
+[Benchmarks](docs/BENCHMARKS.md) lists the suites, targets, and run commands; [Performance Baseline](docs/performance/BASELINE.md) consolidates the `2026-12-20` (`#1366`–`#1368`) baseline measurements.
 
 ## Documentation
 
@@ -259,15 +247,15 @@ or when the copy in `README.kr.md` differs.
 |--------|-------|
 | **Header Files** | 307 files |
 | **Source Files** | 228 files |
-| **Header LOC** | ~81,200 lines |
-| **Source LOC** | ~126,700 lines |
+| **Header LOC** | ~81,500 lines |
+| **Source LOC** | ~128,300 lines |
 | **Example LOC** | ~4,200 lines |
-| **Test LOC** | ~98,700 lines |
-| **Total LOC** | ~310,700 lines |
+| **Test LOC** | ~100,400 lines |
+| **Total LOC** | ~314,300 lines |
 | **Test Files** | 218 files |
-| **Test Cases** | 2882+ tests |
+| **Test Cases** | 2892+ tests |
 | **Example Programs** | 5 apps |
-| **Documentation** | 111 markdown files |
+| **Documentation** | 115 markdown files |
 | **CI/CD Workflows** | 28 workflows |
 | **Version** | 0.1.0 |
 

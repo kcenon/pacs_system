@@ -1,7 +1,7 @@
 ---
 doc_id: "PAC-FEAT-002"
 doc_title: "PACS System Features"
-doc_version: "0.2.0.0"
+doc_version: "0.2.0"
 doc_date: "2026-04-04"
 doc_status: "Released"
 project: "pacs_system"
@@ -1164,7 +1164,7 @@ auto restored_from_binary = container_adapter::from_binary(binary);
 
 **Purpose**: Concurrent processing of DICOM operations.
 
-**Status:** ✅ **Fully Migrated (in `v0.1.0`)** - See [MIGRATION_COMPLETE.md](MIGRATION_COMPLETE.md)
+**Status:** ✅ **Fully Migrated (in `v0.1.0`)** - See [archive/MIGRATION_COMPLETE.md](archive/MIGRATION_COMPLETE.md)
 
 **Integration Points**:
 - `accept_worker` (inherits from `thread_base`) for accept loop with jthread support
@@ -1181,7 +1181,7 @@ auto restored_from_binary = container_adapter::from_binary(binary);
 | Cancellation | Not supported | cancellation_token | Cooperative |
 
 Shutdown time was not measured before the migration, so no before/after ratio exists. After the
-migration, [Performance Results](PERFORMANCE_RESULTS.md#4-shutdown-time) records 107 ms with 5 active
+migration, [Performance Results](archive/PERFORMANCE_RESULTS.md#4-shutdown-time) records 107 ms with 5 active
 connections (pass threshold `< 5000 ms`) and 110 ms under load with 3 workers (pass threshold
 `< 10000 ms`).
 

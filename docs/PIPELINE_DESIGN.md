@@ -54,29 +54,10 @@ Request 3:                     ────────►───────�
 
 ### 6-Stage Design
 
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                        Pipeline Coordinator                              │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                          │
-│  ┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐   │
-│  │  Stage 1        │     │  Stage 2        │     │  Stage 3        │   │
-│  │  Network I/O    │────►│  PDU Decode     │────►│  DIMSE Process  │   │
-│  │  (Receive)      │     │                 │     │                 │   │
-│  │  4 workers      │     │  2 workers      │     │  2 workers      │   │
-│  └─────────────────┘     └─────────────────┘     └─────────────────┘   │
-│         │                        │                        │             │
-│         │ PDU Bytes              │ Decoded PDU            │ Service Req │
-│         ▼                        ▼                        ▼             │
-│  ┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐   │
-│  │  Stage 6        │     │  Stage 5        │     │  Stage 4        │   │
-│  │  Network I/O    │◄────│  Response       │◄────│  Storage/Query  │   │
-│  │  (Send)         │     │  Encoding       │     │  Execution      │   │
-│  │  4 workers      │     │  2 workers      │     │  8 workers      │   │
-│  └─────────────────┘     └─────────────────┘     └─────────────────┘   │
-│                                                                          │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/six-stage-io-pipeline-dark.svg">
+  <img src="assets/diagrams/six-stage-io-pipeline.svg" alt="6-Stage DICOM I/O Pipeline">
+</picture>
 
 ### Stage Details
 
@@ -102,19 +83,19 @@ Request 3:                     ────────►───────�
 ### File Structure
 
 ```
-include/pacs/network/pipeline/
-├── pipeline_job_types.hpp        # Stage enum, job categories, job_context
-├── pipeline_coordinator.hpp      # Main coordinator class
-├── pipeline_adapter.hpp          # Integration with existing handlers
+include/kcenon/pacs/network/pipeline/
+├── pipeline_job_types.h          # Stage enum, job categories, job_context
+├── pipeline_coordinator.h        # Main coordinator class
+├── pipeline_adapter.h            # Integration with existing handlers
 ├── jobs/
-│   ├── receive_network_io_job.hpp
-│   ├── send_network_io_job.hpp
-│   ├── pdu_decode_job.hpp
-│   ├── dimse_process_job.hpp
-│   ├── storage_query_exec_job.hpp
-│   └── response_encode_job.hpp
+│   ├── receive_network_io_job.h
+│   ├── send_network_io_job.h
+│   ├── pdu_decode_job.h
+│   ├── dimse_process_job.h
+│   ├── storage_query_exec_job.h
+│   └── response_encode_job.h
 └── metrics/
-    └── pipeline_metrics.hpp      # Throughput and latency metrics
+    └── pipeline_metrics.h        # Throughput and latency metrics
 
 src/network/pipeline/
 ├── pipeline_coordinator.cpp
@@ -551,8 +532,9 @@ config.enable_metrics = true;    // Monitor queue depths
 ## Related Documentation
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) - Overall system architecture
-- [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md) - Benchmark results
-- [THREAD_POOL_MIGRATION.md](THREAD_POOL_MIGRATION.md) - Thread system migration
+- [performance/BASELINE.md](performance/BASELINE.md) - Runtime optimization baseline (`#1366`–`#1368`)
+- [archive/PERFORMANCE_RESULTS.md](archive/PERFORMANCE_RESULTS.md) - Historical benchmark results
+- [archive/THREAD_POOL_MIGRATION.md](archive/THREAD_POOL_MIGRATION.md) - Historical thread system migration guide
 
 ## Related Issues
 

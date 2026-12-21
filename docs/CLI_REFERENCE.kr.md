@@ -1008,7 +1008,7 @@ End-to-end 통합 테스트 스위트.
 PACS 시스템은 모듈 간 통신과 이벤트 기반 워크플로우를 위해 `common_system` Event Bus와 통합됩니다.
 
 ```cpp
-#include "pacs/core/events.hpp"
+#include "kcenon/pacs/core/events.h"
 #include <kcenon/common/patterns/event_bus.h>
 
 // 이미지 저장 이벤트 구독

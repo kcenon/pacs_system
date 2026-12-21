@@ -1,8 +1,8 @@
 ---
 doc_id: "PAC-API-002"
 doc_title: "API Reference - PACS System"
-doc_version: "0.1.5.0"
-doc_date: "2026-04-04"
+doc_version: "0.1.5"
+doc_date: "2026-12-21"
 doc_status: "Released"
 project: "pacs_system"
 category: "API"
@@ -28,7 +28,7 @@ The API Reference is split into five topical sub-documents. Select the section t
 
 ---
 
-*Document Version: 0.2.1.0*
+*Document Version: 0.2.2*
 *Created: 2025-11-30*
-*Last Updated: 2026-01-06*
+*Last Updated: 2026-12-21*
 *Author: kcenon@naver.com*

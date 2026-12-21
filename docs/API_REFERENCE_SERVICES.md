@@ -1,8 +1,8 @@
 ---
-doc_id: "PAC-API-002-SERVICES"
+doc_id: "PAC-API-009"
 doc_title: "API Reference - Services, Storage & Modality Modules"
-doc_version: "0.1.5.0"
-doc_date: "2026-04-04"
+doc_version: "0.1.5"
+doc_date: "2026-12-21"
 doc_status: "Released"
 project: "pacs_system"
 category: "API"
@@ -30,31 +30,42 @@ category: "API"
 
 ## Services Module
 
-### `pacs::services::verification_scu`
+### Verification SCU (C-ECHO via `association` + `make_c_echo_rq`)
 
-Verification SCU (C-ECHO).
+C-ECHO verification from a client uses `kcenon::pacs::network::association`,
+`kcenon::pacs::network::dimse::make_c_echo_rq()`, and
+`kcenon::pacs::services::verification_sop_class_uid` (see `tools/echo_scu/main.cpp`).
 
 ```cpp
-#include <pacs/services/verification_scu.h>
+#include <kcenon/pacs/network/association.h>
+#include <kcenon/pacs/network/dimse/dimse_message.h>
+#include <kcenon/pacs/services/verification_scp.h>
 
-namespace pacs::services {
+using namespace kcenon::pacs::network;
+using namespace kcenon::pacs::network::dimse;
 
-class verification_scu {
-public:
-    explicit verification_scu(const std::string& ae_title);
+association_config config;
+config.calling_ae_title = "ECHOSCU";
+config.called_ae_title = "PACS_SCP";
+config.presentation_contexts.push_back({
+    1,
+    std::string(kcenon::pacs::services::verification_sop_class_uid),
+    {"1.2.840.10008.1.2.1", "1.2.840.10008.1.2"}
+});
 
-    // Simple echo
-    common::Result<void> echo(
-        const std::string& remote_ae,
-        const std::string& host,
-        uint16_t port
-    );
-
-    // Echo with existing association
-    common::Result<void> echo(network::association& assoc);
-};
-
-} // namespace pacs::services
+auto conn = association::connect("localhost", 11112, config);
+if (conn.is_ok()) {
+    auto& assoc = conn.value();
+    auto ctx_id = assoc.accepted_context_id(
+        kcenon::pacs::services::verification_sop_class_uid);
+    if (ctx_id) {
+        auto echo_rq = make_c_echo_rq(
+            1, kcenon::pacs::services::verification_sop_class_uid);
+        (void)assoc.send_dimse(*ctx_id, echo_rq);
+        auto rsp = assoc.receive_dimse();
+    }
+    (void)assoc.release();
+}
 ```
 
 ---
@@ -64,7 +75,7 @@ public:
 Storage SCP (C-STORE receiver).
 
 ```cpp
-#include <pacs/services/storage_scp.h>
+#include <kcenon/pacs/services/storage_scp.h>
 
 namespace pacs::services {
 
@@ -144,7 +155,7 @@ if (result.is_ok()) {
 Storage SCU (C-STORE sender).
 
 ```cpp
-#include <pacs/services/storage_scu.h>
+#include <kcenon/pacs/services/storage_scu.h>
 
 namespace pacs::services {
 
@@ -186,7 +197,7 @@ public:
 Query SCU (C-FIND sender) for querying remote PACS servers.
 
 ```cpp
-#include <pacs/services/query_scu.hpp>
+#include <kcenon/pacs/services/query_scu.h>
 
 namespace pacs::services {
 
@@ -338,7 +349,7 @@ assoc.release();
 Worklist SCU (MWL C-FIND sender) for querying Modality Worklist from RIS/HIS systems.
 
 ```cpp
-#include <pacs/services/worklist_scu.hpp>
+#include <kcenon/pacs/services/worklist_scu.h>
 
 namespace pacs::services {
 
@@ -502,7 +513,7 @@ assoc.release();
 Retrieve SCU (C-MOVE/C-GET sender) for retrieving images from remote PACS servers.
 
 ```cpp
-#include <pacs/services/retrieve_scu.hpp>
+#include <kcenon/pacs/services/retrieve_scu.h>
 
 namespace pacs::services {
 
@@ -657,7 +668,7 @@ if (result.is_ok()) {
 X-Ray Angiographic and Radiofluoroscopic Storage SOP Classes.
 
 ```cpp
-#include <pacs/services/sop_classes/xa_storage.hpp>
+#include <kcenon/pacs/services/sop_classes/xa_storage.h>
 
 namespace pacs::services::sop_classes {
 
@@ -759,7 +770,7 @@ double real_size = calculate_real_world_size(100.0, cal.imager_pixel_spacing[0],
 IOD Validator for X-Ray Angiographic images.
 
 ```cpp
-#include <pacs/services/validation/xa_iod_validator.hpp>
+#include <kcenon/pacs/services/validation/xa_iod_validator.h>
 
 namespace pacs::services::validation {
 
@@ -885,7 +896,7 @@ if (xa_iod_validator::has_calibration_data(dataset)) {
 Thread-safe LRU (Least Recently Used) cache with TTL support.
 
 ```cpp
-#include <pacs/services/cache/simple_lru_cache.hpp>
+#include <kcenon/pacs/services/cache/simple_lru_cache.h>
 
 namespace pacs::services::cache {
 
@@ -979,7 +990,7 @@ logger_adapter::info("Cache hit rate: {:.1f}%", rate);
 Specialized cache for DICOM C-FIND query results.
 
 ```cpp
-#include <pacs/services/cache/query_cache.hpp>
+#include <kcenon/pacs/services/cache/query_cache.h>
 
 namespace pacs::services::cache {
 
@@ -1101,7 +1112,7 @@ cache.invalidate_if([](const auto& key, const cached_query_result& r) {
 Streaming query handler for memory-efficient C-FIND responses with pagination.
 
 ```cpp
-#include <pacs/services/cache/streaming_query_handler.hpp>
+#include <kcenon/pacs/services/cache/streaming_query_handler.h>
 
 namespace pacs::services {
 
@@ -1186,7 +1197,7 @@ scp.start();
 Converts database cursor results to DICOM datasets with batch support.
 
 ```cpp
-#include <pacs/services/cache/query_result_stream.hpp>
+#include <kcenon/pacs/services/cache/query_result_stream.h>
 
 namespace pacs::services {
 
@@ -1237,7 +1248,7 @@ public:
 Low-level SQLite cursor for streaming query results with lazy evaluation.
 
 ```cpp
-#include <pacs/services/cache/database_cursor.hpp>
+#include <kcenon/pacs/services/cache/database_cursor.h>
 
 namespace pacs::services {
 
@@ -1321,7 +1332,7 @@ Print Management SCU for sending DICOM print requests to remote Print SCP system
 #### Data Types
 
 ```cpp
-#include "pacs/services/print_scu.hpp"
+#include "kcenon/pacs/services/print_scu.h"
 
 // Result of a Print DIMSE-N operation
 struct print_result {
@@ -1365,7 +1376,7 @@ struct print_image_data {
 #### Usage
 
 ```cpp
-#include "pacs/services/print_scu.hpp"
+#include "kcenon/pacs/services/print_scu.h"
 using namespace pacs::services;
 
 // Create Print SCU
@@ -1405,7 +1416,7 @@ Print Management SCP that handles incoming print requests from remote SCU system
 #### Handler Types
 
 ```cpp
-#include "pacs/services/print_scp.hpp"
+#include "kcenon/pacs/services/print_scp.h"
 using namespace pacs::services;
 
 // Register print handler with SCP service
@@ -1431,7 +1442,7 @@ The Print SCP handles the following SOP Classes:
 Abstract storage backend interface.
 
 ```cpp
-#include <pacs/storage/storage_interface.h>
+#include <kcenon/pacs/storage/storage_interface.h>
 
 namespace pacs::storage {
 
@@ -1469,7 +1480,7 @@ public:
 Filesystem-based storage implementation.
 
 ```cpp
-#include <pacs/storage/file_storage.h>
+#include <kcenon/pacs/storage/file_storage.h>
 
 namespace pacs::storage {
 
@@ -1517,7 +1528,7 @@ SQLite-based index database for PACS metadata.
 All query methods return `Result<T>` for proper error handling.
 
 ```cpp
-#include <pacs/storage/index_database.hpp>
+#include <kcenon/pacs/storage/index_database.h>
 
 namespace pacs::storage {
 
@@ -1616,7 +1627,7 @@ for (const auto& study : studies_result.value()) {
 Digital X-Ray (DX) SOP Class definitions and utilities for general radiography imaging.
 
 ```cpp
-#include <pacs/services/sop_classes/dx_storage.hpp>
+#include <kcenon/pacs/services/sop_classes/dx_storage.h>
 
 namespace pacs::services::sop_classes {
 
@@ -1709,7 +1720,7 @@ auto view = parse_view_position("PA");       // Returns dx_view_position::pa
 IOD Validator for Digital X-Ray images per DICOM PS3.3 Section A.26.
 
 ```cpp
-#include <pacs/services/validation/dx_iod_validator.hpp>
+#include <kcenon/pacs/services/validation/dx_iod_validator.h>
 
 namespace pacs::services::validation {
 
@@ -1797,7 +1808,7 @@ if (is_for_presentation_dx(dataset)) {
 Digital Mammography X-Ray SOP Class definitions and utilities for breast imaging.
 
 ```cpp
-#include <pacs/services/sop_classes/mg_storage.hpp>
+#include <kcenon/pacs/services/sop_classes/mg_storage.h>
 
 namespace pacs::services::sop_classes {
 
@@ -1897,7 +1908,7 @@ if (is_valid_compression_force(compression_force)) {
 IOD Validator for Digital Mammography images per DICOM PS3.3 Section A.26.2.
 
 ```cpp
-#include <pacs/services/validation/mg_iod_validator.hpp>
+#include <kcenon/pacs/services/validation/mg_iod_validator.h>
 
 namespace pacs::services::validation {
 

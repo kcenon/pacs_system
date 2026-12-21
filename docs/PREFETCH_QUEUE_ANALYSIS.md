@@ -24,7 +24,7 @@ After thorough analysis, we recommend **maintaining the current mutex-based impl
 ## Current Implementation
 
 ### Target Files
-- `include/pacs/workflow/auto_prefetch_service.hpp` (Lines 563-569)
+- `include/kcenon/pacs/workflow/auto_prefetch_service.h` (Lines 563-569)
 - `src/workflow/auto_prefetch_service.cpp` (Lines 699-724)
 
 ### Data Structures

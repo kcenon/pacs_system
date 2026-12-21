@@ -46,5 +46,5 @@ This directory contains advanced documentation for PACS System covering detailed
 
 - [PIPELINE_DESIGN.md](../PIPELINE_DESIGN.md) - Processing pipeline architecture
 - [PREFETCH_QUEUE_ANALYSIS.md](../PREFETCH_QUEUE_ANALYSIS.md) - Prefetch queue analysis
-- [THREAD_POOL_MIGRATION.md](../THREAD_POOL_MIGRATION.md) - Thread pool migration guide
-- [THREAD_SYSTEM_STABILITY_REPORT.md](../THREAD_SYSTEM_STABILITY_REPORT.md) - Thread system stability report
+- [archive/THREAD_POOL_MIGRATION.md](../archive/THREAD_POOL_MIGRATION.md) - Thread pool migration guide (archived)
+- [archive/THREAD_SYSTEM_STABILITY_REPORT.md](../archive/THREAD_SYSTEM_STABILITY_REPORT.md) - Thread system stability report (archived)

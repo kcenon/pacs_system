@@ -86,7 +86,7 @@ fallback is available.
 
 XDS.b here refers to the plain-document profile. For the imaging profile
 XDS-I.b (RAD-68 / RAD-69), see
-[IHE_INTEGRATION_STATEMENT.md §2.1](IHE_INTEGRATION_STATEMENT.md#21-xds-ib----cross-enterprise-document-sharing-for-imaging).
+[IHE_INTEGRATION_STATEMENT.md §2.1](IHE_INTEGRATION_STATEMENT.md#21-xds-ib-cross-enterprise-document-sharing-for-imaging).
 
 ---
 

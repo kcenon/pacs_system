@@ -43,7 +43,7 @@ For the concrete tracking of the XDS.b implementation gaps called out in
 
 ## 2. Profile Details
 
-### 2.1 XDS-I.b -- Cross-Enterprise Document Sharing for Imaging
+### 2.1 XDS-I.b: Cross-Enterprise Document Sharing for Imaging
 
 #### Overview
 
@@ -71,8 +71,8 @@ a document registry/repository.
 
 #### Implementation References
 
-- `include/pacs/services/xds/imaging_document_source.hpp`
-- `include/pacs/services/xds/imaging_document_consumer.hpp`
+- `include/kcenon/pacs/services/xds/imaging_document_source.h`
+- `include/kcenon/pacs/services/xds/imaging_document_consumer.h`
 - `tests/services/xds/xds_imaging_test.cpp`
 
 ---
@@ -118,8 +118,8 @@ Assessments are stored as DICOM Structured Reports following the AIRA template.
 
 #### Implementation References
 
-- `include/pacs/ai/aira_assessment.hpp`
-- `include/pacs/ai/aira_assessment_manager.hpp`
+- `include/kcenon/pacs/ai/aira_assessment.h`
+- `include/kcenon/pacs/ai/aira_assessment_manager.h`
 - `tests/ai/aira_assessment_test.cpp`
 
 ---
@@ -176,7 +176,7 @@ ADT System                           PACS System (Image Manager)
 
 #### Implementation References
 
-- `include/pacs/services/pir/patient_reconciliation_service.hpp`
+- `include/kcenon/pacs/services/pir/patient_reconciliation_service.h`
 - `tests/services/pir/patient_reconciliation_test.cpp`
 
 ---

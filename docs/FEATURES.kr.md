@@ -1162,7 +1162,7 @@ auto restored_from_binary = container_adapter::from_binary(binary);
 
 **목적**: DICOM 연산의 동시 처리.
 
-**상태:** ✅ **완전 마이그레이션 (`v0.1.0` 포함)** - [MIGRATION_COMPLETE.kr.md](MIGRATION_COMPLETE.kr.md) 참조
+**상태:** ✅ **완전 마이그레이션 (`v0.1.0` 포함)** - [archive/MIGRATION_COMPLETE.kr.md](archive/MIGRATION_COMPLETE.kr.md) 참조
 
 **통합 지점**:
 - jthread를 지원하는 accept 루프용 `accept_worker` (`thread_base` 상속)
@@ -1179,7 +1179,7 @@ auto restored_from_binary = container_adapter::from_binary(binary);
 | 취소 | 미지원 | cancellation_token | 협력적 |
 
 마이그레이션 이전의 종료 시간은 측정되지 않았으므로 이전/이후 비율은 없습니다. 마이그레이션 이후
-[성능 결과](PERFORMANCE_RESULTS.md#4-shutdown-time)에는 활성 연결 5개에서 107 ms (통과 기준 `< 5000 ms`),
+[성능 결과](archive/PERFORMANCE_RESULTS.md#4-shutdown-time)에는 활성 연결 5개에서 107 ms (통과 기준 `< 5000 ms`),
 워커 3개 부하에서 110 ms (통과 기준 `< 10000 ms`)가 기록되어 있습니다.
 
 **예제:**

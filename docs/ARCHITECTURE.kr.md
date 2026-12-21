@@ -1,8 +1,8 @@
 ---
 doc_id: "PAC-ARCH-001"
 doc_title: "아키텍처 문서 - PACS 시스템"
-doc_version: "1.0.0"
-doc_date: "2026-04-04"
+doc_version: "0.1.5"
+doc_date: "2026-12-21"
 doc_status: "Released"
 project: "pacs_system"
 category: "ARCH"
@@ -12,8 +12,8 @@ category: "ARCH"
 
 > **SSOT**: This document is the single source of truth for **아키텍처 문서 - PACS 시스템**.
 
-> **버전:** 0.1.4.0
-> **최종 수정일:** 2026-02-09
+> **버전:** 0.1.5
+> **최종 수정일:** 2026-12-21
 > **언어:** [English](ARCHITECTURE.md) | **한국어**
 
 ---
@@ -176,43 +176,12 @@ PACS 시스템은 네 가지 기본 원칙을 중심으로 설계되었습니다
 
 ### 계층 개요
 
-계층 구성과 그 아래의 에코시스템 라이브러리입니다 (README에서 옮김):
+13개 라이브러리 타깃(필수 6, 선택 7), `pacs_system::pacs_system` 집계 계약, Zero-Asio `tcp_facade` 전송 계층, 직접 탐색되는 kcenon 에코시스템 의존성 구조입니다:
 
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│                            PACS System                               │
-├──────────────────────────────────────────────────────────────────────┤
-│  ┌──────────┐ ┌──────────┐ ┌─────────┐ ┌──────────┐ ┌───────────┐  │
-│  │ REST API │ │ DICOMweb │ │ Web UI  │ │ AI Svc   │ │ Workflow  │  │
-│  │ (Crow)   │ │ WADO/STOW│ │ (React) │ │Connector │ │ Scheduler │  │
-│  └────┬─────┘ └────┬─────┘ └────┬────┘ └────┬─────┘ └─────┬─────┘  │
-│       └─────────────┼───────────┼───────────┼──────────────┘        │
-│  ┌──────────────────▼───────────▼───────────▼────────────────────┐  │
-│  │  IHE Actors (XDS.b Source / Consumer / Registry Query + ATNA) │  │
-│  └──────────────────────────────┬────────────────────────────────┘  │
-│  ┌──────────────────────────────▼────────────────────────────────┐  │
-│  │  Services (Storage/Query/Retrieve/Worklist/MPPS/Commit/Print) │  │
-│  └──────────────────────────────┬────────────────────────────────┘  │
-│  ┌──────────────────────────────▼────────────────────────────────┐  │
-│  │  Network (PDU/Association/DIMSE) + Security (RBAC/TLS/Anon)   │  │
-│  └──────────────────────────────┬────────────────────────────────┘  │
-│  ┌──────────────────────────────▼────────────────────────────────┐  │
-│  │  Core (Tag/Element/Dataset/File) + Encoding (VR/Codecs/SIMD)  │  │
-│  └──────────────────────────────┬────────────────────────────────┘  │
-│  ┌─────────────┐  ┌─────────────┴──────────┐  ┌─────────────────┐  │
-│  │  Storage    │  │  Client Module         │  │  Monitoring     │  │
-│  │  (DB/File/  │  │  (Job/Route/Sync/      │  │  (Health/       │  │
-│  │   S3/Azure) │  │   Prefetch/RemoteNode) │  │   Metrics)      │  │
-│  └──────┬──────┘  └────────────────────────┘  └─────────────────┘  │
-├─────────┼────────────────────────────────────────────────────────────┤
-│         │             Integration Adapters + DI                      │
-│  container │ network │ thread │ logger │ monitoring                  │
-├─────────┼────────────────────────────────────────────────────────────┤
-│         │              kcenon Ecosystem                               │
-│  common_system │ container_system │ thread_system │ network_system   │
-│  logger_system │ monitoring_system │ database_system (opt)           │
-└──────────────────────────────────────────────────────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/pacs-layered-architecture-dark.svg">
+  <img src="assets/diagrams/pacs-layered-architecture.svg" alt="pacs_system 13개 타깃 계층 아키텍처 및 에코시스템 의존성">
+</picture>
 
 ### 고수준 아키텍처
 
@@ -496,43 +465,14 @@ PACS 시스템은 네 가지 기본 원칙을 중심으로 설계되었습니다
 
 ### DICOM 통신 흐름
 
-```
-┌────────────────┐                              ┌────────────────┐
-│      SCU       │                              │      SCP       │
-│  (모달리티)     │                              │    (PACS)      │
-└───────┬────────┘                              └───────┬────────┘
-        │                                               │
-        │  1. TCP 연결                                  │
-        │──────────────────────────────────────────────►│
-        │                                               │
-        │  2. A-ASSOCIATE-RQ                            │
-        │  [Called AE, Calling AE, Contexts]           │
-        │──────────────────────────────────────────────►│
-        │                                               │
-        │  3. A-ASSOCIATE-AC                            │
-        │  [Accepted Contexts]                          │
-        │◄──────────────────────────────────────────────│
-        │                                               │
-        │  4. P-DATA-TF (C-STORE-RQ Command)           │
-        │──────────────────────────────────────────────►│
-        │                                               │
-        │  5. P-DATA-TF (C-STORE-RQ Data Set)          │
-        │──────────────────────────────────────────────►│
-        │                                               │
-        │  6. P-DATA-TF (C-STORE-RSP)                  │
-        │  [Status: Success]                            │
-        │◄──────────────────────────────────────────────│
-        │                                               │
-        │  7. A-RELEASE-RQ                              │
-        │──────────────────────────────────────────────►│
-        │                                               │
-        │  8. A-RELEASE-RP                              │
-        │◄──────────────────────────────────────────────│
-        │                                               │
-        │  9. TCP 종료                                  │
-        │──────────────────────────────────────────────►│
-        │                                               │
-```
+`dicom_server_v2`는 `kcenon::network::facade::tcp_facade`(`create_server()` / `create_server_secure()`)로
+TCP/TLS 전송을 위임하며, `dicom_server_v2::reload_tls(const tls_config&)` ->
+`detail::reload_tls_server()` -> `i_protocol_server::reload_tls()`를 통해 무중단 인증서 교체를 지원합니다.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/dicom-communication-flow-dark.svg">
+  <img src="assets/diagrams/dicom-communication-flow.svg" alt="tcp_facade 기반 DICOM 통신 흐름">
+</picture>
 
 ### 다중 연결 아키텍처
 
@@ -579,108 +519,29 @@ PACS 시스템은 네 가지 기본 원칙을 중심으로 설계되었습니다
 
 ---
 
+### 파이프라인 아키텍처 (Issue #517)
+
+6단계 I/O 파이프라인은 `typed_thread_pool` 위에서 네트워크 수신/디코딩/DIMSE/스토리지/인코딩/송신을 병렬 처리합니다 ([PIPELINE_DESIGN.md](PIPELINE_DESIGN.md) 참조).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/six-stage-io-pipeline-dark.svg">
+  <img src="assets/diagrams/six-stage-io-pipeline.svg" alt="6단계 DICOM I/O 파이프라인 아키텍처">
+</picture>
+
+---
+
 ## 데이터 흐름 아키텍처
 
-### 저장 흐름 (C-STORE)
+### 저장 (C-STORE) 및 조회 (C-FIND) 워크플로우
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                     C-STORE 데이터 흐름                          │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│  모달리티                                                        │
-│     │                                                            │
-│     │ C-STORE-RQ                                                 │
-│     ▼                                                            │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  1. PDU 디코드                                               ││
-│  │     • P-DATA-TF PDU 파싱                                     ││
-│  │     • DIMSE 프래그먼트 재조립                                 ││
-│  └────────────────────────────┬────────────────────────────────┘│
-│                               ▼                                  │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  2. DIMSE 파싱                                               ││
-│  │     • Command Set 파싱                                       ││
-│  │     • Data Set (이미지 데이터) 파싱                          ││
-│  └────────────────────────────┬────────────────────────────────┘│
-│                               ▼                                  │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  3. 검증                                                     ││
-│  │     • SOP 클래스 확인                                        ││
-│  │     • 필수 속성 확인                                         ││
-│  │     • Transfer Syntax 검증                                   ││
-│  └────────────────────────────┬────────────────────────────────┘│
-│                               ▼                                  │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  4. 중복 확인                                                ││
-│  │     • SOP Instance UID로 인덱스 조회                         ││
-│  │     • 중복 정책 처리 (거부/교체)                              ││
-│  └────────────────────────────┬────────────────────────────────┘│
-│                               ▼                                  │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  5. 저장                                                     ││
-│  │     • DICOM 파일을 저장소에 쓰기                              ││
-│  │     • 인덱스 데이터베이스 업데이트                            ││
-│  │     • (원자적 트랜잭션)                                      ││
-│  └────────────────────────────┬────────────────────────────────┘│
-│                               ▼                                  │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  6. 응답                                                     ││
-│  │     • C-STORE-RSP 생성                                       ││
-│  │     • Status: Success (0x0000)                               ││
-│  │     • PDU Encoder를 통해 전송                                 ││
-│  └─────────────────────────────────────────────────────────────┘│
-│                               │                                  │
-│                               ▼                                  │
-│                           모달리티                               │
-└─────────────────────────────────────────────────────────────────┘
-```
+두 핫 패스 모두 제로카피 DIMSE/PDU 프레이밍(`#1366`)과 SQLite 최적화(`#1368`)를 결합합니다:
+- **C-STORE**: `instance_archive`가 환자/스터디/시리즈/인스턴스 삽입을 단일 트랜잭션으로 묶고, 연결별 `sqlite_statement_cache` LRU(`SQLITE_STATIC` + RAII 리셋)를 활용하며 불필요한 시리즈 갱신을 생략합니다.
+- **C-FIND**: 제한된 SQLite WAL 읽기 전용 연결 풀(`SQLITE_OPEN_READONLY | SQLITE_OPEN_URI | SQLITE_OPEN_NOMUTEX`)이 단일 라이터 연결을 차단하지 않고 `sqlite_statement_cache`로 동시 조회를 처리합니다.
 
-### 조회 흐름 (C-FIND)
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                      C-FIND 데이터 흐름                          │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│  뷰어                                                            │
-│     │                                                            │
-│     │ C-FIND-RQ (Query: PatientName=Doe*)                       │
-│     ▼                                                            │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  1. 조회 파싱                                                ││
-│  │     • 조회 레벨 추출 (PATIENT/STUDY/SERIES/IMAGE)            ││
-│  │     • 매칭 키 파싱                                           ││
-│  │     • 반환 키 파싱                                           ││
-│  └────────────────────────────┬────────────────────────────────┘│
-│                               ▼                                  │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  2. SQL 조회 구성                                            ││
-│  │     • DICOM 속성을 데이터베이스 컬럼에 매핑                   ││
-│  │     • 와일드카드 처리 (*, ?)                                  ││
-│  │     • 범위 조회 적용 (날짜)                                   ││
-│  └────────────────────────────┬────────────────────────────────┘│
-│                               ▼                                  │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  3. 조회 실행                                                ││
-│  │     • 최적화된 SQL 실행                                      ││
-│  │     • 제한 적용 (최대 매칭)                                   ││
-│  │     • 결과 스트리밍                                          ││
-│  └────────────────────────────┬────────────────────────────────┘│
-│                               ▼                                  │
-│  ┌─────────────────────────────────────────────────────────────┐│
-│  │  4. 결과 전송                                                ││
-│  │     • 각 매칭에 대해:                                        ││
-│  │         • C-FIND-RSP 구성 (Status: Pending)                 ││
-│  │         • 매칭 속성 포함                                     ││
-│  │         • 뷰어로 전송                                        ││
-│  │     • 최종 C-FIND-RSP (Status: Success)                     ││
-│  └─────────────────────────────────────────────────────────────┘│
-│                               │                                  │
-│                               ▼                                  │
-│                            뷰어                                  │
-└─────────────────────────────────────────────────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/cstore-cfind-workflow-dark.svg">
+  <img src="assets/diagrams/cstore-cfind-workflow.svg" alt="SQLite WAL 읽기 풀과 Statement LRU 캐시를 포함한 C-STORE 및 C-FIND 워크플로우">
+</picture>
 
 ---
 
@@ -984,30 +845,21 @@ int main() {
 
 ## 에코시스템 의존성
 
-pacs_system은 kcenon 에코시스템의 **Tier 5**, 즉 최상위 애플리케이션에 위치합니다.
+pacs_system은 kcenon 에코시스템의 **Tier 5**에 위치하며, 필수 Tier 0–4 의존성(`common_system`, `container_system`, `thread_system`, `logger_system`, `network_system`)을 직접 탐색하고 `database_system`(`PACS_BUILD_STORAGE=ON` 시 자동 감지)과 `monitoring_system`을 선택적으로 연동합니다.
 
-```mermaid
-graph TD
-    A[common_system] --> B[thread_system]
-    A --> C[container_system]
-    B --> D[logger_system]
-    B --> E[monitoring_system]
-    D --> F[database_system]
-    E --> F
-    F --> G[network_system]
-    G --> H[pacs_system]
-
-    style H fill:#f9f,stroke:#333,stroke-width:3px
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/ecosystem-self-dark.svg">
+  <img src="assets/diagrams/ecosystem-self.svg" alt="pacs_system 에코시스템 의존성 그래프">
+</picture>
 
 > **에코시스템 참조**:
-> [common_system](https://github.com/kcenon/common_system) — Tier 0: Result&lt;T&gt;, IExecutor
-> [container_system](https://github.com/kcenon/container_system) — Tier 1: DICOM 데이터 직렬화
-> [thread_system](https://github.com/kcenon/thread_system) — Tier 1: 동시성 (network_system 경유)
-> [logger_system](https://github.com/kcenon/logger_system) — Tier 2: 로깅 (network_system 경유)
+> [common_system](https://github.com/kcenon/common_system) — Tier 0: Result&lt;T&gt;, IExecutor (필수)
+> [container_system](https://github.com/kcenon/container_system) — Tier 1: DICOM 데이터 직렬화 (필수)
+> [thread_system](https://github.com/kcenon/thread_system) — Tier 1: 동시성 및 스레드 풀 (필수, 직접 탐색)
+> [logger_system](https://github.com/kcenon/logger_system) — Tier 2: 비동기 로깅 및 감사 싱크 (필수, 직접 탐색)
 > [monitoring_system](https://github.com/kcenon/monitoring_system) — Tier 3: 관측성 (선택)
-> [network_system](https://github.com/kcenon/network_system) — Tier 4: DICOM용 TCP/TLS 전송
-> [database_system](https://github.com/kcenon/database_system) — Tier 3: 데이터베이스 추상화 (선택)
+> [database_system](https://github.com/kcenon/database_system) — Tier 3: 데이터베이스 쿼리 빌더 (선택, `PACS_BUILD_STORAGE=ON` 시 자동 감지)
+> [network_system](https://github.com/kcenon/network_system) — Tier 4: `tcp_facade` 기반 Zero-Asio TCP/TLS 전송 (필수)
 
 ---
 

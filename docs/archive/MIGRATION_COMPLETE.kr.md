@@ -3,10 +3,12 @@ doc_id: "PAC-MIGR-001"
 doc_title: "스레드 시스템 마이그레이션 완료"
 doc_version: "1.0.0"
 doc_date: "2026-04-04"
-doc_status: "Released"
+doc_status: "Deprecated"
 project: "pacs_system"
 category: "MIGR"
 ---
+
+> **Deprecated / Archived**: 과거 스레드 마이그레이션 완료 요약입니다. 최신 기준선은 [performance/BASELINE.kr.md](../performance/BASELINE.kr.md)와 [BENCHMARKS.kr.md](../BENCHMARKS.kr.md)를 참조하세요.
 
 # 스레드 시스템 마이그레이션 완료
 
