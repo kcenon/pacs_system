@@ -1,3 +1,13 @@
+---
+doc_id: "PAC-SECU-003"
+doc_title: "Audit Log Security"
+doc_version: "1.0.0"
+doc_date: "2026-12-21"
+doc_status: "Released"
+project: "pacs_system"
+category: "SECU"
+---
+
 # Audit Log Security
 
 This document describes the at-rest protection applied to PACS audit log

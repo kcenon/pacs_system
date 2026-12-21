@@ -1,8 +1,8 @@
 ---
-doc_id: "PAC-API-002-WEB"
+doc_id: "PAC-API-011"
 doc_title: "API Reference - Web, AI & Common Modules"
-doc_version: "0.1.5.0"
-doc_date: "2026-04-04"
+doc_version: "0.1.5"
+doc_date: "2026-12-21"
 doc_status: "Released"
 project: "pacs_system"
 category: "API"
@@ -34,7 +34,7 @@ category: "API"
 Handler for AI-generated DICOM objects including Structured Reports (SR), Segmentation objects (SEG), and Presentation States (PR).
 
 ```cpp
-#include <pacs/ai/ai_result_handler.hpp>
+#include <kcenon/pacs/ai/ai_result_handler.h>
 
 namespace pacs::ai {
 
@@ -201,9 +201,9 @@ private:
 #### Usage Example
 
 ```cpp
-#include <pacs/ai/ai_result_handler.hpp>
-#include <pacs/storage/file_storage.hpp>
-#include <pacs/storage/index_database.hpp>
+#include <kcenon/pacs/ai/ai_result_handler.h>
+#include <kcenon/pacs/storage/file_storage.h>
+#include <kcenon/pacs/storage/index_database.h>
 
 // Create handler with storage and database
 auto storage = std::make_shared<pacs::storage::file_storage>("/data/pacs");
@@ -255,7 +255,7 @@ if (ai_results.is_ok()) {
 Connector for external AI inference services with support for async job submission, status tracking, and result retrieval.
 
 ```cpp
-#include <pacs/ai/ai_service_connector.hpp>
+#include <kcenon/pacs/ai/ai_service_connector.h>
 
 namespace pacs::ai {
 
@@ -401,9 +401,9 @@ All public methods are thread-safe. Internal synchronization uses:
 **Usage Example:**
 
 ```cpp
-#include <pacs/ai/ai_service_connector.hpp>
-#include <pacs/integration/logger_adapter.hpp>
-#include <pacs/integration/monitoring_adapter.hpp>
+#include <kcenon/pacs/ai/ai_service_connector.h>
+#include <kcenon/pacs/integration/logger_adapter.h>
+#include <kcenon/pacs/integration/monitoring_adapter.h>
 
 using namespace pacs::ai;
 
@@ -475,7 +475,7 @@ ai_service_connector::shutdown();
 ### Error Codes
 
 ```cpp
-#include <pacs/core/result.hpp>
+#include <kcenon/pacs/core/result.h>
 
 namespace pacs::error_codes {
 
@@ -519,33 +519,41 @@ constexpr int service_base = -800;
 // C-STORE Service Errors (-800 to -819)
 constexpr int store_handler_not_set = service_base - 0;    // -800
 
-// See include/pacs/core/result.hpp for the complete error code list.
+// See include/kcenon/pacs/core/result.h for the complete error code list.
 
-} // namespace pacs::error_codes
+} // namespace kcenon::pacs::error_codes
 ```
 
 ---
 
-### UID Generator
+### UID Generation & Mapping (`kcenon::pacs::security::uid_mapping`)
 
 ```cpp
-#include <pacs/common/uid_generator.h>
+#include <kcenon/pacs/security/uid_mapping.h>
 
-namespace pacs::common {
+namespace kcenon::pacs::security {
 
-class uid_generator {
+class uid_mapping {
 public:
-    // Generate new UID
-    static std::string generate();
+    uid_mapping() = default;
+    explicit uid_mapping(std::string uid_root);
 
-    // Generate with prefix (organization root)
-    static std::string generate(const std::string& root);
+    // Get existing anonymized UID or generate and record a new one
+    [[nodiscard]] auto get_or_create(std::string_view original_uid)
+        -> kcenon::common::Result<std::string>;
 
-    // Validate UID format
-    static bool is_valid(const std::string& uid);
+    [[nodiscard]] auto get_anonymized(std::string_view original_uid) const
+        -> std::optional<std::string>;
+    [[nodiscard]] auto get_original(std::string_view anonymized_uid) const
+        -> std::optional<std::string>;
+
+    // Configure root and generate a fresh DICOM UID
+    void set_uid_root(std::string root);
+    [[nodiscard]] auto get_uid_root() const -> std::string;
+    [[nodiscard]] auto generate_uid() const -> std::string;
 };
 
-} // namespace pacs::common
+} // namespace kcenon::pacs::security
 ```
 
 ---
@@ -556,7 +564,7 @@ public:
 REST API server implementation using Crow framework.
 
 ```cpp
-#include <pacs/web/rest_server.hpp>
+#include <kcenon/pacs/web/rest_server.h>
 
 namespace pacs::web {
 
@@ -582,28 +590,30 @@ public:
 } // namespace pacs::web
 ```
 
-### `pacs::web::rest_server_config`
+### `kcenon::pacs::web::rest_server_config`
 
-Configuration for the REST server.
+Configuration for the REST server (defined in `include/kcenon/pacs/web/rest_config.h`).
 
 ```cpp
-#include <pacs/web/rest_server_config.hpp>
+#include <kcenon/pacs/web/rest_config.h>
 
-namespace pacs::web {
+namespace kcenon::pacs::web {
 
 struct rest_server_config {
-    uint16_t port = 8080;
-    size_t concurrency = 2;
-    bool enable_cors = true;
-    std::string bind_address = "0.0.0.0";
-    
-    // TLS options (future)
-    bool use_tls = false;
-    std::string cert_file;
-    std::string key_file;
+    std::string bind_address{"0.0.0.0"};
+    std::uint16_t port{8080};
+    std::size_t concurrency{4};
+    bool enable_cors{true};
+    std::string cors_allowed_origins{"*"};
+    bool enable_tls{false};
+    std::string tls_cert_path;
+    std::string tls_key_path;
+    std::uint32_t request_timeout_seconds{30};
+    std::size_t max_body_size{10 * 1024 * 1024};
+    bool enable_rest_api{true};
 };
 
-} // namespace pacs::web
+} // namespace kcenon::pacs::web
 ```
 
 ### Authorization, audit and CORS in front of every route
@@ -637,7 +647,7 @@ as defined in DICOM PS3.18 for retrieving DICOM objects over HTTP.
 Builds multipart/related MIME responses for returning multiple DICOM objects.
 
 ```cpp
-#include <pacs/web/endpoints/dicomweb_endpoints.hpp>
+#include <kcenon/pacs/web/endpoints/dicomweb_endpoints.h>
 
 namespace pacs::web::dicomweb {
 
@@ -854,7 +864,7 @@ struct media_type {
 #### Frame Retrieval Utilities
 
 ```cpp
-#include <pacs/web/endpoints/dicomweb_endpoints.hpp>
+#include <kcenon/pacs/web/endpoints/dicomweb_endpoints.h>
 
 namespace pacs::web::dicomweb {
 
@@ -884,7 +894,7 @@ namespace pacs::web::dicomweb {
 #### Rendered Image Utilities
 
 ```cpp
-#include <pacs/web/endpoints/dicomweb_endpoints.hpp>
+#include <kcenon/pacs/web/endpoints/dicomweb_endpoints.h>
 
 namespace pacs::web::dicomweb {
 
@@ -962,7 +972,7 @@ as defined in DICOM PS3.18 for storing DICOM objects via HTTP.
 Parses multipart/related request bodies for STOW-RS uploads.
 
 ```cpp
-#include <pacs/web/endpoints/dicomweb_endpoints.hpp>
+#include <kcenon/pacs/web/endpoints/dicomweb_endpoints.h>
 
 namespace pacs::web::dicomweb {
 

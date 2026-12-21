@@ -153,7 +153,7 @@ This **Validation Report** confirms that the PACS (Picture Archiving and Communi
 
 | # | Criterion | Result | Evidence |
 |---|-----------|--------|----------|
-| 1 | All 34 VR types implemented | ✅ PASS | `vr_type.hpp` enum with 34 values |
+| 1 | All 34 VR types implemented | ✅ PASS | `vr_type.h` enum with 34 values |
 | 2 | VR validation for content | ✅ PASS | `vr_info.cpp` validation functions |
 | 3 | VR-specific length constraints | ✅ PASS | Max length enforced per VR |
 
@@ -510,7 +510,7 @@ This **Validation Report** confirms that the PACS (Picture Archiving and Communi
 | # | Criterion | Result | Evidence |
 |---|-----------|--------|----------|
 | 1 | 100+ concurrent associations | ✅ PASS | Thread pool architecture |
-| 2 | Configurable max limit | ✅ PASS | `server_config.hpp` |
+| 2 | Configurable max limit | ✅ PASS | `server_config.h` |
 | 3 | Independent state machines | ✅ PASS | Per-session state |
 | 4 | Fair resource allocation | ✅ PASS | Lock-free job queue |
 
@@ -912,7 +912,7 @@ storage_root/
 | # | Criterion | Result | Evidence |
 |---|-----------|--------|----------|
 | 1 | All fallible operations return Result<T> | ✅ PASS | Consistent API |
-| 2 | Error codes in -800 to -899 range | ✅ PASS | `error_codes.hpp` |
+| 2 | Error codes in -700 to -899 range | ✅ PASS | `result.h` |
 | 3 | IExecutor for async tasks | ✅ PASS | Task submission |
 
 **Status:** ✅ **VALIDATED**
@@ -953,9 +953,9 @@ storage_root/
 
 | # | Criterion | Result | Evidence |
 |---|-----------|--------|----------|
-| 1 | messaging_server as SCP base | ✅ PASS | `dicom_server.hpp` |
+| 1 | messaging_server as SCP base | ✅ PASS | `dicom_server.h` |
 | 2 | messaging_client as SCU base | ✅ PASS | SCU implementations |
-| 3 | messaging_session wrapper | ✅ PASS | `dicom_session.hpp` |
+| 3 | messaging_session wrapper | ✅ PASS | `dicom_session.h` |
 | 4 | TLS 1.2+ support | ✅ PASS | `secure_dicom` example |
 
 **Status:** ✅ **VALIDATED**
@@ -1333,7 +1333,7 @@ table reports pass or fail rather than a ratio.
 | Concurrent operations | >50 ops/s | 124 ops/s | ✅ PASS |
 | Graceful shutdown (5 active connections) | <5,000 ms | 107 ms | ✅ PASS |
 
-*See [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md) for detailed benchmark data.*
+*See [performance/BASELINE.md](performance/BASELINE.md) and [archive/PERFORMANCE_RESULTS.md](archive/PERFORMANCE_RESULTS.md) for detailed benchmark data.*
 
 **Validation Method:** Load Testing with simulated DICOM traffic
 
@@ -1606,8 +1606,8 @@ This validation confirms that the PACS System:
 | SDS_TRACEABILITY.md | Design Traceability | [SDS_TRACEABILITY.md](SDS_TRACEABILITY.md) |
 | VERIFICATION_REPORT.md | Design Verification | [VERIFICATION_REPORT.md](VERIFICATION_REPORT.md) |
 | PRD.md | Product Requirements Document | [PRD.md](PRD.md) |
-| PERFORMANCE_RESULTS.md | Thread Migration Performance | [PERFORMANCE_RESULTS.md](PERFORMANCE_RESULTS.md) |
-| MIGRATION_COMPLETE.md | Thread System Migration Summary | [MIGRATION_COMPLETE.md](MIGRATION_COMPLETE.md) |
+| PERFORMANCE_RESULTS.md | Thread Migration Performance | [archive/PERFORMANCE_RESULTS.md](archive/PERFORMANCE_RESULTS.md) |
+| MIGRATION_COMPLETE.md | Thread System Migration Summary | [archive/MIGRATION_COMPLETE.md](archive/MIGRATION_COMPLETE.md) |
 
 ---
 

@@ -407,83 +407,83 @@ category: "GUID"
 
 | SDS ID | 설계 요소 | 헤더 파일 | 소스 파일 |
 |--------|---------|-----------|----------|
-| DES-CORE-001 | `dicom_tag` | `include/pacs/core/dicom_tag.hpp` | `src/core/dicom_tag.cpp` |
-| DES-CORE-002 | `dicom_element` | `include/pacs/core/dicom_element.hpp` | `src/core/dicom_element.cpp` |
-| DES-CORE-003 | `dicom_dataset` | `include/pacs/core/dicom_dataset.hpp` | `src/core/dicom_dataset.cpp` |
-| DES-CORE-004 | `dicom_file` | `include/pacs/core/dicom_file.hpp` | `src/core/dicom_file.cpp` |
-| DES-CORE-005 | `dicom_dictionary` | `include/pacs/core/dicom_dictionary.hpp` | `src/core/dicom_dictionary.cpp`, `src/core/standard_tags_data.cpp` |
-| - | `tag_info` | `include/pacs/core/tag_info.hpp` | `src/core/tag_info.cpp` |
-| - | `dicom_tag_constants` | `include/pacs/core/dicom_tag_constants.hpp` | (헤더 전용) |
+| DES-CORE-001 | `dicom_tag` | `include/kcenon/pacs/core/dicom_tag.h` | `src/core/dicom_tag.cpp` |
+| DES-CORE-002 | `dicom_element` | `include/kcenon/pacs/core/dicom_element.h` | `src/core/dicom_element.cpp` |
+| DES-CORE-003 | `dicom_dataset` | `include/kcenon/pacs/core/dicom_dataset.h` | `src/core/dicom_dataset.cpp` |
+| DES-CORE-004 | `dicom_file` | `include/kcenon/pacs/core/dicom_file.h` | `src/core/dicom_file.cpp` |
+| DES-CORE-005 | `dicom_dictionary` | `include/kcenon/pacs/core/dicom_dictionary.h` | `src/core/dicom_dictionary.cpp`, `src/core/standard_tags_data.cpp` |
+| - | `tag_info` | `include/kcenon/pacs/core/tag_info.h` | `src/core/tag_info.cpp` |
+| - | `dicom_tag_constants` | `include/kcenon/pacs/core/dicom_tag_constants.h` | (헤더 전용) |
 
 ### 5.2 Encoding 모듈 구현
 
 | SDS ID | 설계 요소 | 헤더 파일 | 소스 파일 |
 |--------|---------|-----------|----------|
-| DES-ENC-001 | `vr_type` | `include/pacs/encoding/vr_type.hpp` | (헤더 전용, enum) |
-| DES-ENC-002 | `vr_info` | `include/pacs/encoding/vr_info.hpp` | `src/encoding/vr_info.cpp` |
-| DES-ENC-003 | `transfer_syntax` | `include/pacs/encoding/transfer_syntax.hpp` | `src/encoding/transfer_syntax.cpp` |
-| DES-ENC-004 | `implicit_vr_codec` | `include/pacs/encoding/implicit_vr_codec.hpp` | `src/encoding/implicit_vr_codec.cpp` |
-| DES-ENC-005 | `explicit_vr_codec` | `include/pacs/encoding/explicit_vr_codec.hpp` | `src/encoding/explicit_vr_codec.cpp` |
-| - | `byte_order` | `include/pacs/encoding/byte_order.hpp` | (헤더 전용) |
+| DES-ENC-001 | `vr_type` | `include/kcenon/pacs/encoding/vr_type.h` | (헤더 전용, enum) |
+| DES-ENC-002 | `vr_info` | `include/kcenon/pacs/encoding/vr_info.h` | `src/encoding/vr_info.cpp` |
+| DES-ENC-003 | `transfer_syntax` | `include/kcenon/pacs/encoding/transfer_syntax.h` | `src/encoding/transfer_syntax.cpp` |
+| DES-ENC-004 | `implicit_vr_codec` | `include/kcenon/pacs/encoding/implicit_vr_codec.h` | `src/encoding/implicit_vr_codec.cpp` |
+| DES-ENC-005 | `explicit_vr_codec` | `include/kcenon/pacs/encoding/explicit_vr_codec.h` | `src/encoding/explicit_vr_codec.cpp` |
+| - | `byte_order` | `include/kcenon/pacs/encoding/byte_order.h` | (헤더 전용) |
 
 ### 5.3 Network 모듈 구현
 
 | SDS ID | 설계 요소 | 헤더 파일 | 소스 파일 |
 |--------|---------|-----------|----------|
-| DES-NET-001 | `pdu_encoder` | `include/pacs/network/pdu_encoder.hpp` | `src/network/pdu_encoder.cpp` |
-| DES-NET-002 | `pdu_decoder` | `include/pacs/network/pdu_decoder.hpp` | `src/network/pdu_decoder.cpp` |
-| DES-NET-003 | `dimse_message` | `include/pacs/network/dimse/dimse_message.hpp` | `src/network/dimse/dimse_message.cpp` |
-| DES-NET-004 | `association` | `include/pacs/network/association.hpp` | `src/network/association.cpp` |
-| DES-NET-005 | `dicom_server` | `include/pacs/network/dicom_server.hpp` | `src/network/dicom_server.cpp` |
-| - | `pdu_types` | `include/pacs/network/pdu_types.hpp` | (헤더 전용) |
-| - | `server_config` | `include/pacs/network/server_config.hpp` | (헤더 전용) |
-| - | `command_field` | `include/pacs/network/dimse/command_field.hpp` | (헤더 전용) |
-| - | `status_codes` | `include/pacs/network/dimse/status_codes.hpp` | (헤더 전용) |
+| DES-NET-001 | `pdu_encoder` | `include/kcenon/pacs/network/pdu_encoder.h` | `src/network/pdu_encoder.cpp` |
+| DES-NET-002 | `pdu_decoder` | `include/kcenon/pacs/network/pdu_decoder.h` | `src/network/pdu_decoder.cpp` |
+| DES-NET-003 | `dimse_message` | `include/kcenon/pacs/network/dimse/dimse_message.h` | `src/network/dimse/dimse_message.cpp` |
+| DES-NET-004 | `association` | `include/kcenon/pacs/network/association.h` | `src/network/association.cpp` |
+| DES-NET-005 | `dicom_server` | `include/kcenon/pacs/network/dicom_server.h` | `src/network/dicom_server.cpp` |
+| - | `pdu_types` | `include/kcenon/pacs/network/pdu_types.h` | (헤더 전용) |
+| - | `server_config` | `include/kcenon/pacs/network/server_config.h` | (헤더 전용) |
+| - | `command_field` | `include/kcenon/pacs/network/dimse/command_field.h` | (헤더 전용) |
+| - | `status_codes` | `include/kcenon/pacs/network/dimse/status_codes.h` | (헤더 전용) |
 
 ### 5.4 Services 모듈 구현
 
 | SDS ID | 설계 요소 | 헤더 파일 | 소스 파일 |
 |--------|---------|-----------|----------|
-| DES-SVC-001 | `verification_scp` | `include/pacs/services/verification_scp.hpp` | `src/services/verification_scp.cpp` |
-| DES-SVC-002 | `storage_scp` | `include/pacs/services/storage_scp.hpp` | `src/services/storage_scp.cpp` |
-| DES-SVC-003 | `storage_scu` | `include/pacs/services/storage_scu.hpp` | `src/services/storage_scu.cpp` |
-| DES-SVC-004 | `query_scp` | `include/pacs/services/query_scp.hpp` | `src/services/query_scp.cpp` |
-| DES-SVC-005 | `retrieve_scp` | `include/pacs/services/retrieve_scp.hpp` | `src/services/retrieve_scp.cpp` |
-| DES-SVC-006 | `worklist_scp` | `include/pacs/services/worklist_scp.hpp` | `src/services/worklist_scp.cpp` |
-| DES-SVC-007 | `mpps_scp` | `include/pacs/services/mpps_scp.hpp` | `src/services/mpps_scp.cpp` |
-| DES-SVC-008 | `sop_class_registry` | `include/pacs/services/sop_class_registry.hpp` | `src/services/sop_class_registry.cpp` |
-| DES-SVC-009 | XA Storage SOP Classes | `include/pacs/services/sop_classes/xa_storage.hpp` | `src/services/sop_classes/xa_storage.cpp` |
-| DES-SVC-010 | `xa_iod_validator` | `include/pacs/services/validation/xa_iod_validator.hpp` | `src/services/validation/xa_iod_validator.cpp` |
-| - | `scp_service` | `include/pacs/services/scp_service.hpp` | (헤더 전용, 인터페이스) |
-| - | `storage_status` | `include/pacs/services/storage_status.hpp` | (헤더 전용) |
-| - | US Storage SOP Classes | `include/pacs/services/sop_classes/us_storage.hpp` | (헤더 전용) |
+| DES-SVC-001 | `verification_scp` | `include/kcenon/pacs/services/verification_scp.h` | `src/services/verification_scp.cpp` |
+| DES-SVC-002 | `storage_scp` | `include/kcenon/pacs/services/storage_scp.h` | `src/services/storage_scp.cpp` |
+| DES-SVC-003 | `storage_scu` | `include/kcenon/pacs/services/storage_scu.h` | `src/services/storage_scu.cpp` |
+| DES-SVC-004 | `query_scp` | `include/kcenon/pacs/services/query_scp.h` | `src/services/query_scp.cpp` |
+| DES-SVC-005 | `retrieve_scp` | `include/kcenon/pacs/services/retrieve_scp.h` | `src/services/retrieve_scp.cpp` |
+| DES-SVC-006 | `worklist_scp` | `include/kcenon/pacs/services/worklist_scp.h` | `src/services/worklist_scp.cpp` |
+| DES-SVC-007 | `mpps_scp` | `include/kcenon/pacs/services/mpps_scp.h` | `src/services/mpps_scp.cpp` |
+| DES-SVC-008 | `sop_class_registry` | `include/kcenon/pacs/services/sop_class_registry.h` | `src/services/sop_class_registry.cpp` |
+| DES-SVC-009 | XA Storage SOP Classes | `include/kcenon/pacs/services/sop_classes/xa_storage.h` | `src/services/sop_classes/xa_storage.cpp` |
+| DES-SVC-010 | `xa_iod_validator` | `include/kcenon/pacs/services/validation/xa_iod_validator.h` | `src/services/validation/xa_iod_validator.cpp` |
+| - | `scp_service` | `include/kcenon/pacs/services/scp_service.h` | (헤더 전용, 인터페이스) |
+| - | `storage_status` | `include/kcenon/pacs/services/storage_status.h` | (헤더 전용) |
+| - | US Storage SOP Classes | `include/kcenon/pacs/services/sop_classes/us_storage.h` | (헤더 전용) |
 
 ### 5.5 Storage 모듈 구현
 
 | SDS ID | 설계 요소 | 헤더 파일 | 소스 파일 |
 |--------|---------|-----------|----------|
-| DES-STOR-001 | `storage_interface` | `include/pacs/storage/storage_interface.hpp` | `src/storage/storage_interface.cpp` |
-| DES-STOR-002 | `file_storage` | `include/pacs/storage/file_storage.hpp` | `src/storage/file_storage.cpp` |
-| DES-STOR-003 | `index_database` | `include/pacs/storage/index_database.hpp` | `src/storage/index_database.cpp` |
-| - | `migration_runner` | `include/pacs/storage/migration_runner.hpp` | `src/storage/migration_runner.cpp` |
-| - | `patient_record` | `include/pacs/storage/patient_record.hpp` | (헤더 전용, struct) |
-| - | `study_record` | `include/pacs/storage/study_record.hpp` | (헤더 전용, struct) |
-| - | `series_record` | `include/pacs/storage/series_record.hpp` | (헤더 전용, struct) |
-| - | `instance_record` | `include/pacs/storage/instance_record.hpp` | (헤더 전용, struct) |
-| - | `worklist_record` | `include/pacs/storage/worklist_record.hpp` | (헤더 전용, struct) |
-| - | `mpps_record` | `include/pacs/storage/mpps_record.hpp` | (헤더 전용, struct) |
-| - | `migration_record` | `include/pacs/storage/migration_record.hpp` | (헤더 전용, struct) |
+| DES-STOR-001 | `storage_interface` | `include/kcenon/pacs/storage/storage_interface.h` | `src/storage/storage_interface.cpp` |
+| DES-STOR-002 | `file_storage` | `include/kcenon/pacs/storage/file_storage.h` | `src/storage/file_storage.cpp` |
+| DES-STOR-003 | `index_database` | `include/kcenon/pacs/storage/index_database.h` | `src/storage/index_database.cpp` |
+| - | `migration_runner` | `include/kcenon/pacs/storage/migration_runner.h` | `src/storage/migration_runner.cpp` |
+| - | `patient_record` | `include/kcenon/pacs/storage/patient_record.h` | (헤더 전용, struct) |
+| - | `study_record` | `include/kcenon/pacs/storage/study_record.h` | (헤더 전용, struct) |
+| - | `series_record` | `include/kcenon/pacs/storage/series_record.h` | (헤더 전용, struct) |
+| - | `instance_record` | `include/kcenon/pacs/storage/instance_record.h` | (헤더 전용, struct) |
+| - | `worklist_record` | `include/kcenon/pacs/storage/worklist_record.h` | (헤더 전용, struct) |
+| - | `mpps_record` | `include/kcenon/pacs/storage/mpps_record.h` | (헤더 전용, struct) |
+| - | `migration_record` | `include/kcenon/pacs/storage/migration_record.h` | (헤더 전용, struct) |
 
 ### 5.6 Integration 모듈 구현
 
 | SDS ID | 설계 요소 | 헤더 파일 | 소스 파일 |
 |--------|---------|-----------|----------|
-| DES-INT-001 | `container_adapter` | `include/pacs/integration/container_adapter.hpp` | `src/integration/container_adapter.cpp` |
-| DES-INT-002 | `network_adapter` | `include/pacs/integration/network_adapter.hpp` | `src/integration/network_adapter.cpp` |
-| DES-INT-003 | `thread_adapter` | `include/pacs/integration/thread_adapter.hpp` | `src/integration/thread_adapter.cpp` |
-| DES-INT-004 | `logger_adapter` | `include/pacs/integration/logger_adapter.hpp` | `src/integration/logger_adapter.cpp` |
-| DES-INT-005 | `monitoring_adapter` | `include/pacs/integration/monitoring_adapter.hpp` | `src/integration/monitoring_adapter.cpp` |
-| - | `dicom_session` | `include/pacs/integration/dicom_session.hpp` | `src/integration/dicom_session.cpp` |
+| DES-INT-001 | `container_adapter` | `include/kcenon/pacs/integration/container_adapter.h` | `src/integration/container_adapter.cpp` |
+| DES-INT-002 | `network_adapter` | `include/kcenon/pacs/integration/network_adapter.h` | `src/integration/network_adapter.cpp` |
+| DES-INT-003 | `thread_pool_adapter` | `include/kcenon/pacs/integration/thread_pool_adapter.h` | `src/integration/thread_pool_adapter.cpp` |
+| DES-INT-004 | `logger_adapter` | `include/kcenon/pacs/integration/logger_adapter.h` | `src/integration/logger_adapter.cpp` |
+| DES-INT-005 | `monitoring_adapter` | `include/kcenon/pacs/integration/monitoring_adapter.h` | `src/integration/monitoring_adapter.cpp` |
+| - | `dicom_session` | `include/kcenon/pacs/integration/dicom_session.h` | `src/integration/dicom_session.cpp` |
 
 ### 5.7 구현 요약
 
@@ -572,7 +572,7 @@ category: "GUID"
 |--------|---------|-----------|----------|
 | DES-INT-001 | `container_adapter` | `tests/integration/container_adapter_test.cpp` | - |
 | DES-INT-002 | `network_adapter` | `tests/integration/network_adapter_test.cpp` | - |
-| DES-INT-003 | `thread_adapter` | `tests/integration/thread_adapter_test.cpp` | - |
+| DES-INT-003 | `thread_pool_adapter` | `tests/integration/thread_system_direct_test.cpp` | - |
 | DES-INT-004 | `logger_adapter` | `tests/integration/logger_adapter_test.cpp` | - |
 | DES-INT-005 | `monitoring_adapter` | `tests/integration/monitoring_adapter_test.cpp` | - |
 

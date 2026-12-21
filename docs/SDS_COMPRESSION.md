@@ -112,7 +112,7 @@ Where:
 
 **Traces to:** SRS-CODEC-001 (Image Compression), NFR-1 (Performance)
 
-**File:** `include/pacs/encoding/compression/compression_codec.hpp`
+**File:** `include/kcenon/pacs/encoding/compression/compression_codec.h`
 
 Abstract base class for all image compression codecs using Strategy pattern.
 
@@ -175,7 +175,7 @@ protected:
 
 **Traces to:** SRS-CODEC-001 (Image Compression)
 
-**File:** `include/pacs/encoding/compression/image_params.hpp`
+**File:** `include/kcenon/pacs/encoding/compression/image_params.h`
 
 Image parameter structure mapping to DICOM Image Pixel Module (C.7.6.3).
 
@@ -239,7 +239,7 @@ struct image_params {
 
 **Traces to:** SRS-CODEC-001 (Image Compression), NFR-1 (Performance)
 
-**File:** `include/pacs/encoding/compression/jpeg_baseline_codec.hpp`, `src/encoding/compression/jpeg_baseline_codec.cpp`
+**File:** `include/kcenon/pacs/encoding/compression/jpeg_baseline_codec.h`, `src/encoding/compression/jpeg_baseline_codec.cpp`
 
 JPEG Baseline (Process 1) implementation using libjpeg-turbo.
 
@@ -302,7 +302,7 @@ private:
 
 **Traces to:** SRS-CODEC-001 (Image Compression), SRS-CODEC-002 (Lossless Compression)
 
-**File:** `include/pacs/encoding/compression/jpeg_lossless_codec.hpp`, `src/encoding/compression/jpeg_lossless_codec.cpp`
+**File:** `include/kcenon/pacs/encoding/compression/jpeg_lossless_codec.h`, `src/encoding/compression/jpeg_lossless_codec.cpp`
 
 JPEG Lossless (Process 14, Selection Value 1) implementation.
 
@@ -382,7 +382,7 @@ private:
 
 **Traces to:** SRS-CODEC-001 (Image Compression), SRS-CODEC-002 (Lossless Compression)
 
-**File:** `include/pacs/encoding/compression/jpeg2000_codec.hpp`, `src/encoding/compression/jpeg2000_codec.cpp`
+**File:** `include/kcenon/pacs/encoding/compression/jpeg2000_codec.h`, `src/encoding/compression/jpeg2000_codec.cpp`
 
 JPEG 2000 implementation using OpenJPEG library.
 
@@ -465,7 +465,7 @@ private:
 
 **Traces to:** SRS-CODEC-001 (Image Compression), SRS-CODEC-002 (Lossless Compression)
 
-**File:** `include/pacs/encoding/compression/jpeg_ls_codec.hpp`, `src/encoding/compression/jpeg_ls_codec.cpp`
+**File:** `include/kcenon/pacs/encoding/compression/jpeg_ls_codec.h`, `src/encoding/compression/jpeg_ls_codec.cpp`
 
 JPEG-LS implementation using CharLS library.
 
@@ -548,7 +548,7 @@ private:
 
 **Traces to:** SRS-CODEC-002 (Lossless Compression)
 
-**File:** `include/pacs/encoding/compression/rle_codec.hpp`, `src/encoding/compression/rle_codec.cpp`
+**File:** `include/kcenon/pacs/encoding/compression/rle_codec.h`, `src/encoding/compression/rle_codec.cpp`
 
 DICOM RLE Lossless implementation (pure C++, no external dependencies).
 
@@ -637,7 +637,7 @@ private:
 
 **Traces to:** SRS-CODEC-001 (Image Compression)
 
-**File:** `include/pacs/encoding/compression/codec_factory.hpp`, `src/encoding/compression/codec_factory.cpp`
+**File:** `include/kcenon/pacs/encoding/compression/codec_factory.h`, `src/encoding/compression/codec_factory.cpp`
 
 Factory class for creating codec instances based on Transfer Syntax UID.
 
@@ -701,7 +701,7 @@ if (codec) {
 
 **Traces to:** SRS-CODEC-003 (Transfer Syntax Support)
 
-**File:** `include/pacs/encoding/explicit_vr_big_endian_codec.hpp`, `src/encoding/explicit_vr_big_endian_codec.cpp`
+**File:** `include/kcenon/pacs/encoding/explicit_vr_big_endian_codec.h`, `src/encoding/explicit_vr_big_endian_codec.cpp`
 
 Encoder/decoder for Explicit VR Big Endian transfer syntax (retired but required for legacy interoperability).
 
@@ -993,15 +993,15 @@ private:
 
 | SDS ID | Design Element | Header File | Source File |
 |--------|----------------|-------------|-------------|
-| DES-ENC-006 | explicit_vr_big_endian_codec | `include/pacs/encoding/explicit_vr_big_endian_codec.hpp` | `src/encoding/explicit_vr_big_endian_codec.cpp` |
-| DES-ENC-007 | codec_factory | `include/pacs/encoding/compression/codec_factory.hpp` | `src/encoding/compression/codec_factory.cpp` |
-| DES-ENC-008 | compression_codec, compression_options, compression_result | `include/pacs/encoding/compression/compression_codec.hpp` | - |
-| DES-ENC-009 | jpeg_baseline_codec | `include/pacs/encoding/compression/jpeg_baseline_codec.hpp` | `src/encoding/compression/jpeg_baseline_codec.cpp` |
-| DES-ENC-010 | jpeg_lossless_codec | `include/pacs/encoding/compression/jpeg_lossless_codec.hpp` | `src/encoding/compression/jpeg_lossless_codec.cpp` |
-| DES-ENC-011 | jpeg_ls_codec | `include/pacs/encoding/compression/jpeg_ls_codec.hpp` | `src/encoding/compression/jpeg_ls_codec.cpp` |
-| DES-ENC-012 | jpeg2000_codec | `include/pacs/encoding/compression/jpeg2000_codec.hpp` | `src/encoding/compression/jpeg2000_codec.cpp` |
-| DES-ENC-013 | rle_codec | `include/pacs/encoding/compression/rle_codec.hpp` | `src/encoding/compression/rle_codec.cpp` |
-| - | image_params, photometric_interpretation | `include/pacs/encoding/compression/image_params.hpp` | - |
+| DES-ENC-006 | explicit_vr_big_endian_codec | `include/kcenon/pacs/encoding/explicit_vr_big_endian_codec.h` | `src/encoding/explicit_vr_big_endian_codec.cpp` |
+| DES-ENC-007 | codec_factory | `include/kcenon/pacs/encoding/compression/codec_factory.h` | `src/encoding/compression/codec_factory.cpp` |
+| DES-ENC-008 | compression_codec, compression_options, compression_result | `include/kcenon/pacs/encoding/compression/compression_codec.h` | - |
+| DES-ENC-009 | jpeg_baseline_codec | `include/kcenon/pacs/encoding/compression/jpeg_baseline_codec.h` | `src/encoding/compression/jpeg_baseline_codec.cpp` |
+| DES-ENC-010 | jpeg_lossless_codec | `include/kcenon/pacs/encoding/compression/jpeg_lossless_codec.h` | `src/encoding/compression/jpeg_lossless_codec.cpp` |
+| DES-ENC-011 | jpeg_ls_codec | `include/kcenon/pacs/encoding/compression/jpeg_ls_codec.h` | `src/encoding/compression/jpeg_ls_codec.cpp` |
+| DES-ENC-012 | jpeg2000_codec | `include/kcenon/pacs/encoding/compression/jpeg2000_codec.h` | `src/encoding/compression/jpeg2000_codec.cpp` |
+| DES-ENC-013 | rle_codec | `include/kcenon/pacs/encoding/compression/rle_codec.h` | `src/encoding/compression/rle_codec.cpp` |
+| - | image_params, photometric_interpretation | `include/kcenon/pacs/encoding/compression/image_params.h` | - |
 
 ### 11.3 SDS to Test Traceability
 

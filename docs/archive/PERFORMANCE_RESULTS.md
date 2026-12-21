@@ -3,10 +3,12 @@ doc_id: "PAC-PERF-004"
 doc_title: "Performance Results After Thread Migration"
 doc_version: "0.1.0.0"
 doc_date: "2026-04-04"
-doc_status: "Released"
+doc_status: "Deprecated"
 project: "pacs_system"
 category: "PERF"
 ---
+
+> **Deprecated / Archived**: Historical thread-migration test report preserved for reference. Current baselines and benchmark indices live in [performance/BASELINE.md](../performance/BASELINE.md) and [BENCHMARKS.md](../BENCHMARKS.md).
 
 # Performance Results After Thread Migration
 

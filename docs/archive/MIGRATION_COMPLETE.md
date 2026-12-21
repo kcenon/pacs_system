@@ -3,10 +3,12 @@ doc_id: "PAC-MIGR-002"
 doc_title: "Thread System Migration Complete"
 doc_version: "0.1.0.0"
 doc_date: "2026-04-04"
-doc_status: "Released"
+doc_status: "Deprecated"
 project: "pacs_system"
 category: "MIGR"
 ---
+
+> **Deprecated / Archived**: Historical thread-migration completion summary preserved for reference. See [performance/BASELINE.md](../performance/BASELINE.md) and [BENCHMARKS.md](../BENCHMARKS.md).
 
 # Thread System Migration Complete
 

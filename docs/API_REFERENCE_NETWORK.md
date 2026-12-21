@@ -1,8 +1,8 @@
 ---
-doc_id: "PAC-API-002-NETWORK"
+doc_id: "PAC-API-007"
 doc_title: "API Reference - Network Module"
-doc_version: "0.1.5.0"
-doc_date: "2026-04-04"
+doc_version: "0.1.5"
+doc_date: "2026-12-21"
 doc_status: "Released"
 project: "pacs_system"
 category: "API"
@@ -33,7 +33,7 @@ category: "API"
 DICOM Association management.
 
 ```cpp
-#include <pacs/network/association.h>
+#include <kcenon/pacs/network/association.h>
 
 namespace pacs::network {
 
@@ -141,7 +141,7 @@ Received identifiers are escaped into individual output path components.
 DIMSE message handling for both DIMSE-C and DIMSE-N services.
 
 ```cpp
-#include <pacs/network/dimse/dimse_message.hpp>
+#include <kcenon/pacs/network/dimse/dimse_message.h>
 
 namespace pacs::network::dimse {
 
@@ -322,7 +322,7 @@ Bridge between network_system's messaging_session and DICOM protocol handling.
 This class is part of the Phase 4 network_system integration effort.
 
 ```cpp
-#include <pacs/network/v2/dicom_association_handler.hpp>
+#include <kcenon/pacs/network/v2/dicom_association_handler.h>
 
 namespace pacs::network::v2 {
 
@@ -400,7 +400,7 @@ public:
 **Example Usage:**
 
 ```cpp
-#include <pacs/network/v2/dicom_association_handler.hpp>
+#include <kcenon/pacs/network/v2/dicom_association_handler.h>
 
 using namespace pacs::network;
 using namespace pacs::network::v2;
@@ -441,15 +441,18 @@ handler->start();
 
 ---
 
-### `pacs::network::v2::dicom_server_v2`
+### `kcenon::pacs::network::v2::dicom_server_v2`
 
-DICOM server using network_system's messaging_server for connection management.
-This is the recommended server implementation for new applications.
+DICOM server using `network_system::facade::tcp_facade` (`create_server()` for
+plaintext or `detail::make_tls_server()` -> `tcp_facade::create_server_secure()`
+for TLS) and `i_protocol_server` for Zero-Asio connection management.
+Supports zero-downtime certificate rotation via `reload_tls(const tls_config&)`.
 
 ```cpp
-#include <pacs/network/v2/dicom_server_v2.hpp>
+#include <kcenon/pacs/network/tls_config.h>
+#include <kcenon/pacs/network/v2/dicom_server_v2.h>
 
-namespace pacs::network::v2 {
+namespace kcenon::pacs::network::v2 {
 
 class dicom_server_v2 {
 public:
@@ -475,18 +478,19 @@ public:
 
     // Service registration (call before start)
     void register_service(services::scp_service_ptr service);
-    std::vector<std::string> supported_sop_classes() const;
+    [[nodiscard]] std::vector<std::string> supported_sop_classes() const;
 
-    // Lifecycle
-    Result<std::monostate> start();
+    // Lifecycle & zero-downtime TLS rotation
+    [[nodiscard]] Result<std::monostate> start();
     void stop(duration timeout = std::chrono::seconds{30});
     void wait_for_shutdown();
+    [[nodiscard]] VoidResult reload_tls(const tls_config& new_tls);
 
     // Status
-    bool is_running() const noexcept;
-    size_t active_associations() const noexcept;
-    server_statistics get_statistics() const;
-    const server_config& config() const noexcept;
+    [[nodiscard]] bool is_running() const noexcept;
+    [[nodiscard]] size_t active_associations() const noexcept;
+    [[nodiscard]] server_statistics get_statistics() const;
+    [[nodiscard]] const server_config& config() const noexcept;
 
     // Callbacks
     void on_association_established(association_established_callback callback);
@@ -494,15 +498,31 @@ public:
     void on_error(error_callback callback);
 };
 
-} // namespace pacs::network::v2
+} // namespace kcenon::pacs::network::v2
+```
+
+**Zero-Downtime TLS Rotation (`reload_tls`):**
+
+1. `dicom_server_v2::reload_tls(const tls_config& new_tls)` validates the running server state, confirms TLS is enabled, rejects runtime `verify_peer` mutation, and builds/validates paths before delegating.
+2. Delegates to `detail::reload_tls_server(*srv, new_tls)` (`include/kcenon/pacs/network/detail/tls_server.h`).
+3. `detail::reload_tls_server()` maps `tls_config` to `kcenon::network::tls_policy_config` and calls `i_protocol_server::reload_tls()` for an off-mutex `SSL_CTX` build and atomic context swap without dropping active associations.
+
+```cpp
+// Rotate server certificate/key in place while active associations continue
+tls_config rotated = server.config().tls;
+rotated.cert_path = "/etc/pacs/certs/server-rotated.pem";
+rotated.key_path = "/etc/pacs/certs/server-rotated.key";
+if (auto res = server.reload_tls(rotated); res.is_err()) {
+    std::cerr << "TLS reload failed: " << res.error().message << '\n';
+}
 ```
 
 **Usage Example:**
 
 ```cpp
-#include <pacs/network/v2/dicom_server_v2.hpp>
-#include <pacs/services/verification_scp.hpp>
-#include <pacs/services/storage_scp.hpp>
+#include <kcenon/pacs/network/v2/dicom_server_v2.h>
+#include <kcenon/pacs/services/verification_scp.h>
+#include <kcenon/pacs/services/storage_scp.h>
 
 using namespace pacs::network;
 using namespace pacs::network::v2;
