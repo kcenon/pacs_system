@@ -1,8 +1,17 @@
 name: Performance Regression
 
 on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'include/**'
+      - 'src/**'
+      - 'benchmarks/**'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - '.github/workflows/performance-regression.yml'
   pull_request:
-    branches: [main]
+    branches: [main, develop]
     paths:
       - 'include/**'
       - 'src/**'
@@ -21,8 +30,11 @@ jobs:
     uses: kcenon/common_system/.github/workflows/reusable-perf-regression.yml@main
     with:
       apt-packages: 'cmake build-essential ninja-build pkg-config libsqlite3-dev libssl-dev libfmt-dev libgtest-dev libgmock-dev libjpeg-turbo8-dev libicu-dev'
-      repetitions: 5
+      repetitions: 7
       threshold-pct: 10
+      det-threshold-pct: 2
+      confirmation-rerun: true
+      validate-schema: true
       timeout-minutes: 40
       comment-title: 'pacs_system Performance A/B Report'
       setup-cmd: |
@@ -33,6 +45,8 @@ jobs:
       build-cmd: |
         cmake -B "$BUILD_DIR" -G Ninja \
           -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_C_COMPILER=gcc \
+          -DCMAKE_CXX_COMPILER=g++ \
           -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF \
           -DPACS_WARNINGS_AS_ERRORS=OFF \
           -DPACS_BUILD_BENCHMARKS=ON \
@@ -43,47 +57,12 @@ jobs:
           -DKCENON_NETWORK_STRICT_DEPS=OFF
         cmake --build "$BUILD_DIR" --target photometric_benchmark windowing_benchmark -j
       run-cmd: |
-        LOG="$BUILD_DIR/bench_raw.log"
-        : > "$LOG"
+        JSONS=()
         for b in photometric_benchmark windowing_benchmark; do
           BIN="$(find "$BUILD_DIR" -type f -name "$b" -perm -111 | head -n 1)"
           if [ -n "$BIN" ]; then
-            echo "=== BIN:$b ===" >> "$LOG"
-            "$BIN" >> "$LOG" 2>&1 || true
+            "$BIN" --json ${PERF_FILTER:+--benchmark_filter="$PERF_FILTER"} > "$BUILD_DIR/${b}.json"
+            JSONS+=("$BUILD_DIR/${b}.json")
           fi
         done
-        python3 - "$LOG" "$PERF_OUT" << 'PY'
-        import json, re, sys
-        text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
-        benches = []
-        current_bin = "pacs"
-        section = None
-        pixels = None
-        for line in text.splitlines():
-            m_bin = re.match(r"^=== BIN:(\S+) ===", line.strip())
-            if m_bin:
-                current_bin = m_bin.group(1)
-                section = None
-                pixels = None
-                continue
-            m_sec = re.match(r"^===\s*(.+?)\s*===$", line.strip())
-            if m_sec:
-                section = m_sec.group(1)
-                pixels = None
-                continue
-            m_pix = re.match(r"^\s*Pixel count:\s*(\d+)\b", line)
-            if m_pix:
-                pixels = m_pix.group(1)
-                continue
-            m_mean = re.match(r"^\s*Mean time:\s*([0-9.]+)\s*(ns|us|ms|s)\b", line)
-            if m_mean and section:
-                label = f"{current_bin}/{section}/{pixels}px" if pixels else f"{current_bin}/{section}"
-                benches.append({
-                    "name": label,
-                    "real_time": float(m_mean.group(1)),
-                    "time_unit": m_mean.group(2),
-                })
-                section = None
-                pixels = None
-        open(sys.argv[2], "w", encoding="utf-8").write(json.dumps({"benchmarks": benches}, indent=2) + "\n")
-        PY
+        python3 "$PERF_HARNESS_DIR/compare_benchmarks.py" --merge-json "$PERF_OUT" "${JSONS[@]}"
