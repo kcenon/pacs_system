@@ -1,7 +1,7 @@
 {
   "name": "kcenon-pacs-system",
-  "version-semver": "0.1.0",
-  "port-version": 11,
+  "version-semver": "2.0.0-rc.1",
+  "port-version": 0,
   "description": "Modern C++20 PACS (Picture Archiving and Communication System) built on the kcenon ecosystem",
   "homepage": "https://github.com/kcenon/pacs_system",
   "license": "Apache-2.0 WITH LLVM-exception",
