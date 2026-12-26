@@ -2,9 +2,10 @@
 """Verify that every pacs_system version source matches an expected release version.
 
 Checked sources:
-  * CMakeLists.txt       project(pacs_system ... VERSION x.y.z ...), single- or multi-line
-  * vcpkg.json           "version-semver" (or another vcpkg version key), parsed as JSON
-  * Doxyfile             PROJECT_NUMBER
+  * VERSION                single-source SemVer string (when present)
+  * CMakeLists.txt         project(pacs_system ... VERSION x.y.z ...), single- or multi-line
+  * vcpkg.json             "version-semver" (or another vcpkg version key), parsed as JSON
+  * Doxyfile               PROJECT_NUMBER
   * vcpkg-ports/<port>/vcpkg.json  the local overlay manifest
 
 Exit codes: 0 all sources match, 1 at least one mismatch, 2 a source is missing or malformed
@@ -17,7 +18,7 @@ from pathlib import Path
 import re
 import sys
 
-SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$")
 VCPKG_VERSION_KEYS = ("version", "version-semver", "version-string", "version-date")
 DEFAULT_PORT = "kcenon-pacs-system"
 DEFAULT_PROJECT = "pacs_system"
@@ -77,6 +78,15 @@ def _cmake_tokens(args):
             for m in re.finditer(r'"((?:[^"\\]|\\.)*)"|([^\s"]+)', args)]
 
 
+def version_file(path):
+    if not path.is_file():
+        raise SourceError(f"{path} not found")
+    value = path.read_text(encoding="utf-8").strip()
+    if not value:
+        raise SourceError(f"{path}: VERSION file is empty")
+    return value
+
+
 def cmake_version(path, project=DEFAULT_PROJECT):
     if not path.is_file():
         raise SourceError(f"{path} not found")
@@ -90,7 +100,10 @@ def cmake_version(path, project=DEFAULT_PROJECT):
         index = tokens.index("VERSION")
         if index + 1 >= len(tokens):
             raise SourceError(f"{path}: project({project}) VERSION has no value")
-        return tokens[index + 1]
+        raw_version = tokens[index + 1]
+        if re.fullmatch(r"\$\{[^}]+\}", raw_version):
+            return re.sub(r"[-+].*$", "", version_file(path.parent / "VERSION"))
+        return raw_version
     raise SourceError(f"{path}: no project({project} ...) command found")
 
 
@@ -128,12 +141,15 @@ def doxygen_version(path):
 
 def collect(root, port=DEFAULT_PORT, project=DEFAULT_PROJECT):
     """Return [(label, version or None, error or None)] for every checked source."""
-    sources = [
+    sources = []
+    if (root / "VERSION").is_file():
+        sources.append(("VERSION", lambda: version_file(root / "VERSION")))
+    sources.extend([
         ("CMakeLists.txt project() VERSION", lambda: cmake_version(root / "CMakeLists.txt", project)),
         ("vcpkg.json", lambda: vcpkg_version(root / "vcpkg.json")),
         ("Doxyfile PROJECT_NUMBER", lambda: doxygen_version(root / "Doxyfile")),
         (f"vcpkg-ports/{port}/vcpkg.json", lambda: vcpkg_version(root / "vcpkg-ports" / port / "vcpkg.json")),
-    ]
+    ])
     results = []
     for label, read in sources:
         try:
@@ -145,15 +161,17 @@ def collect(root, port=DEFAULT_PORT, project=DEFAULT_PROJECT):
 
 def verify(expected, root, port=DEFAULT_PORT, project=DEFAULT_PROJECT, out=sys.stdout):
     if not SEMVER.match(expected):
-        print(f"ERROR: expected version '{expected}' is not MAJOR.MINOR.PATCH", file=out)
+        print(f"ERROR: expected version '{expected}' is not MAJOR.MINOR.PATCH[-PRERELEASE]", file=out)
         return 2
+    expected_core = re.sub(r"[-+].*$", "", expected)
     status = 0
     for label, version, error in collect(root, port, project):
+        target = expected_core if label == "CMakeLists.txt project() VERSION" else expected
         if error:
             print(f"ERROR   {label}: {error}", file=out)
             status = 2
-        elif version != expected:
-            print(f"MISMATCH {label}: {version} (expected {expected})", file=out)
+        elif version != target:
+            print(f"MISMATCH {label}: {version} (expected {target})", file=out)
             status = max(status, 1)
         else:
             print(f"OK      {label}: {version}", file=out)

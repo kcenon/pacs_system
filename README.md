@@ -1,6 +1,6 @@
 # PACS System
 
-Status: active (ongoing development toward v1.0) | Latest release: [v0.1.0](https://github.com/kcenon/pacs_system/releases/tag/v0.1.0)
+Status: active (target 2.0.0-rc.1 in unified v2.0.0 ecosystem train) | Latest release: [v0.1.0](https://github.com/kcenon/pacs_system/releases/tag/v0.1.0)
 
 > **Language:** **English** | [한국어](README.kr.md)
 
@@ -211,7 +211,7 @@ pacs_system/
 ├── examples/             # Progressive tutorials (examples/tutorials/)
 ├── tools/                # CLI utilities, one subdirectory per tool
 ├── docs/                 # Documentation (Markdown)
-└── CMakeLists.txt        # Build configuration (project VERSION 0.1.0)
+└── CMakeLists.txt        # Build configuration (reads VERSION: 2.0.0-rc.1)
 ```
 
 The per-module table and the file-level tree are in [Project Structure](docs/PROJECT_STRUCTURE.md#public-header-modules);
@@ -257,7 +257,7 @@ or when the copy in `README.kr.md` differs.
 | **Example Programs** | 5 apps |
 | **Documentation** | 115 markdown files |
 | **CI/CD Workflows** | 28 workflows |
-| **Version** | 0.1.0 |
+| **Version** | 2.0.0-rc.1 |
 
 <!-- STATS_END -->
 

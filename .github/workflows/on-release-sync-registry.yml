@@ -60,11 +60,11 @@ jobs:
 
   sync:
     needs: verify-archive
-    uses: kcenon/common_system/.github/workflows/sync-vcpkg-registry.yml@fdb4eef520f3290b365bb817f7f697ec13980f1e
+    uses: kcenon/common_system/.github/workflows/sync-vcpkg-registry.yml@ddd690782e53f5a30f47fb80aa7818c6630547cd
     with:
       port-name: kcenon-pacs-system
       version: ${{ github.event.release.tag_name }}
-      coherence-tools-ref: 6f76d9b9480d0dffc9167dc4a2ca564cde708b4b
+      coherence-tools-ref: ddd690782e53f5a30f47fb80aa7818c6630547cd
       tag-reality-mode: advisory
     secrets:
       REGISTRY_PAT: ${{ secrets.VCPKG_REGISTRY_PAT }}

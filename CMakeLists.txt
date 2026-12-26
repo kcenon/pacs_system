@@ -1,17 +1,22 @@
 cmake_minimum_required(VERSION 3.20)
 
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" PROJECT_VERSION_RAW)
+string(STRIP "${PROJECT_VERSION_RAW}" PROJECT_VERSION_RAW)
+string(REGEX REPLACE "[-+].*$" "" PROJECT_VERSION_CORE "${PROJECT_VERSION_RAW}")
+set(PACS_VERSION_STAGE "")
+if(PROJECT_VERSION_RAW MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+-([^+]+)")
+    set(PACS_VERSION_STAGE "${CMAKE_MATCH_1}")
+endif()
+
 project(pacs_system
-    VERSION 0.1.0
+    VERSION ${PROJECT_VERSION_CORE}
     DESCRIPTION "Modern C++20 PACS implementation"
     LANGUAGES CXX
 )
 
-# PROJECT_VERSION is the latest published package version (v0.1.0) and must
-# match Doxyfile, vcpkg.json and the overlay port (scripts/verify_release_version.py).
-# The v1.0 API contract is an unreleased milestone (#1095, #1164); raise the
-# version only in the change that prepares the v1.0.0 release. Optional stage
-# suffix for the build summary, e.g. "rc" while preparing a release.
-set(PACS_VERSION_STAGE "")
+# PROJECT_VERSION and PACS_VERSION_STAGE are read from the root VERSION file
+# and must align with Doxyfile, vcpkg.json, and the overlay port
+# (scripts/verify_release_version.py).
 
 ##################################################
 # C++ Standard and Build Configuration

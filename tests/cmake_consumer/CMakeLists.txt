@@ -26,9 +26,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Acceptance criterion #1: find_package(pacs_system <version> REQUIRED) must succeed.
-# The source tree still reports the published package version (0.1.0) until the
-# v1.0.0 release is prepared (#1095); that change raises this default to 1.0.
-set(PACS_CONSUMER_MIN_VERSION "0.1" CACHE STRING "Minimum pacs_system version requested")
+# Request the unified ecosystem 2.0 line matching VERSION (2.0.0-rc.1).
+set(PACS_CONSUMER_MIN_VERSION "2.0" CACHE STRING "Minimum pacs_system version requested")
 find_package(pacs_system ${PACS_CONSUMER_MIN_VERSION} REQUIRED)
 
 add_executable(pacs_consumer consumer.cpp)
