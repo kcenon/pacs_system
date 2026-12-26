@@ -31,9 +31,9 @@ jobs:
         shell: bash
         run: |
           VERSION="${{ inputs.version }}"
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
             echo "ERROR: Invalid version format: $VERSION"
-            echo "Expected: MAJOR.MINOR.PATCH (e.g., 0.2.0)"
+            echo "Expected: MAJOR.MINOR.PATCH[-PRERELEASE] (e.g., 2.0.0 or 2.0.0-rc.1)"
             exit 1
           fi
           echo "Version format valid: $VERSION"

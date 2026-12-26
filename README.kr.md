@@ -1,6 +1,6 @@
 # PACS System
 
-Status: active (v1.0을 향해 개발 진행 중) | 최신 릴리스: [v0.1.0](https://github.com/kcenon/pacs_system/releases/tag/v0.1.0)
+Status: active (통합 v2.0.0 에코시스템 트레인 목표 2.0.0-rc.1) | 최신 릴리스: [v0.1.0](https://github.com/kcenon/pacs_system/releases/tag/v0.1.0)
 
 > **언어:** [English](README.md) | **한국어**
 
@@ -212,7 +212,7 @@ pacs_system/
 ├── examples/             # 점진적 튜토리얼 (examples/tutorials/)
 ├── tools/                # CLI 유틸리티, 도구마다 하나의 하위 디렉터리
 ├── docs/                 # 문서 (마크다운)
-└── CMakeLists.txt        # 빌드 구성 (project VERSION 0.1.0)
+└── CMakeLists.txt        # 빌드 구성 (VERSION 파일 참조: 2.0.0-rc.1)
 ```
 
 모듈별 표와 파일 수준 디렉터리 트리는 [프로젝트 구조](docs/PROJECT_STRUCTURE.kr.md#공개-헤더-모듈)에 있으며,
@@ -258,7 +258,7 @@ pacs_system/
 | **예제 프로그램** | 5 앱 |
 | **문서** | 115 마크다운 파일 |
 | **CI/CD 워크플로우** | 28 워크플로우 |
-| **버전** | 0.1.0 |
+| **버전** | 2.0.0-rc.1 |
 
 <!-- STATS_END -->
 

@@ -2,6 +2,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import re
 import shutil
 import tempfile
 import unittest
@@ -18,7 +19,11 @@ class RealLayoutTests(unittest.TestCase):
     """The repository itself must verify against its CMake project() VERSION."""
 
     def test_repository_sources_agree(self):
-        expected = verifier.cmake_version(ROOT / "CMakeLists.txt")
+        expected = (
+            verifier.version_file(ROOT / "VERSION")
+            if (ROOT / "VERSION").is_file()
+            else verifier.cmake_version(ROOT / "CMakeLists.txt")
+        )
         out = io.StringIO()
         self.assertEqual(verifier.verify(expected, ROOT, out=out), 0, out.getvalue())
         self.assertIn(f"All version sources match {expected}", out.getvalue())
@@ -36,9 +41,15 @@ class FixtureTests(unittest.TestCase):
         self.root = Path(tmp.name)
         for name in ("CMakeLists.txt", "vcpkg.json", "Doxyfile"):
             shutil.copy(ROOT / name, self.root / name)
+        if (ROOT / "VERSION").is_file():
+            shutil.copy(ROOT / "VERSION", self.root / "VERSION")
         (self.root / OVERLAY).parent.mkdir(parents=True)
         shutil.copy(ROOT / OVERLAY, self.root / OVERLAY)
-        self.version = verifier.cmake_version(self.root / "CMakeLists.txt")
+        self.version = (
+            verifier.version_file(self.root / "VERSION")
+            if (self.root / "VERSION").is_file()
+            else verifier.cmake_version(self.root / "CMakeLists.txt")
+        )
 
     def run_verify(self, expected=None):
         out = io.StringIO()
@@ -60,11 +71,21 @@ class FixtureTests(unittest.TestCase):
     def test_expected_version_mismatch_fails(self):
         code, out = self.run_verify("1.0.0")
         self.assertEqual(code, 1)
-        self.assertEqual(out.count("MISMATCH"), 4)
+        expected_mismatches = 5 if (self.root / "VERSION").is_file() else 4
+        self.assertEqual(out.count("MISMATCH"), expected_mismatches)
 
     def test_cmake_mismatch_is_reported(self):
         cmake = self.root / "CMakeLists.txt"
-        cmake.write_text(cmake.read_text(encoding="utf-8").replace(f"VERSION {self.version}", "VERSION 9.9.9", 1))
+        cmake.write_text(
+            re.sub(
+                r"(project\(pacs_system\b.*?VERSION\s+)\S+",
+                r"\g<1>9.9.9",
+                cmake.read_text(encoding="utf-8"),
+                count=1,
+                flags=re.S,
+            ),
+            encoding="utf-8",
+        )
         code, out = self.run_verify()
         self.assertEqual(code, 1)
         self.assertIn("MISMATCH CMakeLists.txt project() VERSION: 9.9.9", out)
@@ -125,6 +146,28 @@ class FixtureTests(unittest.TestCase):
 
     def test_invalid_expected_version_is_rejected(self):
         self.assertEqual(self.run_verify("v0.1")[0], 2)
+        self.assertEqual(self.run_verify("v2.0.0-rc.1")[0], 2)
+
+    def test_prerelease_version_validation(self):
+        if (self.root / "VERSION").is_file():
+            (self.root / "VERSION").write_text("2.0.0-rc.1\n", encoding="utf-8")
+        cmake = self.root / "CMakeLists.txt"
+        cmake.write_text(
+            re.sub(
+                r"(project\(pacs_system\b.*?VERSION\s+)\S+",
+                r"\g<1>${PROJECT_VERSION_CORE}",
+                cmake.read_text(encoding="utf-8"),
+                count=1,
+                flags=re.S,
+            ),
+            encoding="utf-8",
+        )
+        self.set_json_version("vcpkg.json", "2.0.0-rc.1")
+        self.set_json_version(OVERLAY, "2.0.0-rc.1")
+        doxyfile = self.root / "Doxyfile"
+        doxyfile.write_text(doxyfile.read_text(encoding="utf-8").replace(f'"{self.version}"', '"2.0.0-rc.1"', 1), encoding="utf-8")
+        code, out = self.run_verify("2.0.0-rc.1")
+        self.assertEqual(code, 0, out)
 
 
 class CMakeParsingTests(unittest.TestCase):

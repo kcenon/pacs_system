@@ -84,9 +84,13 @@ calculate_stats() {
     local test_cases
     test_cases=$(grep -r 'TEST_CASE\|TEST_F\|TEST\s*(' tests/ 2>/dev/null | wc -l | tr -d ' ')
 
-    # Version from CMakeLists.txt (from project() command)
+    # Version from VERSION file (fallback to CMakeLists.txt project() command)
     local version
-    version=$(sed -n '/^project(/,/)/p' CMakeLists.txt | grep -oE 'VERSION\s+[0-9]+\.[0-9]+\.[0-9]+' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || echo "0.0.0")
+    if [[ -f VERSION ]]; then
+        version=$(tr -d '[:space:]' < VERSION)
+    else
+        version=$(sed -n '/^project(/,/)/p' CMakeLists.txt | grep -oE 'VERSION\s+[0-9]+\.[0-9]+\.[0-9]+' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || echo "0.0.0")
+    fi
 
     # Output based on format
     case "${OUTPUT_FORMAT}" in

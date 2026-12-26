@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0-rc.1] - 2026-12-26
+
+### Changed
+
+- Align `pacs_system` with the unified ecosystem `2.0.0` baseline: add root `VERSION` (`2.0.0-rc.1`) as SSOT read by `CMakeLists.txt`, update `vcpkg.json`, overlay port `vcpkg-ports/kcenon-pacs-system/vcpkg.json` (`port-version: 0`), `Doxyfile`, C++20 module version metadata, consumer minimum version (`2.0`), release/verification scripts, and documentation, remove stale `openssl` `3.4.1` override, and pin `.github/workflows/on-release-sync-registry.yml` and coherence tools to `common_system@ddd690782e53f5a30f47fb80aa7818c6630547cd`.
+
 > **Release state:** The latest published release is still [0.1.0](#010---2026-03-13)
 > (`v0.1.0`; vcpkg `kcenon-pacs-system` 0.1.0, port-version 11). Entries below are untagged.
 > Many of them prepare the planned v1.0 API contract, which remains unreleased: no v1.0.0 tag,
