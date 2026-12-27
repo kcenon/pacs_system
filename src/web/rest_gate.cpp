@@ -14,11 +14,13 @@
 #include "kcenon/pacs/web/auth/oauth2_middleware.h"
 #include "kcenon/pacs/web/endpoints/system_endpoints.h"
 #include "kcenon/pacs/web/rest_config.h"
+#include "kcenon/pacs/web/rest_types.h"
 
 #include <array>
 #include <chrono>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 // Workaround for Windows: DELETE is defined as a macro in <winnt.h>
@@ -33,6 +35,46 @@ namespace {
 
 bool starts_with(std::string_view text, std::string_view prefix) {
   return text.substr(0, prefix.size()) == prefix;
+}
+
+bool is_protected_v2_route(std::string_view url) {
+  return url == "/api/v2" || starts_with(url, "/api/v2/");
+}
+
+bool is_closed_legacy_route(crow::HTTPMethod method, std::string_view url) {
+  if (method == crow::HTTPMethod::OPTIONS) {
+    return false;
+  }
+  if (url == "/api/v1/patients" || starts_with(url, "/api/v1/patients/")) {
+    return true;
+  }
+  // Close direct QIDO-RS GET/HEAD search routes in protected mode while keeping
+  // POST /dicomweb/studies (STOW-RS archival ingestion) open and isolated.
+  if (method == crow::HTTPMethod::GET || method == crow::HTTPMethod::HEAD) {
+    if (url == "/dicomweb/studies" || starts_with(url, "/dicomweb/studies/") ||
+        url == "/dicomweb/series" || starts_with(url, "/dicomweb/series/") ||
+        url == "/dicomweb/instances" ||
+        starts_with(url, "/dicomweb/instances/")) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void ensure_v2_headers(crow::response &res, std::string_view request_ref) {
+  if (res.get_header_value("Cache-Control").empty()) {
+    res.add_header("Cache-Control", "no-store");
+  }
+  if (res.get_header_value("Pragma").empty()) {
+    res.add_header("Pragma", "no-cache");
+  }
+  if (res.get_header_value("X-PACS-Contract-Version").empty()) {
+    res.add_header("X-PACS-Contract-Version", "2.0");
+  }
+  if (res.get_header_value("X-PACS-Request-Ref").empty() &&
+      !request_ref.empty()) {
+    res.add_header("X-PACS-Request-Ref", std::string(request_ref));
+  }
 }
 
 /// Routes that check their own tokens and scopes. Everything else is gated.
@@ -102,6 +144,95 @@ void record_change(rest_server_context &server, const crow::request &req, const 
 } // namespace
 
 void rest_gate::before_handle(crow::request &req, crow::response &res, context &ctx) {
+  if (protected_gate && protected_gate->config.enabled) {
+    if (protected_gate->config.close_legacy_patient_routes &&
+        is_closed_legacy_route(req.method, req.url)) {
+      ctx.request_ref = verified_request_verifier::sanitize_or_generate_request_ref(
+          req.get_header_value("X-PACS-Request-Ref"));
+      res.code = 403;
+      res.add_header("Content-Type", "application/json");
+      ensure_v2_headers(res, ctx.request_ref);
+      res.body = make_error_json("ROUTE_CLOSED",
+                                 "Route is closed in protected patient read mode");
+      res.end();
+      return;
+    }
+
+    if (is_protected_v2_route(req.url)) {
+      ctx.request_ref = verified_request_verifier::sanitize_or_generate_request_ref(
+          req.get_header_value("X-PACS-Request-Ref"));
+      if (req.method == crow::HTTPMethod::OPTIONS) {
+        return;
+      }
+
+      if (protected_gate->emergency_stopped &&
+          protected_gate->emergency_stopped->load(std::memory_order_acquire)) {
+        res.code = 503;
+        res.add_header("Content-Type", "application/json");
+        ensure_v2_headers(res, ctx.request_ref);
+        res.body = make_error_json(
+            "PROTECTED_READS_STOPPED",
+            "Protected patient reads are halted by emergency stop");
+        res.end();
+        return;
+      }
+
+      if (!server || !server->oauth2 || !server->oauth2->enabled()) {
+        res.code = 401;
+        res.add_header("Content-Type", "application/json");
+        res.add_header("WWW-Authenticate", "Bearer");
+        ensure_v2_headers(res, ctx.request_ref);
+        res.body = make_error_json(
+            "UNAUTHORIZED",
+            "OAuth 2.0 authentication is required for protected patient reads");
+        res.end();
+        return;
+      }
+
+      const auto authenticated = server->oauth2->authenticate(req, res);
+      if (!authenticated) {
+        ensure_v2_headers(res, ctx.request_ref);
+        res.end();
+        return;
+      }
+
+      request_verification_input input;
+      input.authenticated_claims = authenticated->claims;
+      input.header_organization = req.get_header_value("X-PACS-Organization");
+      input.header_purpose = req.get_header_value("X-PACS-Purpose");
+      input.header_recipient = req.get_header_value("X-PACS-Recipient");
+      input.header_policy_revision =
+          req.get_header_value("X-PACS-Policy-Revision");
+      input.header_request_ref = ctx.request_ref;
+      input.clock_skew_seconds =
+          server->oauth2->validator().config().clock_skew_seconds;
+
+      verified_request_verifier verifier(protected_gate->config,
+                                         protected_gate->policy,
+                                         protected_gate->emergency_stopped);
+      auto verified = verifier.verify(input);
+      if (std::holds_alternative<verification_failure>(verified)) {
+        const auto &fail = std::get<verification_failure>(verified);
+        res.code = fail.http_status;
+        res.add_header("Content-Type", "application/json");
+        if (fail.http_status == 401) {
+          res.add_header("WWW-Authenticate", "Bearer");
+        }
+        ensure_v2_headers(res, ctx.request_ref);
+        res.body = make_error_json(fail.error_code, fail.message);
+        res.end();
+        return;
+      }
+
+      auto &bundle = std::get<verified_request_bundle>(verified);
+      ctx.subject = std::string(bundle.context.subject());
+      ctx.request_ref = std::string(bundle.context.request_ref());
+      ctx.verified_context.emplace(std::move(bundle.context));
+      ctx.verified_scope.emplace(std::move(bundle.scope));
+      return;
+    }
+  }
+
   if (!server || !server->oauth2 || !server->oauth2->enabled() || guards_itself(req.url)) {
     return;
   }
@@ -120,6 +251,16 @@ void rest_gate::after_handle(crow::request &req, crow::response &res, context &c
   if (server) {
     record_change(*server, req, res, ctx.subject);
   }
+  const bool v2_route = is_protected_v2_route(req.url);
+  if (v2_route) {
+    if (ctx.request_ref.empty()) {
+      ctx.request_ref =
+          verified_request_verifier::sanitize_or_generate_request_ref(
+              req.get_header_value("X-PACS-Request-Ref"));
+    }
+    ensure_v2_headers(res, ctx.request_ref);
+  }
+
   const rest_server_config *config = server ? server->config : nullptr;
   if (config == nullptr || config->cors_allowed_origins.empty()) {
     return;
@@ -128,11 +269,25 @@ void rest_gate::after_handle(crow::request &req, crow::response &res, context &c
   if (res.get_header_value("Access-Control-Allow-Origin").empty()) {
     res.add_header("Access-Control-Allow-Origin", config->cors_allowed_origins);
   }
+  if (v2_route &&
+      res.get_header_value("Access-Control-Expose-Headers").empty()) {
+    res.add_header(
+        "Access-Control-Expose-Headers",
+        "X-PACS-Contract-Version, X-PACS-Request-Ref, X-PACS-Release-Ref");
+  }
   // Crow answers OPTIONS while it reads the URL, before the request's headers exist, so the Origin
   // cannot be compared here. Naming the one configured origin leaves that comparison to the browser.
   if (req.method == crow::HTTPMethod::OPTIONS && res.code < 300) {
     res.add_header("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, DELETE, OPTIONS");
-    res.add_header("Access-Control-Allow-Headers", "Accept, Authorization, Content-Type");
+    if (protected_gate && protected_gate->config.enabled) {
+      res.add_header(
+          "Access-Control-Allow-Headers",
+          "Accept, Authorization, Content-Type, X-PACS-Organization, "
+          "X-PACS-Purpose, X-PACS-Recipient, X-PACS-Policy-Revision, "
+          "X-PACS-Request-Ref");
+    } else {
+      res.add_header("Access-Control-Allow-Headers", "Accept, Authorization, Content-Type");
+    }
     res.add_header("Access-Control-Max-Age", "86400");
   }
 }

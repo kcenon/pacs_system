@@ -18,6 +18,7 @@
 #include <kcenon/pacs/core/result.h>
 #include <sqlite3.h>
 
+#include <charconv>
 #include <chrono>
 #include <ctime>
 #include <iomanip>
@@ -711,27 +712,48 @@ auto patient_repository::patient_count() -> Result<size_t> {
     auto result = db()->select("SELECT COUNT(*) AS count FROM patients;");
     if (result.is_err()) {
         return make_error<size_t>(
-            -1,
+            database_query_error,
             kcenon::pacs::compat::format("Query failed: {}", result.error().message),
             "storage");
     }
 
-    if (!result.value().empty()) {
-        const auto& row = result.value()[0];
-        auto it = row.find("count");
-        if (it == row.end() && !row.empty()) {
-            it = row.begin();
-        }
-
-        if (it != row.end() && !it->second.empty()) {
-            try {
-                return ok(static_cast<size_t>(std::stoll(it->second)));
-            } catch (...) {
-                return ok(static_cast<size_t>(0));
-            }
-        }
+    if (result.value().empty()) {
+        return make_error<size_t>(
+            database_query_error,
+            "Missing count row in database result",
+            "storage");
     }
-    return ok(static_cast<size_t>(0));
+
+    const auto& row = result.value()[0];
+    auto it = row.find("count");
+    if (it == row.end() && !row.empty()) {
+        it = row.begin();
+    }
+    if (it == row.end() || it->second.empty()) {
+        return make_error<size_t>(
+            database_query_error,
+            "Missing count value in query result",
+            "storage");
+    }
+
+    const std::string_view sv = it->second;
+    if (sv[0] == '+' || sv[0] == '-' || sv[0] == ' ' || sv[0] == '\t') {
+        return make_error<size_t>(
+            value_conversion_error,
+            "Invalid numeric count value",
+            "storage");
+    }
+
+    int64_t parsed = 0;
+    const auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), parsed);
+    if (ec != std::errc{} || ptr != sv.data() + sv.size() || parsed < 0) {
+        return make_error<size_t>(
+            value_conversion_error,
+            "Invalid numeric count value",
+            "storage");
+    }
+
+    return ok(static_cast<size_t>(parsed));
 }
 
 // =============================================================================

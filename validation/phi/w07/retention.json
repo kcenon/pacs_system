@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "work_item": "W07",
+  "verification_id": "V21",
+  "issue_ref": "kcenon/pacs_system#1393",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "59112848c2b75e57e9cddf990b752ade3c6cd783",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "storage_tests",
+    "catch2_tag": "[phi][w07][v21]"
+  },
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "storage_tests.global",
+      "name": "W07 V21: reviewer permissions, retention expiry, rotation, restart, and sanitized export",
+      "time_s": 0.003,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "unauthorized_reviewer_denied": true,
+    "authorized_reviewer_reconstructs_within_retention": true,
+    "expired_retention_denied_and_purged": true,
+    "rotation_and_restart_verified": true,
+    "sanitized_export_zero_phi_or_tokens": true
+  },
+  "sensitive_marker_leaks": 0
+}

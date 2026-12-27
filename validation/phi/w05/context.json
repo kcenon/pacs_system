@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "work_item": "W05",
+  "verification_id": "V15",
+  "issue_ref": "kcenon/pacs_system#1391",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "59112848c2b75e57e9cddf990b752ade3c6cd783",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "web_tests",
+    "catch2_tag": "[phi][w05][v15]"
+  },
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W05 V15: concurrent interleaved subjects retain isolated contexts and zero bearer token",
+      "time_s": 0.083,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "interleaved_subjects_verified": [
+      "U1",
+      "U2"
+    ],
+    "cross_context_contamination_count": 0,
+    "raw_bearer_token_retained": false,
+    "shared_rest_server_context_untouched": true
+  },
+  "sensitive_marker_leaks": 0
+}

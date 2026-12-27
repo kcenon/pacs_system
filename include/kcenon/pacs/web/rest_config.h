@@ -23,6 +23,33 @@
 namespace kcenon::pacs::web {
 
 /**
+ * @struct protected_patient_read_config
+ * @brief Opt-in configuration for protected /api/v2 patient read routes
+ */
+struct protected_patient_read_config {
+  /// Register /api/v2/* protected read routes and gate on start_async() (opt-in)
+  bool enabled{false};
+
+  /// Allow external HTTP disclosure only after pre-transfer approval integration
+  bool allow_external_disclosure{false};
+
+  /// Close legacy /api/v1/patients* and direct QIDO-RS GET routes when enabled
+  bool close_legacy_patient_routes{true};
+
+  /// Active policy revision required for verified requests (empty fails closed)
+  std::string required_policy_revision;
+
+  /// Required disclosure purpose (empty fails closed when enabled)
+  std::string required_purpose;
+
+  /// Required downstream recipient (empty fails closed when enabled)
+  std::string required_recipient;
+
+  /// Optional required organization/tenant (when non-empty, must match token/header)
+  std::string required_organization;
+};
+
+/**
  * @struct rest_server_config
  * @brief Configuration options for the REST server
  */
@@ -60,6 +87,9 @@ struct rest_server_config {
   /// Serve the REST API under /api. With false, start_async() serves only DICOMweb and WADO-URI.
   /// Most /api routes check no credentials, so a host that needs authorization turns this off.
   bool enable_rest_api{true};
+
+  /// Opt-in PHI protected patient read configuration (default: disabled)
+  protected_patient_read_config protected_patient_read{};
 };
 
 } // namespace kcenon::pacs::web

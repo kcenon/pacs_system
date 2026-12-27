@@ -21,6 +21,7 @@
 #include "rest_config.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 
 // Forward declarations for PACS monitoring
@@ -42,6 +43,8 @@ class jwks_provider;
 namespace kcenon::pacs::storage {
 class index_database;
 class file_storage;
+class release_approval_store;
+struct patient_access_scope;
 } // namespace kcenon::pacs::storage
 
 namespace kcenon::pacs::network {
@@ -59,6 +62,9 @@ class routing_manager;
 } // namespace kcenon::pacs::client
 
 namespace kcenon::pacs::web {
+
+class patient_disclosure_policy;
+class verified_request_context;
 
 /**
  * @class rest_server
@@ -199,6 +205,40 @@ public:
    */
   void set_oauth2_middleware(
       std::shared_ptr<auth::oauth2_middleware> middleware);
+
+  /**
+   * @brief Set disclosure policy evaluator for opt-in protected /api/v2 reads
+   * @param policy Disclosure policy evaluator (owned privately inside impl)
+   */
+  void set_patient_disclosure_policy(
+      std::shared_ptr<patient_disclosure_policy> policy);
+
+  /**
+   * @brief Set dedicated FULL-sync approval store for protected /api/v2 reads
+   * @param store Dedicated release_approvals.db store (owned privately inside impl)
+   */
+  void set_release_approval_store(
+      std::shared_ptr<storage::release_approval_store> store);
+
+  /**
+   * @brief Register an optional context observer for concurrent isolation tests
+   * @param observer Callback invoked with each verified per-request context
+   */
+  void set_protected_context_observer(
+      std::function<void(const verified_request_context &,
+                         const storage::patient_access_scope &)>
+          observer);
+
+  /**
+   * @brief Atomically halt all protected /api/v2 patient disclosures
+   */
+  void stop_protected_reads() noexcept;
+
+  /**
+   * @brief Check whether emergency stop for protected reads is active
+   * @return true if stop_protected_reads() has been triggered
+   */
+  [[nodiscard]] bool protected_reads_stopped() const noexcept;
 
   // =========================================================================
   // Lifecycle

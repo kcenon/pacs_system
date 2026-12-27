@@ -35,7 +35,11 @@
 #include "kcenon/pacs/web/endpoints/viewer_state_endpoints.h"
 #include "kcenon/pacs/web/endpoints/wado_uri_endpoints.h"
 #include "kcenon/pacs/web/endpoints/worklist_endpoints.h"
+#include "kcenon/pacs/storage/index_database.h"
+#include "kcenon/pacs/storage/release_approval_store.h"
+#include "kcenon/pacs/storage/scoped_patient_storage.h"
 #include "kcenon/pacs/web/auth/oauth2_middleware.h"
+#include "kcenon/pacs/web/protected_patient_read.h"
 #include "kcenon/pacs/web/rest_config.h"
 #include "kcenon/pacs/web/rest_server.h"
 #include "kcenon/pacs/web/rest_types.h"
@@ -99,6 +103,8 @@ void register_storage_commitment_endpoints_impl(
 // crow::SimpleApp overload.
 void register_security_endpoints_impl(rest_app &app,
                                       std::shared_ptr<rest_server_context> ctx);
+void register_protected_patient_endpoints_impl(
+    rest_app &app, std::shared_ptr<protected_patient_read_service> service);
 #ifdef PACS_WITH_DATABASE_SYSTEM
 void register_metrics_endpoints_impl(rest_app &app,
                                      std::shared_ptr<rest_server_context> ctx);
@@ -127,6 +133,14 @@ struct rest_server::impl {
   /// Signals wait() when running turns false
   std::mutex run_mutex;
   std::condition_variable run_cv;
+
+  /// Private protected-read dependencies (never exposed on shared rest_server_context)
+  std::shared_ptr<patient_disclosure_policy> disclosure_policy;
+  std::shared_ptr<storage::release_approval_store> approval_store;
+  std::shared_ptr<std::atomic<bool>> protected_reads_stopped_flag{
+      std::make_shared<std::atomic<bool>>(false)};
+  protected_patient_read_service::context_observer protected_context_observer;
+  std::shared_ptr<protected_patient_read_service> protected_read_service;
 
   impl() : context(std::make_shared<rest_server_context>()) {}
 
@@ -261,6 +275,41 @@ void rest_server::set_oauth2_middleware(
   impl_->context->oauth2 = std::move(middleware);
 }
 
+void rest_server::set_patient_disclosure_policy(
+    std::shared_ptr<patient_disclosure_policy> policy) {
+  std::lock_guard<std::mutex> lock(impl_->mutex);
+  impl_->disclosure_policy = std::move(policy);
+}
+
+void rest_server::set_release_approval_store(
+    std::shared_ptr<storage::release_approval_store> store) {
+  std::lock_guard<std::mutex> lock(impl_->mutex);
+  impl_->approval_store = std::move(store);
+}
+
+void rest_server::set_protected_context_observer(
+    std::function<void(const verified_request_context &,
+                       const storage::patient_access_scope &)>
+        observer) {
+  std::lock_guard<std::mutex> lock(impl_->mutex);
+  impl_->protected_context_observer = std::move(observer);
+  if (impl_->protected_read_service) {
+    impl_->protected_read_service->set_context_observer(
+        impl_->protected_context_observer);
+  }
+}
+
+void rest_server::stop_protected_reads() noexcept {
+  if (impl_ && impl_->protected_reads_stopped_flag) {
+    impl_->protected_reads_stopped_flag->store(true, std::memory_order_release);
+  }
+}
+
+bool rest_server::protected_reads_stopped() const noexcept {
+  return impl_ && impl_->protected_reads_stopped_flag &&
+         impl_->protected_reads_stopped_flag->load(std::memory_order_acquire);
+}
+
 void rest_server::start() {
   std::unique_lock<std::mutex> lifecycle(impl_->lifecycle_mutex);
   if (impl_->running) {
@@ -336,6 +385,40 @@ void rest_server::start_async() {
 #ifdef PACS_WITH_DATABASE_SYSTEM
     endpoints::register_metrics_endpoints_impl(app, impl_->context);
 #endif
+    if (impl_->config.protected_patient_read.enabled) {
+      std::shared_ptr<storage::scoped_patient_storage> scoped_storage;
+      std::shared_ptr<patient_disclosure_policy> policy;
+      std::shared_ptr<storage::release_approval_store> store;
+      protected_patient_read_service::context_observer observer;
+      {
+        std::lock_guard<std::mutex> lock(impl_->mutex);
+        if (impl_->context->database) {
+          scoped_storage = std::make_shared<storage::scoped_patient_storage>(
+              *impl_->context->database);
+        }
+        policy = impl_->disclosure_policy;
+        store = impl_->approval_store;
+        observer = impl_->protected_context_observer;
+      }
+
+      auto gate_state = std::make_shared<protected_gate_state>();
+      gate_state->config = impl_->config.protected_patient_read;
+      gate_state->policy = policy;
+      gate_state->emergency_stopped = impl_->protected_reads_stopped_flag;
+      app.get_middleware<rest_gate>().protected_gate = std::move(gate_state);
+
+      impl_->protected_read_service =
+          std::make_shared<protected_patient_read_service>(
+              impl_->config.protected_patient_read, std::move(scoped_storage),
+              std::move(policy), std::move(store),
+              impl_->protected_reads_stopped_flag);
+      if (observer) {
+        impl_->protected_read_service->set_context_observer(
+            std::move(observer));
+      }
+      endpoints::register_protected_patient_endpoints_impl(
+          app, impl_->protected_read_service);
+    }
   }
 
   app.bindaddr(impl_->config.bind_address)
