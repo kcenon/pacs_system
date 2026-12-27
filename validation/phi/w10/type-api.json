@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "work_item": "W10",
+  "verification_id": "V32",
+  "issue_ref": "kcenon/pacs_system#1396",
+  "base_revision": "3b566471d33b11c7a1394c2fb7d197bff9ec3161",
+  "platform": "Darwin-arm64",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W10 V32: phi<T> rejects copies, conversions, borrowed storage, callbacks, and arbitrary unwrapping while documenting runtime C++ checks",
+      "time_s": 0.008,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "type_name": "kcenon::pacs::web::phi<std::string>",
+    "visibility": "private internal header src/web/phi_patient_model.h",
+    "extra_patient_name_copies_vs_b": 0,
+    "compile_time_guarantees": [
+      "copy_construction_and_assignment_deleted",
+      "default_construction_deleted",
+      "implicit_and_explicit_string_conversions_deleted",
+      "string_view_and_const_char_ptr_conversions_deleted",
+      "borrowed_storage_rejected_by_phi_owning_storage_concept",
+      "general_getters_value_get_str_data_c_str_deleted",
+      "plaintext_callback_with_plaintext_deleted",
+      "ostream_json_escape_make_error_json_deleted",
+      "std_formatter_disabled_rejecting_std_format_and_logger_adapter",
+      "derived_reviewed_ops_return_result_of_phi_string"
+    ],
+    "runtime_checks_required_in_cpp": [
+      "moved_from_invalidation_check_on_transform_and_writer_consumption",
+      "single_use_release_permit_consumption_guard",
+      "permit_authority_snapshot_and_scope_digest_binding",
+      "atomic_emergency_stop_and_raii_scrubbing_on_cancellation"
+    ]
+  }
+}

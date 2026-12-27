@@ -54,6 +54,7 @@ export namespace kcenon::pacs::web {
 // REST server
 using kcenon::pacs::web::rest_server;
 using kcenon::pacs::web::rest_server_config;
+using kcenon::pacs::web::protected_read_implementation_profile;
 using kcenon::pacs::web::protected_patient_read_config;
 using kcenon::pacs::web::verified_request_context;
 using kcenon::pacs::web::patient_disclosure_policy;

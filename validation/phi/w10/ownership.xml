@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="web_tests" errors="0" failures="0" skipped="0" tests="41" hostname="tbd" time="0.009" timestamp="2026-12-27T18:43:28Z">
+    <properties>
+      <property name="random-seed" value="1747410389"/>
+      <property name="filters" value="[phi] [w10] [v31]"/>
+    </properties>
+    <testcase classname="web_tests.global" name="W10 V31: phi&lt;std::string> ownership, zero-copy move, invalidation, transforms, and deterministic release" time="0.009" status="run"/>
+    <system-out/>
+    <system-err/>
+  </testsuite>
+</testsuites>

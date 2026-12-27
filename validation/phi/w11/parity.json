@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "work_item": "W11",
+  "verification_id": "V36",
+  "issue_ref": "kcenon/pacs_system#1397",
+  "base_revision": "3b566471d33b11c7a1394c2fb7d197bff9ec3161",
+  "platform": "Darwin-arm64",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W11 V36: Baseline B and Candidate C achieve 64-vector HTTP, refusal, audit scope, and public patient_record parity",
+      "time_s": 0.171,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "live_w03_parity_vectors_executed": 64,
+    "live_w03_parity_mismatches": 0,
+    "durable_approval_scope_mismatches": 0,
+    "agreed_volatile_fields_only": [
+      "X-PACS-Release-Ref",
+      "per_session_hmac_patient_ref_value",
+      "approval_timestamps"
+    ],
+    "public_patient_record_diff_lines_vs_develop": 0,
+    "baseline_b_remains_default_profile": true,
+    "baseline_b_independently_evaluable": true,
+    "candidate_c_opt_in_only": true,
+    "candidate_c_extra_patient_name_copies": 0,
+    "v31_executed_case_count": 1
+  }
+}
