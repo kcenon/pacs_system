@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "work_item": "W09",
+  "verification_id": "V28",
+  "issue_ref": "kcenon/pacs_system#1395",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "6721356214aac637801fab113d2845a4892e4090",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "web_tests",
+    "catch2_tag": "[phi][w09][v28]"
+  },
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W09 V28: retries distinguish replayed event writes from fresh transfers and stop on revocation",
+      "time_s": 0.074,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "replayed_event_write_deduplicated": true,
+    "conflicting_event_scope_rejected_with_conflict": true,
+    "fresh_transfer_retry_reauthorized_with_new_event_key": true,
+    "unresolved_writes_preserved_for_reconciliation": true,
+    "retries_halted_on_session_revocation": true,
+    "retries_halted_on_emergency_stop": true
+  },
+  "sensitive_marker_leaks": 0
+}

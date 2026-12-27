@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "work_item": "W08",
+  "verification_id": "V25",
+  "issue_ref": "kcenon/pacs_system#1394",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "6721356214aac637801fab113d2845a4892e4090",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "web_tests",
+    "catch2_tag": "[phi][w08][v25]"
+  },
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W08 V25: live T001-T064 contract matrix, HEAD/OPTIONS/CORS, and uniform safe 404",
+      "time_s": 0.213,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "live_w03_vectors_executed": "T001-T064",
+    "live_w03_vector_count": 64,
+    "cache_control_no_store_on_all_v2": true,
+    "release_ref_once_on_200_disclosures_only": true,
+    "head_zero_body_and_no_sensitive_length_leak": true,
+    "options_and_single_origin_cors_verified": true,
+    "wildcard_cors_suppressed_in_protected_mode": true,
+    "uniform_404_across_removed_foreign_unissued_expired_deleted_raw_refs": true,
+    "consumer_correlation_t058_to_t063_verified": true
+  },
+  "sensitive_marker_leaks": 0
+}

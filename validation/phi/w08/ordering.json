@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "work_item": "W08",
+  "verification_id": "V22",
+  "issue_ref": "kcenon/pacs_system#1394",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "6721356214aac637801fab113d2845a4892e4090",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "web_tests",
+    "catch2_tag": "[phi][w08][v22]"
+  },
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W08 V22: approval barrier blocks bytes until ack and pre-denied never reach approval",
+      "time_s": 0.338,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "before_required_approval_protected_bytes": 0,
+    "matching_durable_approvals_per_disclosure": 1,
+    "valid_empty_pages_approved": true,
+    "pre_denied_requests_reaching_approval": 0,
+    "capabilities_approvals_written": 0
+  },
+  "sensitive_marker_leaks": 0
+}

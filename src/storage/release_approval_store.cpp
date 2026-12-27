@@ -1171,6 +1171,14 @@ auto release_approval_store::record_delivery_outcome(
         return make_error<std::monostate>(
             phi_approval_unavailable, "Approval store is closed", "storage");
     }
+    if (config_.fault_injector &&
+        config_.fault_injector->hit(
+            release_store_fault::outcome_write_failure)) {
+        return make_error<std::monostate>(
+            phi_approval_unconfirmed,
+            "Injected outcome write failure before outcome persistence",
+            "storage");
+    }
     if (schema_version_ < 2) {
         return make_error<std::monostate>(
             database_migration_error,
@@ -1317,6 +1325,109 @@ auto release_approval_store::reconcile_by_event_key(
     -> Result<std::optional<release_approval_summary>> {
     std::lock_guard<std::mutex> lock(mutex_);
     return query_summary_locked("event_key", event_key);
+}
+
+auto release_approval_store::list_unresolved_approvals() const
+    -> Result<std::vector<release_approval_summary>> {
+    auto all = export_sanitized_summaries();
+    if (all.is_err()) {
+        return all;
+    }
+    std::vector<release_approval_summary> unresolved;
+    for (auto& item : all.value()) {
+        if (item.reconcile_required || !item.latest_delivery_state.has_value() ||
+            *item.latest_delivery_state == "partial" ||
+            *item.latest_delivery_state == "unknown") {
+            unresolved.push_back(std::move(item));
+        }
+    }
+    return ok(std::move(unresolved));
+}
+
+auto release_approval_store::recover_unresolved_approvals(int64_t now_epoch_s)
+    -> Result<size_t> {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (db_ == nullptr) {
+        return make_error<size_t>(
+            phi_approval_unavailable, "Approval store is closed", "storage");
+    }
+    if (schema_version_ < 2) {
+        return make_error<size_t>(
+            database_migration_error,
+            "release_outcomes table requires schema version >= 2", "storage");
+    }
+
+    const int64_t now_s =
+        now_epoch_s > 0 ? now_epoch_s : current_epoch_seconds();
+
+    immediate_tx_guard tx(db_);
+    if (auto b = tx.begin(); b.is_err()) {
+        return make_error<size_t>(
+            b.error().code, b.error().message, b.error().module);
+    }
+
+    struct pending_row {
+        int64_t approval_pk{0};
+        std::string attempt_id;
+    };
+    std::vector<pending_row> missing_outcomes;
+    {
+        stmt_guard sel;
+        if (sqlite3_prepare_v2(
+                db_,
+                "SELECT a.approval_pk, a.attempt_id "
+                "FROM release_approvals a "
+                "WHERE NOT EXISTS ("
+                "  SELECT 1 FROM release_outcomes o "
+                "  WHERE o.approval_pk = a.approval_pk"
+                ") ORDER BY a.approval_pk ASC;",
+                -1, &sel.stmt, nullptr) != SQLITE_OK) {
+            return make_error<size_t>(
+                database_query_error, sqlite3_errmsg(db_), "storage");
+        }
+        int rc = SQLITE_OK;
+        while ((rc = sqlite3_step(sel.stmt)) == SQLITE_ROW) {
+            missing_outcomes.push_back(pending_row{
+                sqlite3_column_int64(sel.stmt, 0), column_text(sel.stmt, 1)});
+        }
+        if (rc != SQLITE_DONE) {
+            return make_error<size_t>(
+                database_query_error, sqlite3_errmsg(db_), "storage");
+        }
+    }
+
+    size_t recovered = 0;
+    for (const auto& row : missing_outcomes) {
+        stmt_guard ins;
+        if (sqlite3_prepare_v2(
+                db_,
+                "INSERT INTO release_outcomes ("
+                "  approval_pk, attempt_id, delivery_state, "
+                "  reconcile_required, bytes_sent, recorded_at_epoch_s, "
+                "  outcome_note"
+                ") VALUES (?, ?, 'unknown', 1, 0, ?, "
+                "'recovered_missing_outcome');",
+                -1, &ins.stmt, nullptr) != SQLITE_OK) {
+            return make_error<size_t>(
+                database_query_error, sqlite3_errmsg(db_), "storage");
+        }
+        sqlite3_bind_int64(ins.stmt, 1, row.approval_pk);
+        sqlite3_bind_text(ins.stmt, 2, row.attempt_id.data(),
+                          static_cast<int>(row.attempt_id.size()),
+                          SQLITE_STATIC);
+        sqlite3_bind_int64(ins.stmt, 3, now_s);
+        if (sqlite3_step(ins.stmt) != SQLITE_DONE) {
+            return make_error<size_t>(
+                database_query_error, sqlite3_errmsg(db_), "storage");
+        }
+        ++recovered;
+    }
+
+    if (auto c = tx.commit(); c.is_err()) {
+        return make_error<size_t>(
+            c.error().code, c.error().message, c.error().module);
+    }
+    return ok(recovered);
 }
 
 auto release_approval_store::reconstruct_scope(

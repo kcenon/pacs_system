@@ -140,6 +140,13 @@ struct rest_server::impl {
   std::shared_ptr<std::atomic<bool>> protected_reads_stopped_flag{
       std::make_shared<std::atomic<bool>>(false)};
   protected_patient_read_service::context_observer protected_context_observer;
+  protected_patient_read_service::approval_barrier_hook
+      protected_approval_barrier;
+  protected_patient_read_service::post_approval_hook
+      protected_post_approval_hook;
+  protected_transport_fault pending_transport_fault{
+      protected_transport_fault::none};
+  bool pending_transport_fault_one_shot{true};
   std::shared_ptr<protected_patient_read_service> protected_read_service;
 
   impl() : context(std::make_shared<rest_server_context>()) {}
@@ -299,6 +306,68 @@ void rest_server::set_protected_context_observer(
   }
 }
 
+void rest_server::set_protected_approval_barrier(
+    std::function<void(const storage::release_approval_request &)> barrier) {
+  std::lock_guard<std::mutex> lock(impl_->mutex);
+  impl_->protected_approval_barrier = std::move(barrier);
+  if (impl_->protected_read_service) {
+    impl_->protected_read_service->set_approval_barrier_hook(
+        impl_->protected_approval_barrier);
+  }
+}
+
+void rest_server::set_protected_post_approval_hook(
+    std::function<void(const release_permit &)> hook) {
+  std::lock_guard<std::mutex> lock(impl_->mutex);
+  impl_->protected_post_approval_hook = std::move(hook);
+  if (impl_->protected_read_service) {
+    impl_->protected_read_service->set_post_approval_hook(
+        impl_->protected_post_approval_hook);
+  }
+}
+
+void rest_server::arm_protected_transport_fault(protected_transport_fault fault,
+                                                bool one_shot) {
+  std::lock_guard<std::mutex> lock(impl_->mutex);
+  impl_->pending_transport_fault = fault;
+  impl_->pending_transport_fault_one_shot = one_shot;
+  if (impl_->protected_read_service) {
+    impl_->protected_read_service->arm_transport_fault(fault, one_shot);
+  }
+}
+
+void rest_server::clear_protected_transport_fault() {
+  std::lock_guard<std::mutex> lock(impl_->mutex);
+  impl_->pending_transport_fault = protected_transport_fault::none;
+  if (impl_->protected_read_service) {
+    impl_->protected_read_service->clear_transport_fault();
+  }
+}
+
+bool rest_server::has_active_protected_read_lock() const noexcept {
+  if (!impl_) {
+    return false;
+  }
+  std::lock_guard<std::mutex> lock(impl_->mutex);
+  return impl_->protected_read_service &&
+         impl_->protected_read_service->has_active_storage_read_lock();
+}
+
+std::string rest_server::issue_protected_patient_ref(
+    const verified_request_context &ctx,
+    int64_t patient_pk,
+    int64_t override_expires_at_epoch_s) {
+  std::shared_ptr<protected_patient_read_service> svc;
+  {
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    svc = impl_->protected_read_service;
+  }
+  if (!svc) {
+    return {};
+  }
+  return svc->issue_patient_ref(ctx, patient_pk, override_expires_at_epoch_s);
+}
+
 void rest_server::stop_protected_reads() noexcept {
   if (impl_ && impl_->protected_reads_stopped_flag) {
     impl_->protected_reads_stopped_flag->store(true, std::memory_order_release);
@@ -390,6 +459,11 @@ void rest_server::start_async() {
       std::shared_ptr<patient_disclosure_policy> policy;
       std::shared_ptr<storage::release_approval_store> store;
       protected_patient_read_service::context_observer observer;
+      protected_patient_read_service::approval_barrier_hook barrier;
+      protected_patient_read_service::post_approval_hook post_hook;
+      protected_transport_fault initial_fault =
+          protected_transport_fault::none;
+      bool initial_fault_one_shot = true;
       {
         std::lock_guard<std::mutex> lock(impl_->mutex);
         if (impl_->context->database) {
@@ -399,6 +473,10 @@ void rest_server::start_async() {
         policy = impl_->disclosure_policy;
         store = impl_->approval_store;
         observer = impl_->protected_context_observer;
+        barrier = impl_->protected_approval_barrier;
+        post_hook = impl_->protected_post_approval_hook;
+        initial_fault = impl_->pending_transport_fault;
+        initial_fault_one_shot = impl_->pending_transport_fault_one_shot;
       }
 
       auto gate_state = std::make_shared<protected_gate_state>();
@@ -407,17 +485,27 @@ void rest_server::start_async() {
       gate_state->emergency_stopped = impl_->protected_reads_stopped_flag;
       app.get_middleware<rest_gate>().protected_gate = std::move(gate_state);
 
-      impl_->protected_read_service =
-          std::make_shared<protected_patient_read_service>(
-              impl_->config.protected_patient_read, std::move(scoped_storage),
-              std::move(policy), std::move(store),
-              impl_->protected_reads_stopped_flag);
+      auto svc = std::make_shared<protected_patient_read_service>(
+          impl_->config.protected_patient_read, std::move(scoped_storage),
+          std::move(policy), std::move(store),
+          impl_->protected_reads_stopped_flag);
       if (observer) {
-        impl_->protected_read_service->set_context_observer(
-            std::move(observer));
+        svc->set_context_observer(std::move(observer));
       }
-      endpoints::register_protected_patient_endpoints_impl(
-          app, impl_->protected_read_service);
+      if (barrier) {
+        svc->set_approval_barrier_hook(std::move(barrier));
+      }
+      if (post_hook) {
+        svc->set_post_approval_hook(std::move(post_hook));
+      }
+      if (initial_fault != protected_transport_fault::none) {
+        svc->arm_transport_fault(initial_fault, initial_fault_one_shot);
+      }
+      {
+        std::lock_guard<std::mutex> lock(impl_->mutex);
+        impl_->protected_read_service = svc;
+      }
+      endpoints::register_protected_patient_endpoints_impl(app, std::move(svc));
     }
   }
 

@@ -45,20 +45,47 @@ bool is_closed_legacy_route(crow::HTTPMethod method, std::string_view url) {
   if (method == crow::HTTPMethod::OPTIONS) {
     return false;
   }
-  if (url == "/api/v1/patients" || starts_with(url, "/api/v1/patients/")) {
+  if (url == "/api/v1/patients" || starts_with(url, "/api/v1/patients/") ||
+      url == "/api/v1/studies" || starts_with(url, "/api/v1/studies/") ||
+      url == "/api/v1/series" || starts_with(url, "/api/v1/series/") ||
+      url == "/api/v1/instances" || starts_with(url, "/api/v1/instances/") ||
+      url == "/api/v1/worklist" || starts_with(url, "/api/v1/worklist/") ||
+      url == "/api/v1/thumbnails" || starts_with(url, "/api/v1/thumbnails/") ||
+      url == "/api/v1/metadata" || starts_with(url, "/api/v1/metadata/")) {
     return true;
   }
-  // Close direct QIDO-RS GET/HEAD search routes in protected mode while keeping
-  // POST /dicomweb/studies (STOW-RS archival ingestion) open and isolated.
+  // Close direct QIDO-RS, WADO-RS, and WADO-URI GET/HEAD search and retrieval
+  // routes in protected pilot mode while keeping POST /dicomweb/studies
+  // (STOW-RS archival ingestion) open and isolated.
   if (method == crow::HTTPMethod::GET || method == crow::HTTPMethod::HEAD) {
     if (url == "/dicomweb/studies" || starts_with(url, "/dicomweb/studies/") ||
         url == "/dicomweb/series" || starts_with(url, "/dicomweb/series/") ||
         url == "/dicomweb/instances" ||
-        starts_with(url, "/dicomweb/instances/")) {
+        starts_with(url, "/dicomweb/instances/") ||
+        url == "/wado" || starts_with(url, "/wado/")) {
       return true;
     }
   }
   return false;
+}
+
+bool is_single_reviewed_origin(std::string_view origins) noexcept {
+  if (origins.empty() || origins == "*") {
+    return false;
+  }
+  for (char c : origins) {
+    if (c == ',' || c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+      return false;
+    }
+  }
+  return true;
+}
+
+void suppress_head_body(const crow::request &req, crow::response &res) {
+  if (req.method == crow::HTTPMethod::HEAD) {
+    res.body.clear();
+    res.skip_body = true;
+  }
 }
 
 void ensure_v2_headers(crow::response &res, std::string_view request_ref) {
@@ -154,6 +181,7 @@ void rest_gate::before_handle(crow::request &req, crow::response &res, context &
       ensure_v2_headers(res, ctx.request_ref);
       res.body = make_error_json("ROUTE_CLOSED",
                                  "Route is closed in protected patient read mode");
+      suppress_head_body(req, res);
       res.end();
       return;
     }
@@ -173,6 +201,7 @@ void rest_gate::before_handle(crow::request &req, crow::response &res, context &
         res.body = make_error_json(
             "PROTECTED_READS_STOPPED",
             "Protected patient reads are halted by emergency stop");
+        suppress_head_body(req, res);
         res.end();
         return;
       }
@@ -185,6 +214,7 @@ void rest_gate::before_handle(crow::request &req, crow::response &res, context &
         res.body = make_error_json(
             "UNAUTHORIZED",
             "OAuth 2.0 authentication is required for protected patient reads");
+        suppress_head_body(req, res);
         res.end();
         return;
       }
@@ -192,6 +222,7 @@ void rest_gate::before_handle(crow::request &req, crow::response &res, context &
       const auto authenticated = server->oauth2->authenticate(req, res);
       if (!authenticated) {
         ensure_v2_headers(res, ctx.request_ref);
+        suppress_head_body(req, res);
         res.end();
         return;
       }
@@ -220,6 +251,7 @@ void rest_gate::before_handle(crow::request &req, crow::response &res, context &
         }
         ensure_v2_headers(res, ctx.request_ref);
         res.body = make_error_json(fail.error_code, fail.message);
+        suppress_head_body(req, res);
         res.end();
         return;
       }
@@ -252,6 +284,8 @@ void rest_gate::after_handle(crow::request &req, crow::response &res, context &c
     record_change(*server, req, res, ctx.subject);
   }
   const bool v2_route = is_protected_v2_route(req.url);
+  const bool protected_mode =
+      protected_gate && protected_gate->config.enabled;
   if (v2_route) {
     if (ctx.request_ref.empty()) {
       ctx.request_ref =
@@ -259,35 +293,72 @@ void rest_gate::after_handle(crow::request &req, crow::response &res, context &c
               req.get_header_value("X-PACS-Request-Ref"));
     }
     ensure_v2_headers(res, ctx.request_ref);
+    if (res.code != 200) {
+      res.headers.erase("X-PACS-Release-Ref");
+    }
+    suppress_head_body(req, res);
+  } else if (protected_mode) {
+    suppress_head_body(req, res);
   }
 
   const rest_server_config *config = server ? server->config : nullptr;
-  if (config == nullptr || config->cors_allowed_origins.empty()) {
+  if (config == nullptr || !config->enable_cors ||
+      config->cors_allowed_origins.empty()) {
     return;
   }
-  // Routes add this themselves; the gate's own refusals and Crow's own answers do not.
-  if (res.get_header_value("Access-Control-Allow-Origin").empty()) {
-    res.add_header("Access-Control-Allow-Origin", config->cors_allowed_origins);
-  }
-  if (v2_route &&
-      res.get_header_value("Access-Control-Expose-Headers").empty()) {
-    res.add_header(
-        "Access-Control-Expose-Headers",
-        "X-PACS-Contract-Version, X-PACS-Request-Ref, X-PACS-Release-Ref");
-  }
-  // Crow answers OPTIONS while it reads the URL, before the request's headers exist, so the Origin
-  // cannot be compared here. Naming the one configured origin leaves that comparison to the browser.
-  if (req.method == crow::HTTPMethod::OPTIONS && res.code < 300) {
-    res.add_header("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, DELETE, OPTIONS");
-    if (protected_gate && protected_gate->config.enabled) {
+
+  if (v2_route || protected_mode) {
+    if (!is_single_reviewed_origin(config->cors_allowed_origins)) {
+      // Never emit wildcard or unreviewed multi-origin CORS headers on
+      // protected routes.
+      res.headers.erase("Access-Control-Allow-Origin");
+      res.headers.erase("Access-Control-Allow-Credentials");
+      return;
+    }
+    if (res.get_header_value("Vary").empty()) {
+      res.add_header("Vary", "Origin");
+    }
+    const std::string req_origin = req.get_header_value("Origin");
+    const bool origin_allowed =
+        req.method == crow::HTTPMethod::OPTIONS || req_origin.empty() ||
+        req_origin == config->cors_allowed_origins;
+    if (origin_allowed) {
+      if (res.get_header_value("Access-Control-Allow-Origin").empty()) {
+        res.add_header("Access-Control-Allow-Origin",
+                       config->cors_allowed_origins);
+      }
+      if (v2_route &&
+          res.get_header_value("Access-Control-Expose-Headers").empty()) {
+        res.add_header(
+            "Access-Control-Expose-Headers",
+            "X-PACS-Contract-Version, X-PACS-Request-Ref, X-PACS-Release-Ref");
+      }
+    } else {
+      res.headers.erase("Access-Control-Allow-Origin");
+    }
+    if (req.method == crow::HTTPMethod::OPTIONS && res.code < 300) {
+      res.add_header("Access-Control-Allow-Methods",
+                     v2_route ? "GET, OPTIONS"
+                              : "GET, HEAD, POST, PUT, DELETE, OPTIONS");
       res.add_header(
           "Access-Control-Allow-Headers",
           "Accept, Authorization, Content-Type, X-PACS-Organization, "
           "X-PACS-Purpose, X-PACS-Recipient, X-PACS-Policy-Revision, "
           "X-PACS-Request-Ref");
-    } else {
-      res.add_header("Access-Control-Allow-Headers", "Accept, Authorization, Content-Type");
+      res.add_header("Access-Control-Max-Age", "86400");
     }
+    return;
+  }
+
+  // Legacy (non-protected) CORS behavior preserved unchanged.
+  if (res.get_header_value("Access-Control-Allow-Origin").empty()) {
+    res.add_header("Access-Control-Allow-Origin", config->cors_allowed_origins);
+  }
+  if (req.method == crow::HTTPMethod::OPTIONS && res.code < 300) {
+    res.add_header("Access-Control-Allow-Methods",
+                   "GET, HEAD, POST, PUT, DELETE, OPTIONS");
+    res.add_header("Access-Control-Allow-Headers",
+                   "Accept, Authorization, Content-Type");
     res.add_header("Access-Control-Max-Age", "86400");
   }
 }

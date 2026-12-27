@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "work_item": "W08",
+  "verification_id": "V23",
+  "issue_ref": "kcenon/pacs_system#1394",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "6721356214aac637801fab113d2845a4892e4090",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "web_tests",
+    "catch2_tag": "[phi][w08][v23]"
+  },
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W08 V23: approval store faults, timeout, and lost ack fail closed with event_key reconciliation",
+      "time_s": 0.103,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "store_faults_tested": [
+      "short_write",
+      "storage_full",
+      "commit_failure",
+      "sync_failure",
+      "remote_collector_rejected",
+      "collector_delay_timeout",
+      "ack_lost_after_commit"
+    ],
+    "protected_bytes_on_fault": 0,
+    "release_ref_emitted_on_fault": 0,
+    "uncertain_commits_reconciled_by_event_key": true,
+    "t049_to_t054_verified": true
+  },
+  "sensitive_marker_leaks": 0
+}
