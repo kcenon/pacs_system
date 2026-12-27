@@ -1,0 +1,439 @@
+{
+  "schema_version": 1,
+  "work_item": "W03",
+  "verification_id": "V06",
+  "contract_version": "2.0",
+  "synthetic_only": true,
+  "status": "passed",
+  "total_cases": 64,
+  "passed_cases": 64,
+  "failed_cases": 0,
+  "legacy_routes_closed_checks": [
+    {
+      "path": "/api/v1/patients",
+      "http": 403,
+      "closed": true
+    },
+    {
+      "path": "/api/v1/patients/TEST-001",
+      "http": 403,
+      "closed": true
+    },
+    {
+      "path": "/dicomweb/studies",
+      "http": 403,
+      "closed": true
+    }
+  ],
+  "omitted_fields_preserved": true,
+  "empty_page_distinct_from_denial": true,
+  "legacy_server_patient_requests_after_t064": 0,
+  "failures": [],
+  "cases": [
+    {
+      "id": "T001",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T002",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T003",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T004",
+      "status": "passed",
+      "http": 404,
+      "errors": []
+    },
+    {
+      "id": "T005",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T006",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T007",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T008",
+      "status": "passed",
+      "http": 404,
+      "errors": []
+    },
+    {
+      "id": "T009",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T010",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T011",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T012",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T013",
+      "status": "passed",
+      "http": 404,
+      "errors": []
+    },
+    {
+      "id": "T014",
+      "status": "passed",
+      "http": 404,
+      "errors": []
+    },
+    {
+      "id": "T015",
+      "status": "passed",
+      "http": 404,
+      "errors": []
+    },
+    {
+      "id": "T016",
+      "status": "passed",
+      "http": 403,
+      "errors": []
+    },
+    {
+      "id": "T017",
+      "status": "passed",
+      "http": 403,
+      "errors": []
+    },
+    {
+      "id": "T018",
+      "status": "passed",
+      "http": 403,
+      "errors": []
+    },
+    {
+      "id": "T019",
+      "status": "passed",
+      "http": 403,
+      "errors": []
+    },
+    {
+      "id": "T020",
+      "status": "passed",
+      "http": 403,
+      "errors": []
+    },
+    {
+      "id": "T021",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T022",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T023",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T024",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T025",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T026",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T027",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T028",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T029",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T030",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T031",
+      "status": "passed",
+      "http": 200,
+      "errors": []
+    },
+    {
+      "id": "T032",
+      "status": "passed",
+      "http": 400,
+      "errors": []
+    },
+    {
+      "id": "T033",
+      "status": "passed",
+      "http": 400,
+      "errors": []
+    },
+    {
+      "id": "T034",
+      "status": "passed",
+      "http": 400,
+      "errors": []
+    },
+    {
+      "id": "T035",
+      "status": "passed",
+      "http": 400,
+      "errors": []
+    },
+    {
+      "id": "T036",
+      "status": "passed",
+      "http": 400,
+      "errors": []
+    },
+    {
+      "id": "T037",
+      "status": "passed",
+      "http": 400,
+      "errors": []
+    },
+    {
+      "id": "T038",
+      "status": "passed",
+      "http": 403,
+      "errors": []
+    },
+    {
+      "id": "T039",
+      "status": "passed",
+      "http": 403,
+      "errors": []
+    },
+    {
+      "id": "T040",
+      "status": "passed",
+      "http": 404,
+      "errors": []
+    },
+    {
+      "id": "T041",
+      "status": "passed",
+      "http": 404,
+      "errors": []
+    },
+    {
+      "id": "T042",
+      "status": "passed",
+      "http": 404,
+      "errors": []
+    },
+    {
+      "id": "T043",
+      "status": "passed",
+      "http": 404,
+      "errors": []
+    },
+    {
+      "id": "T044",
+      "status": "passed",
+      "http": 401,
+      "errors": []
+    },
+    {
+      "id": "T045",
+      "status": "passed",
+      "http": 401,
+      "errors": []
+    },
+    {
+      "id": "T046",
+      "status": "passed",
+      "http": 403,
+      "errors": []
+    },
+    {
+      "id": "T047",
+      "status": "passed",
+      "http": 403,
+      "errors": []
+    },
+    {
+      "id": "T048",
+      "status": "passed",
+      "http": 503,
+      "errors": []
+    },
+    {
+      "id": "T049",
+      "status": "passed",
+      "http": 503,
+      "errors": [],
+      "salus_disclosures": 0
+    },
+    {
+      "id": "T050",
+      "status": "passed",
+      "http": 503,
+      "errors": [],
+      "salus_disclosures": 0
+    },
+    {
+      "id": "T051",
+      "status": "passed",
+      "http": 503,
+      "errors": [],
+      "salus_disclosures": 0
+    },
+    {
+      "id": "T052",
+      "status": "passed",
+      "http": 503,
+      "errors": [],
+      "salus_disclosures": 0
+    },
+    {
+      "id": "T053",
+      "status": "passed",
+      "http": 503,
+      "errors": [],
+      "salus_disclosures": 0
+    },
+    {
+      "id": "T054",
+      "status": "passed",
+      "http": 503,
+      "errors": [],
+      "salus_disclosures": 0
+    },
+    {
+      "id": "T055",
+      "status": "passed",
+      "http": 500,
+      "errors": [],
+      "salus_disclosures": 0
+    },
+    {
+      "id": "T056",
+      "status": "passed",
+      "http": 200,
+      "errors": [],
+      "salus_disclosures": 0
+    },
+    {
+      "id": "T057",
+      "status": "passed",
+      "http": null,
+      "errors": [],
+      "salus_disclosures": 0
+    },
+    {
+      "id": "T058",
+      "status": "passed",
+      "http": 200,
+      "errors": [],
+      "salus_disclosures": 1
+    },
+    {
+      "id": "T059",
+      "status": "passed",
+      "http": 200,
+      "errors": [],
+      "salus_disclosures": 0
+    },
+    {
+      "id": "T060",
+      "status": "passed",
+      "http": 200,
+      "errors": [],
+      "salus_disclosures": 0
+    },
+    {
+      "id": "T061",
+      "status": "passed",
+      "http": 200,
+      "errors": [],
+      "salus_disclosures": 0
+    },
+    {
+      "id": "T062",
+      "status": "passed",
+      "http": 200,
+      "errors": [],
+      "salus_disclosures": 0
+    },
+    {
+      "id": "T063",
+      "status": "passed",
+      "http": 200,
+      "errors": [],
+      "salus_disclosures": 0
+    },
+    {
+      "id": "T064",
+      "status": "passed",
+      "http": 404,
+      "patient_requests_on_legacy": 0,
+      "salus_disclosures": 0
+    }
+  ],
+  "w01_validation_errors": [],
+  "expected_validation_errors": [],
+  "budgets_validation_errors": [],
+  "source_revision": "69b7941ebea0c1defe8327ec11cf36911b143012",
+  "fixture_sha256": "dba416d9fddb79459ffc47d3675c8deb254411f66d8b9766a1e7feaba414330f"
+}

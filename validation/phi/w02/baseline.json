@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "work_item": "W02",
+  "verification_id": "V04",
+  "baseline_label": "A",
+  "run_kind": "diagnostic_baseline",
+  "synthetic_only": true,
+  "source_revision": "69b7941ebea0c1defe8327ec11cf36911b143012",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "python_version": "3.15.3",
+    "database_backend": "index.db SQLite WAL synchronous=NORMAL (v1..v9)",
+    "network_transport": "kcenon::network_system tcp_facade + Crow REST server",
+    "exclusions": [
+      "No live multi-trial comparative A/B/C throughput run in W02 (deferred to W17)",
+      "External salus-lang client pinned separately in W13/W14"
+    ]
+  },
+  "pinned_components": {
+    "pacs_server_revision": "69b7941ebea0c1defe8327ec11cf36911b143012",
+    "dcmtk_lock": {
+      "repository": "https://github.com/kcenon/dcmtk-docker.git",
+      "revision": "104bdd2851e349e7ca7c21011f764a699f5a4232",
+      "profiles": [
+        "uncompressed",
+        "jpeg-lossless",
+        "jpeg-ls-lossless",
+        "rle-lossless"
+      ]
+    },
+    "web_package_lock_present": true
+  },
+  "workflows": {
+    "dashboard_counts": {
+      "source_refs": [
+        "web/src/api/client.ts:getDashboardStats",
+        "src/web/endpoints/patient_endpoints.cpp:/api/v1/patients"
+      ],
+      "requests_per_poll": 3,
+      "endpoints_called": [
+        "GET /api/v1/associations/active",
+        "GET /api/v1/patients?limit=1",
+        "GET /api/v1/studies?limit=1"
+      ],
+      "rows_returned_over_wire_per_poll": {
+        "patients": 1,
+        "studies": 1
+      },
+      "full_table_materialized_on_server": true,
+      "server_count_query_limit": 0,
+      "unit_notes": "Baseline A fetches real rows over HTTP and materializes full patient vector via search_patients(limit=0)"
+    },
+    "patient_list": {
+      "source_ref": "src/web/endpoints/patient_endpoints.cpp:/api/v1/patients",
+      "fields_returned": [
+        "pk",
+        "patient_id",
+        "patient_name",
+        "birth_date",
+        "sex",
+        "other_ids",
+        "ethnic_group",
+        "comments"
+      ],
+      "principal_scoping": false,
+      "single_snapshot": false,
+      "db_queries_per_request": 2,
+      "invalid_param_handling": "silent_fallback_via_stoul_catch"
+    },
+    "patient_detail": {
+      "source_refs": [
+        "src/web/endpoints/patient_endpoints.cpp:/api/v1/patients/<string>",
+        "web/src/pages/PatientsPage.tsx:PatientsPage"
+      ],
+      "identifier_type": "raw_patient_id",
+      "separate_detail_fetch_in_web": false,
+      "fields_returned": [
+        "pk",
+        "patient_id",
+        "patient_name",
+        "birth_date",
+        "sex",
+        "other_ids",
+        "ethnic_group",
+        "comments"
+      ]
+    }
+  },
+  "current_audit_behavior": {
+    "source_ref": "src/web/rest_gate.cpp:record_change",
+    "reads_audited": false,
+    "pre_transfer_approval": false,
+    "audit_write_failure_handling": "ignored_void_cast",
+    "index_db_sync_mode": "NORMAL"
+  },
+  "redaction_self_test": {
+    "redacted_command": [
+      "curl",
+      "-sS",
+      "-H",
+      "Authorization: Bearer [REDACTED]",
+      "-H",
+      "Accept: application/json",
+      "http://127.0.0.1:8080/api/v1/patients?limit=1"
+    ],
+    "marker_leaks_after_redaction": 0,
+    "passed": true
+  }
+}

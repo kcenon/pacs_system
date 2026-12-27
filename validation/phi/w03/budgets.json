@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "work_item": "W03",
+  "verification_id": "V07",
+  "contract_version": "2.0",
+  "status": "approved_synthetic_pilot_budgets",
+  "synthetic_only": true,
+  "workload": {
+    "page_sizes": [1, 20, 100],
+    "concurrency_levels": [1, 4, 16],
+    "search_modes": ["selective", "broad"],
+    "audit_history_sizes": [0, 100, 1000, 3000],
+    "warmup_iterations": 20,
+    "measured_iterations_per_trial": 200,
+    "paired_repetitions": 6,
+    "execution_orders_abc": [
+      ["A", "B", "C"],
+      ["A", "C", "B"],
+      ["B", "A", "C"],
+      ["B", "C", "A"],
+      ["C", "A", "B"],
+      ["C", "B", "A"]
+    ],
+    "uncertainty_method": "paired_bootstrap_95ci",
+    "defer_on_unresolved_boundary": true
+  },
+  "security_invariants": {
+    "before_required_approval_protected_bytes": 0,
+    "unapproved_rows": 0,
+    "unapproved_fields": 0,
+    "unsanctioned_diagnostic_matches": 0,
+    "dashboard_patient_rows_transferred_b_c": 0,
+    "dashboard_patient_records_allocated_b_c": 0,
+    "read_locks_held_during_audit_sync_or_send": 0
+  },
+  "baseline_b_absolute_budgets": {
+    "counts_p95_ms_max": 25.0,
+    "counts_p99_ms_max": 50.0,
+    "list_p95_ms_max": 40.0,
+    "list_p99_ms_max": 80.0,
+    "detail_p95_ms_max": 30.0,
+    "detail_p99_ms_max": 60.0,
+    "min_throughput_rps": 50.0,
+    "max_rss_growth_mb": 64.0,
+    "audit_full_sync_p95_ms_max": 25.0,
+    "emergency_stop_in_process_cutoff_ms_max": 100.0,
+    "emergency_stop_end_to_end_cutoff_ms_max": 1000.0,
+    "rollback_restore_seconds_max": 30.0
+  },
+  "candidate_c_incremental_budgets_vs_b": {
+    "p95_latency_delta_pct_max": 5.0,
+    "p99_latency_delta_pct_max": 10.0,
+    "throughput_regression_pct_max": 5.0,
+    "extra_patient_name_copies_max": 0,
+    "rss_overhead_pct_max": 5.0,
+    "required_compile_time_rejections": 8,
+    "fallback_policy": "keep_B_default_if_C_violates_any_budget"
+  }
+}
