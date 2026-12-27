@@ -18,7 +18,7 @@
     {
       "classname": "web_tests.global",
       "name": "W05 V15: concurrent interleaved subjects retain isolated contexts and zero bearer token",
-      "time_s": 0.083,
+      "time_s": 0.093,
       "status": "passed",
       "failures": []
     }

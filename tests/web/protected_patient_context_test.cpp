@@ -759,7 +759,6 @@ TEST_CASE("W05 V15: concurrent interleaved subjects retain isolated contexts and
     auto policy = std::make_shared<test_disclosure_policy>("synthetic_1");
     srv.set_patient_disclosure_policy(policy);
 
-    std::mutex obs_mu;
     std::atomic<size_t> u1_seen{0};
     std::atomic<size_t> u2_seen{0};
     std::atomic<size_t> contamination_errors{0};
@@ -803,12 +802,15 @@ TEST_CASE("W05 V15: concurrent interleaved subjects retain isolated contexts and
     REQUIRE(srv.is_running());
 
     constexpr int kIterations = 12;
+    std::vector<std::string> u1_statuses(kIterations);
+    std::vector<std::string> u2_statuses(kIterations);
+
     std::thread t1([&]() {
         for (int i = 0; i < kIterations; ++i) {
             const auto r = http_request(
                 cfg.port, "GET", "/api/v2/patients", tok_u1,
                 "X-PACS-Request-Ref: req-u1-" + std::to_string(i) + "\r\n");
-            CHECK(status_line(r) == "HTTP/1.1 503 Service Unavailable");
+            u1_statuses[static_cast<size_t>(i)] = status_line(r);
         }
     });
     std::thread t2([&]() {
@@ -816,7 +818,7 @@ TEST_CASE("W05 V15: concurrent interleaved subjects retain isolated contexts and
             const auto r = http_request(
                 cfg.port, "GET", "/api/v2/patients", tok_u2,
                 "X-PACS-Request-Ref: req-u2-" + std::to_string(i) + "\r\n");
-            CHECK(status_line(r) == "HTTP/1.1 503 Service Unavailable");
+            u2_statuses[static_cast<size_t>(i)] = status_line(r);
         }
     });
 
@@ -824,6 +826,12 @@ TEST_CASE("W05 V15: concurrent interleaved subjects retain isolated contexts and
     t2.join();
     srv.stop();
 
+    for (const auto& st : u1_statuses) {
+        CHECK(st == "HTTP/1.1 503 Service Unavailable");
+    }
+    for (const auto& st : u2_statuses) {
+        CHECK(st == "HTTP/1.1 503 Service Unavailable");
+    }
     CHECK(u1_seen.load() == kIterations);
     CHECK(u2_seen.load() == kIterations);
     CHECK(contamination_errors.load() == 0);

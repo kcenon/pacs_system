@@ -18,35 +18,35 @@
     {
       "classname": "web_tests.global",
       "name": "W05 V14: route registration matrix across sync/async starts, REST on/off, and fail-closed hosts",
-      "time_s": 0.132,
+      "time_s": 0.176,
       "status": "passed",
       "failures": []
     },
     {
       "classname": "web_tests.global",
       "name": "W05 V14: route registration matrix across sync/async starts, REST on/off, and fail-closed hosts/default config leaves /api/v2/* unregistered (404)",
-      "time_s": 0.052,
+      "time_s": 0.053,
       "status": "passed",
       "failures": []
     },
     {
       "classname": "web_tests.global",
       "name": "W05 V14: route registration matrix across sync/async starts, REST on/off, and fail-closed hosts/synchronous start() never registers /api/v2/* even when protected_patient_read.enabled is true",
-      "time_s": 0.153,
+      "time_s": 0.155,
       "status": "passed",
       "failures": []
     },
     {
       "classname": "web_tests.global",
       "name": "W05 V14: route registration matrix across sync/async starts, REST on/off, and fail-closed hosts/start_async() with enable_rest_api=false never registers /api/v2/*",
-      "time_s": 0.052,
+      "time_s": 0.053,
       "status": "passed",
       "failures": []
     },
     {
       "classname": "web_tests.global",
       "name": "W05 V14: route registration matrix across sync/async starts, REST on/off, and fail-closed hosts/start_async() protected mode fails closed on missing OAuth2, missing exp, missing policy, and closes legacy patient/QIDO routes while preserving STOW-RS POST",
-      "time_s": 0.103,
+      "time_s": 0.105,
       "status": "passed",
       "failures": []
     }

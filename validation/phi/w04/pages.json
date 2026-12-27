@@ -18,7 +18,7 @@
     {
       "classname": "storage_tests.global",
       "name": "W04 V09: 207 ordered patients expose 104 odd positions exactly once across limits 1, 20, 100",
-      "time_s": 0.018,
+      "time_s": 0.017,
       "status": "passed",
       "failures": []
     }

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <testsuites>
-  <testsuite name="storage_tests" errors="0" failures="0" skipped="0" tests="1077" hostname="tbd" time="0.074" timestamp="2026-12-27T13:43:00Z">
+  <testsuite name="storage_tests" errors="0" failures="0" skipped="0" tests="1077" hostname="tbd" time="0.071" timestamp="2026-12-27T14:15:55Z">
     <properties>
-      <property name="random-seed" value="2429232565"/>
+      <property name="random-seed" value="1096173273"/>
       <property name="filters" value="[phi] [w04]"/>
     </properties>
     <testcase classname="storage_tests.global" name="W04 V08: scoped counts return exact principal totals with zero patient materialization" time="0.007" status="run"/>
