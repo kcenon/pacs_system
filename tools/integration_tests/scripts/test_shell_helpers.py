@@ -144,6 +144,20 @@ class ShellHelpers(unittest.TestCase):
                 check.bind(('0.0.0.0', port))
         self.assert_allocator_skips(port)
 
+    def test_allocator_skips_ipv6_listener(self):
+        if not socket.has_ipv6:
+            self.skipTest("IPv6 not supported")
+        with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as listener:
+            if hasattr(socket, "IPV6_V6ONLY"):
+                listener.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+            try:
+                listener.bind(("::1", 0))
+            except OSError as exc:
+                self.skipTest(f"IPv6 loopback unavailable: {exc}")
+            listener.listen()
+            port = listener.getsockname()[1]
+            self.assert_allocator_skips(port)
+
     def test_server_crash_during_cleanup_fails_suite(self):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))

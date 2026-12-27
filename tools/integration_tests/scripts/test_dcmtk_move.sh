@@ -12,9 +12,9 @@ mkdir -p "${WORK_DIR}/source" "${WORK_DIR}/destination"
 FILE="${WORK_DIR}/source/ct_minimal.dcm"
 cp "${TEST_DATA_DIR}/ct_minimal.dcm" "${FILE}" || exit 2
 STUDY=$(dicom_value "${FILE}" 0020,000d) || exit 2
-DEST_PORT=$(find_available_port 41402) || exit 2
+DEST_PORT=$(find_available_port 21402) || exit 2
 start_server destination localhost "${DEST_PORT}" storescp -aet DEST_SCP -od "${WORK_DIR}/destination" "${DEST_PORT}" || exit 1
-PORT=$(find_available_port 41400) || exit 2
+PORT=$(find_available_port 21400) || exit 2
 start_server qr-scp localhost "${PORT}" "${BINARY_DIR}/qr_scp" "${PORT}" PACS_MOVE \
     --storage-dir "${WORK_DIR}/source" --index-db "${WORK_DIR}/index.db" \
     --peer "DEST_SCP:127.0.0.1:${DEST_PORT}" || exit 1
@@ -30,7 +30,7 @@ unknown_destination() {
 }
 connection_error() {
     local unused
-    unused=$(find_available_port 41410) || return 1
+    unused=$(find_available_port 21410) || return 1
     expect_exit 61 10 movescu -S -aec NONEXISTENT -aem DEST_SCP -k QueryRetrieveLevel=STUDY \
         -k "StudyInstanceUID=${STUDY}" localhost "${unused}" &&
         grep -Eiq 'refused|connect' "${LAST_COMMAND_LOG}"
