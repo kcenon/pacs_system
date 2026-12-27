@@ -90,7 +90,7 @@ jobs:
           ~/Library/Caches/Homebrew
           /usr/local/Cellar
           /opt/homebrew/Cellar
-        key: ${{ runner.os }}-brew-${{ hashFiles('.github/workflows/integration-tests.yml') }}
+        key: ${{ runner.os }}-brew-${{ hashFiles('pacs_system/.github/workflows/integration-tests.yml') }}
         restore-keys: |
           ${{ runner.os }}-brew-
 
@@ -129,6 +129,8 @@ jobs:
         brew link --overwrite blake3 &>/dev/null || echo "blake3 already linked or link failed"
         brew link --overwrite ccache &>/dev/null || echo "ccache already linked or link failed"
         brew link --overwrite fmt &>/dev/null || echo "fmt already linked or link failed"
+        brew link --overwrite coreutils || brew reinstall coreutils
+        command -v gtimeout >/dev/null
 
     - name: Link OpenSSL 3 (macOS)
       if: runner.os == 'macOS'
