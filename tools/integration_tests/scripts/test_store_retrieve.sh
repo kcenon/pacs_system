@@ -13,7 +13,7 @@ check_cli_contract query_scu 2 '<host> <port> <called_ae>' '--model' || exit 2
 FILE="${TEST_DATA_DIR}/ct_minimal.dcm"
 PATIENT=$(dicom_value "${FILE}" 0010,0020) || exit 2
 STUDY=$(dicom_value "${FILE}" 0020,000d) || exit 2
-PORT=$(find_available_port 41210) || exit 2
+PORT=$(find_available_port 21210) || exit 2
 AE=PACS_TEST
 start_pacs_server "${PORT}" "${AE}" || exit 1
 store_one() {

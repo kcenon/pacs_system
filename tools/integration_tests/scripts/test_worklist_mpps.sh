@@ -8,7 +8,7 @@ check_cli_contract pacs_server 1 '--log-level' 'warning' || exit 2
 check_cli_contract echo_scu 0 '-aec' || exit 2
 check_cli_contract worklist_scu 2 '[options] <peer> <port>' '-aec' '--output' || exit 2
 check_cli_contract mpps_scu 2 '<host> <port> <called_ae> <command>' "'create' or 'set'" || exit 2
-PORT=$(find_available_port 41220) || exit 2
+PORT=$(find_available_port 21220) || exit 2
 AE=RIS_TEST
 MPPS_UID=''
 start_pacs_server "${PORT}" "${AE}" || exit 1

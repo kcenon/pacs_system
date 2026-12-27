@@ -10,13 +10,13 @@ check_cli_contract pacs_server 1 '--storage-dir' '--db-path' || exit 2
 check_cli_contract store_scu 0 '-aec' '[options] <peer> <port>' || exit 2
 FILE="${TEST_DATA_DIR}/ct_minimal.dcm"
 dicom_value "${FILE}" 0008,0018 >/dev/null || exit 2
-PACS_PORT=$(find_available_port 41200) || exit 2
+PACS_PORT=$(find_available_port 21200) || exit 2
 start_pacs_server "${PACS_PORT}" PACS_STORE || exit 1
 start_receiver() {
     local name="$1"
     RECEIVED_DIR="${WORK_DIR}/${name}"
     mkdir -p "${RECEIVED_DIR}" || return 1
-    DCMTK_PORT=$(find_available_port 41204) || return 1
+    DCMTK_PORT=$(find_available_port 21204) || return 1
     start_server "${name}" localhost "${DCMTK_PORT}" storescp -aet DCMTK_STORE -od "${RECEIVED_DIR}" "${DCMTK_PORT}"
 }
 baseline() {

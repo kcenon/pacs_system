@@ -12,7 +12,7 @@ STUDY=$(dicom_value "${FILE}" 0020,000d) || exit 2
 PATIENT=$(dicom_value "${FILE}" 0010,0020) || exit 2
 PATIENT_NAME=$(dicom_value "${FILE}" 0010,0010) || exit 2
 STUDY_DATE=$(dicom_value "${FILE}" 0008,0020) || exit 2
-PORT=$(find_available_port 41300) || exit 2
+PORT=$(find_available_port 21300) || exit 2
 start_pacs_server "${PORT}" PACS_FIND || exit 1
 expect_exit 0 30 storescu -aec PACS_FIND localhost "${PORT}" "${FILE}" || exit 1
 QUERY_NUMBER=0
@@ -34,7 +34,7 @@ query_levels() {
 }
 connection_error() {
     local unused
-    unused=$(find_available_port 41308) || return 1
+    unused=$(find_available_port 21308) || return 1
     expect_exit 2 10 findscu -S -aec NONEXISTENT -k QueryRetrieveLevel=STUDY localhost "${unused}" &&
         grep -Eiq 'refused|connect' "${LAST_COMMAND_LOG}"
 }

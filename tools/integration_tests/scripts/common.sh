@@ -70,7 +70,7 @@ is_port_listening() {
 
     # Try lsof first (works on macOS and Linux)
     if command -v lsof &>/dev/null; then
-        lsof -i TCP:"${port}" -sTCP:LISTEN >/dev/null 2>&1 && return 0
+        lsof -nP -i TCP:"${port}" -sTCP:LISTEN >/dev/null 2>&1 && return 0
     fi
 
     # Fallback to netcat

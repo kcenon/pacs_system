@@ -12,7 +12,7 @@ CERT_DIR="${WORK_DIR}/certs"
 expect_exit 0 60 bash "${SCRIPT_DIR}/../../secure_dicom/generate_certs.sh" "${CERT_DIR}" || exit 2
 expect_exit 0 15 openssl req -new -x509 -days 1 -nodes -newkey rsa:2048 \
     -keyout "${CERT_DIR}/wrong-ca.key" -out "${CERT_DIR}/wrong-ca.crt" -subj /CN=WrongCA || exit 2
-PORT=$(find_available_port 41230) || exit 2
+PORT=$(find_available_port 21230) || exit 2
 AE=SECURE_SCP
 start_server secure-scp localhost "${PORT}" "${BINARY_DIR}/secure_echo_scp" "${PORT}" "${AE}" \
     --cert "${CERT_DIR}/server.crt" --key "${CERT_DIR}/server.key" --ca "${CERT_DIR}/ca.crt" || exit 1
