@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "work_item": "W06",
+  "verification_id": "V17",
+  "issue_ref": "kcenon/pacs_system#1392",
+  "base_revision": "078d1512916e16d35b124bcb6a737b8126d0ad29",
+  "platform": "Darwin-arm64",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "expected_case_count": 6,
+  "executed_case_count": 6,
+  "executed_cases": [
+    {
+      "case_id": "w06_scoped_contracts.spec::V17 differing list and detail permissions fetch separate reauthorized detail and omit unauthorized fields",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V17 differing list and detail permissions fetch separate reauthorized detail and omit unauthorized fields",
+      "tags": [
+        "positive"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 0.573,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V17 reauthorization on detail selection shows zero details after permission removal",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V17 reauthorization on detail selection shows zero details after permission removal",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 0.344,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V16 and V17 unsupported legacy server stops at capabilities with zero patient requests or v1 fallback",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V16 and V17 unsupported legacy server stops at capabilities with zero patient requests or v1 fallback",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 0.2,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V17 differing list and detail permissions fetch separate reauthorized detail and omit unauthorized fields",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V17 differing list and detail permissions fetch separate reauthorized detail and omit unauthorized fields",
+      "tags": [
+        "positive"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 0.575,
+      "failures": [],
+      "profile": "candidate_c"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V17 reauthorization on detail selection shows zero details after permission removal",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V17 reauthorization on detail selection shows zero details after permission removal",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 0.348,
+      "failures": [],
+      "profile": "candidate_c"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V16 and V17 unsupported legacy server stops at capabilities with zero patient requests or v1 fallback",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V16 and V17 unsupported legacy server stops at capabilities with zero patient requests or v1 fallback",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 0.218,
+      "failures": [],
+      "profile": "candidate_c"
+    }
+  ],
+  "summary": {
+    "profiles_verified": [
+      "baseline_b",
+      "candidate_c"
+    ],
+    "detail_fetched_separately_by_session_patient_ref": true,
+    "u1_list_vs_detail_field_differences_verified": true,
+    "u2_omitted_patient_name_never_disclosed": true,
+    "reauthorized_selection_shows_zero_details_after_denial": true,
+    "unverified_study_and_series_child_requests_suppressed": true,
+    "no_legacy_v1_fallback_on_contract_mismatch": true,
+    "legacy_v1_client_closed_on_protected_server": true
+  }
+}

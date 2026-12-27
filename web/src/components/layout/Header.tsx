@@ -1,17 +1,15 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { LogOut, Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTheme } from '@/hooks/useTheme';
-import { clearAccessToken } from '@/lib/session';
+import { endSession } from '@/lib/session';
 
 export function Header() {
   const { theme, toggleTheme } = useTheme();
-  const queryClient = useQueryClient();
 
   const signOut = () => {
-    clearAccessToken();
-    // What one token was allowed to read must not show for the next one.
-    queryClient.clear();
+    // Unified session teardown: advances sessionGeneration, aborts in-flight requests,
+    // clears React Query cache, and remounts views with clean selection/search state.
+    endSession();
   };
 
   return (

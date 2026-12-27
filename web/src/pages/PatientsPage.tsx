@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect, type KeyboardEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Search,
@@ -14,6 +14,7 @@ import {
   Folder,
   FolderOpen,
   File,
+  ShieldAlert,
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -29,14 +30,27 @@ import {
 } from '@/components/ui/table';
 import { ApiErrorNotice } from '@/components/ui/api-error';
 import { apiClient } from '@/api/client';
+import {
+  getPatientPageSize,
+  isProtectedPatientReadMode,
+  useSessionGeneration,
+} from '@/lib/session';
 import { formatDate, formatTime, formatBytes, cn } from '@/lib/utils';
-import type { Patient, Study, Series, Instance, PaginatedResponse } from '@/types/api';
+import type {
+  Patient,
+  ScopedPatient,
+  ScopedPatientSortOrder,
+  Study,
+  Series,
+  Instance,
+  PaginatedResponse,
+} from '@/types/api';
 
 // Debounce hook for search input
 function useDebounce<T>(value: T, delay: number): T {
   const [debouncedValue, setDebouncedValue] = useState<T>(value);
 
-  useMemo(() => {
+  useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedValue(value);
     }, delay);
@@ -49,14 +63,347 @@ function useDebounce<T>(value: T, delay: number): T {
   return debouncedValue;
 }
 
-// Study filters interface
+function hasOwnField(record: object, field: string): boolean {
+  return Object.prototype.hasOwnProperty.call(record, field);
+}
+
+// ============================================================================
+// Protected /api/v2 Patient Detail & List Views (W06 + W12)
+// ============================================================================
+
+function ScopedPatientDetailPanel({
+  patientRef,
+  onClose,
+}: {
+  patientRef: string;
+  onClose: () => void;
+}) {
+  const sessionGeneration = useSessionGeneration();
+
+  const {
+    data: detail,
+    isLoading,
+    error,
+  } = useQuery<ScopedPatient>({
+    queryKey: ['protected-patient-detail', sessionGeneration, patientRef],
+    queryFn: () => apiClient.getProtectedPatientDetail(patientRef),
+    retry: false,
+    gcTime: 0,
+  });
+
+  const authorizedEntries = useMemo(() => {
+    if (!detail) {
+      return [] as Array<{ key: string; label: string; value: string }>;
+    }
+    const entries: Array<{ key: string; label: string; value: string }> = [];
+    if (hasOwnField(detail, 'patient_id') && detail.patient_id !== undefined) {
+      entries.push({ key: 'patient_id', label: 'Patient ID', value: detail.patient_id });
+    }
+    if (hasOwnField(detail, 'patient_name') && detail.patient_name !== undefined) {
+      entries.push({ key: 'patient_name', label: 'Patient Name', value: detail.patient_name });
+    }
+    if (hasOwnField(detail, 'birth_date') && detail.birth_date !== undefined) {
+      entries.push({
+        key: 'birth_date',
+        label: 'Birth Date',
+        value: formatDate(detail.birth_date),
+      });
+    }
+    if (hasOwnField(detail, 'sex') && detail.sex !== undefined) {
+      entries.push({ key: 'sex', label: 'Sex', value: detail.sex });
+    }
+    return entries;
+  }, [detail]);
+
+  return (
+    <div className="space-y-4" data-testid="scoped-patient-detail">
+      <Card>
+        <CardHeader className="flex flex-row items-start justify-between py-3">
+          <div>
+            <CardTitle className="flex items-center text-xl">
+              <User className="mr-2 h-5 w-5" />
+              {isLoading
+                ? 'Loading Patient Details'
+                : error || !detail
+                  ? 'Patient Details Unavailable'
+                  : hasOwnField(detail, 'patient_name') && detail.patient_name
+                    ? detail.patient_name
+                    : detail.patient_id ?? 'Authorized Patient Record'}
+            </CardTitle>
+            <CardDescription className="mt-1">
+              Reauthorized detail view fetched separately via session-bound reference
+            </CardDescription>
+          </div>
+          <Button variant="outline" onClick={onClose}>
+            Back to Patient List
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="py-8 text-center text-muted-foreground">
+              Loading patient details...
+            </div>
+          ) : error || !detail ? (
+            <ApiErrorNotice error={error} what="patient details" />
+          ) : (
+            <dl className="grid gap-3 sm:grid-cols-2" data-testid="authorized-detail-fields">
+              {authorizedEntries.map((entry) => (
+                <div
+                  key={entry.key}
+                  className="rounded-md border p-3"
+                  data-field={entry.key}
+                >
+                  <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {entry.label}
+                  </dt>
+                  <dd className="mt-1 text-sm font-semibold">{entry.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="py-3">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <ShieldAlert className="h-4 w-4 text-muted-foreground" />
+            Studies and Series Access
+          </CardTitle>
+          <CardDescription>
+            Study and series drill-down endpoints remain closed in protected patient-read mode until
+            separately authorized.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    </div>
+  );
+}
+
+type ProtectedFilterField = 'patient_name' | 'patient_id';
+
+function ProtectedPatientsView() {
+  const sessionGeneration = useSessionGeneration();
+  const pageSize = getPatientPageSize();
+  const [search, setSearch] = useState('');
+  const [filterField, setFilterField] = useState<ProtectedFilterField>('patient_name');
+  const [sortBy, setSortBy] = useState<ScopedPatientSortOrder>('patient_id_asc');
+  const [selectedPatientRef, setSelectedPatientRef] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+
+  const debouncedSearch = useDebounce(search, 250);
+
+  const queryParams = useMemo(() => {
+    const trimmed = debouncedSearch.trim();
+    return {
+      patient_name:
+        filterField === 'patient_name' && trimmed
+          ? `${trimmed.replace(/\*+$/, '')}*`
+          : undefined,
+      patient_id: filterField === 'patient_id' && trimmed ? trimmed : undefined,
+      sort_by: sortBy,
+      limit: pageSize,
+      offset: page * pageSize,
+    };
+  }, [debouncedSearch, filterField, sortBy, page, pageSize]);
+
+  const { data, isLoading, error } = useQuery<PaginatedResponse<ScopedPatient>>({
+    queryKey: [
+      'protected-patients',
+      sessionGeneration,
+      filterField,
+      debouncedSearch,
+      sortBy,
+      page,
+      pageSize,
+    ],
+    queryFn: () => apiClient.getProtectedPatients(queryParams),
+    gcTime: 0,
+  });
+
+  // On any error (including 403), show zero list rows so affected data is immediately removed.
+  const patients = error ? [] : data?.data ?? [];
+  const total = error ? 0 : data?.pagination?.total ?? 0;
+  const totalPages = Math.ceil(total / pageSize);
+
+  const handleRowKeyDown = (event: KeyboardEvent<HTMLTableRowElement>, patientRef: string) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      setSelectedPatientRef(patientRef);
+    }
+  };
+
+  if (selectedPatientRef) {
+    return (
+      <div className="space-y-6">
+        <ScopedPatientDetailPanel
+          patientRef={selectedPatientRef}
+          onClose={() => setSelectedPatientRef(null)}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-3xl font-bold tracking-tight">Patients</h2>
+        <p className="text-muted-foreground">
+          Browse and search authorized patient records through protected /api/v2 reads
+        </p>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Patient List</CardTitle>
+          <CardDescription>
+            {error ? 'Patient list unavailable' : `Total: ${total} patients`}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Search field"
+              className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+              value={filterField}
+              onChange={(e) => {
+                setFilterField(e.target.value as ProtectedFilterField);
+                setPage(0);
+              }}
+            >
+              <option value="patient_name">Patient Name</option>
+              <option value="patient_id">Patient ID</option>
+            </select>
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                aria-label="Search patients"
+                placeholder={
+                  filterField === 'patient_name'
+                    ? 'Search by patient name...'
+                    : 'Search by patient ID...'
+                }
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(0);
+                }}
+                className="pl-8"
+              />
+            </div>
+            <select
+              aria-label="Sort patients"
+              className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value as ScopedPatientSortOrder);
+                setPage(0);
+              }}
+            >
+              <option value="patient_id_asc">Sort: Patient ID</option>
+              <option value="patient_name_asc">Sort: Patient Name</option>
+            </select>
+          </div>
+
+          {isLoading ? (
+            <div className="py-8 text-center text-muted-foreground">Loading patients...</div>
+          ) : error ? (
+            <ApiErrorNotice error={error} what="patients" />
+          ) : patients.length === 0 ? (
+            <div className="py-8 text-center text-muted-foreground">No patients found.</div>
+          ) : (
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Patient ID</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Birth Date</TableHead>
+                    <TableHead>Sex</TableHead>
+                    <TableHead>Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {patients.map((patient) => {
+                    const hasName = hasOwnField(patient, 'patient_name');
+                    const hasBirthDate = hasOwnField(patient, 'birth_date');
+                    const hasSex = hasOwnField(patient, 'sex');
+                    const label = patient.patient_id ?? patient.patient_ref;
+                    return (
+                      <TableRow
+                        key={patient.patient_ref}
+                        tabIndex={0}
+                        aria-label={`View patient ${label}`}
+                        className="cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring"
+                        onClick={() => setSelectedPatientRef(patient.patient_ref)}
+                        onKeyDown={(event) => handleRowKeyDown(event, patient.patient_ref)}
+                      >
+                        <TableCell className="font-medium">
+                          {patient.patient_id ?? '—'}
+                        </TableCell>
+                        <TableCell data-omitted={hasName ? undefined : 'true'}>
+                          {hasName ? patient.patient_name : 'Not disclosed'}
+                        </TableCell>
+                        <TableCell data-omitted={hasBirthDate ? undefined : 'true'}>
+                          {hasBirthDate && patient.birth_date
+                            ? formatDate(patient.birth_date)
+                            : '—'}
+                        </TableCell>
+                        <TableCell data-omitted={hasSex ? undefined : 'true'}>
+                          {hasSex ? patient.sex : '—'}
+                        </TableCell>
+                        <TableCell>
+                          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+
+              {totalPages > 1 && (
+                <div className="mt-4 flex items-center justify-between">
+                  <div className="text-sm text-muted-foreground">
+                    Page {page + 1} of {totalPages}
+                  </div>
+                  <div className="space-x-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPage((p) => Math.max(0, p - 1))}
+                      disabled={page === 0}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                      disabled={page >= totalPages - 1}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// ============================================================================
+// Legacy /api/v1 Patient Browser (Retained for opt-out backward compatibility)
+// ============================================================================
+
 interface StudyFilters {
   dateFrom: string;
   dateTo: string;
   modality: string;
 }
 
-// Tree node component for Series/Instance navigation
 interface TreeNodeProps {
   label: string;
   icon: React.ReactNode;
@@ -119,7 +466,6 @@ function TreeNode({
   );
 }
 
-// Metadata viewer component
 interface MetadataViewerProps {
   title: string;
   data: Record<string, string | number | null | undefined>;
@@ -156,7 +502,6 @@ function MetadataViewer({ title, data, onClose }: MetadataViewerProps) {
   );
 }
 
-// Study filters component
 interface StudyFiltersProps {
   filters: StudyFilters;
   onFiltersChange: (filters: StudyFilters) => void;
@@ -217,7 +562,6 @@ function StudyFiltersPanel({
   );
 }
 
-// Patient browser with full hierarchy navigation
 function PatientBrowser({
   patient,
   onClose,
@@ -225,6 +569,7 @@ function PatientBrowser({
   patient: Patient;
   onClose: () => void;
 }) {
+  const sessionGeneration = useSessionGeneration();
   const [selectedStudy, setSelectedStudy] = useState<Study | null>(null);
   const [selectedSeries, setSelectedSeries] = useState<Series | null>(null);
   const [selectedInstance, setSelectedInstance] = useState<Instance | null>(null);
@@ -236,15 +581,13 @@ function PatientBrowser({
     modality: '',
   });
 
-  // Fetch studies for patient
   const { data: studiesData, isLoading: studiesLoading, error: studiesError } = useQuery({
-    queryKey: ['patient-studies', patient.patient_id],
+    queryKey: ['patient-studies', sessionGeneration, patient.patient_id],
     queryFn: () => apiClient.getPatientStudies(patient.patient_id),
   });
 
   const studies: Study[] = useMemo(() => studiesData?.data || [], [studiesData]);
 
-  // Extract available modalities from studies
   const availableModalities = useMemo(() => {
     const modalities = new Set<string>();
     studies.forEach((study) => {
@@ -255,7 +598,6 @@ function PatientBrowser({
     return Array.from(modalities).sort();
   }, [studies]);
 
-  // Filter studies
   const filteredStudies = useMemo(() => {
     return studies.filter((study) => {
       if (studyFilters.dateFrom) {
@@ -273,9 +615,8 @@ function PatientBrowser({
     });
   }, [studies, studyFilters]);
 
-  // Fetch series for selected study
   const { data: seriesData, error: seriesError } = useQuery({
-    queryKey: ['study-series', selectedStudy?.study_instance_uid],
+    queryKey: ['study-series', sessionGeneration, selectedStudy?.study_instance_uid],
     queryFn: () =>
       selectedStudy ? apiClient.getStudySeries(selectedStudy.study_instance_uid) : null,
     enabled: !!selectedStudy,
@@ -283,9 +624,8 @@ function PatientBrowser({
 
   const seriesList: Series[] = seriesData?.data || [];
 
-  // Fetch instances for selected series
   const { data: instancesData, error: instancesError } = useQuery({
-    queryKey: ['series-instances', selectedSeries?.series_instance_uid],
+    queryKey: ['series-instances', sessionGeneration, selectedSeries?.series_instance_uid],
     queryFn: () =>
       selectedSeries
         ? apiClient.getSeriesInstances(selectedSeries.series_instance_uid)
@@ -340,7 +680,6 @@ function PatientBrowser({
     setStudyFilters({ dateFrom: '', dateTo: '', modality: '' });
   }, []);
 
-  // Build metadata for selected item
   const selectedMetadata = useMemo(() => {
     if (selectedInstance) {
       return {
@@ -390,7 +729,6 @@ function PatientBrowser({
 
   return (
     <div className="space-y-4">
-      {/* Patient Header */}
       <Card>
         <CardHeader className="flex flex-row items-start justify-between py-3">
           <div>
@@ -409,7 +747,6 @@ function PatientBrowser({
         </CardHeader>
       </Card>
 
-      {/* Study Filters */}
       <StudyFiltersPanel
         filters={studyFilters}
         onFiltersChange={setStudyFilters}
@@ -417,9 +754,7 @@ function PatientBrowser({
         availableModalities={availableModalities}
       />
 
-      {/* Main Content Grid */}
       <div className="grid gap-4 lg:grid-cols-3">
-        {/* Navigation Tree */}
         <Card className="lg:col-span-2">
           <CardHeader className="py-3">
             <CardTitle className="text-lg flex items-center gap-2">
@@ -463,7 +798,6 @@ function PatientBrowser({
                         onExpand={() => toggleStudyExpanded(study.study_instance_uid)}
                       />
 
-                      {/* Series under this study */}
                       {isStudyExpanded &&
                         selectedStudy?.study_instance_uid === study.study_instance_uid &&
                         seriesList.map((series) => {
@@ -490,7 +824,6 @@ function PatientBrowser({
                                 }
                               />
 
-                              {/* Instances under this series */}
                               {isSeriesExpanded &&
                                 selectedSeries?.series_instance_uid ===
                                   series.series_instance_uid &&
@@ -523,7 +856,6 @@ function PatientBrowser({
           </CardContent>
         </Card>
 
-        {/* Metadata Panel */}
         <div className="lg:col-span-1">
           {selectedMetadata ? (
             <MetadataViewer
@@ -543,7 +875,6 @@ function PatientBrowser({
         </div>
       </div>
 
-      {/* Studies Table View */}
       <Card>
         <CardHeader className="py-3">
           <CardTitle className="text-lg flex items-center gap-2">
@@ -597,16 +928,17 @@ function PatientBrowser({
   );
 }
 
-export function PatientsPage() {
+function LegacyPatientsView() {
+  const sessionGeneration = useSessionGeneration();
   const [search, setSearch] = useState('');
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [page, setPage] = useState(0);
-  const pageSize = 20;
+  const pageSize = getPatientPageSize();
 
   const debouncedSearch = useDebounce(search, 300);
 
   const { data, isLoading, error } = useQuery<PaginatedResponse<Patient>>({
-    queryKey: ['patients', debouncedSearch, page],
+    queryKey: ['patients', sessionGeneration, debouncedSearch, page, pageSize],
     queryFn: () =>
       apiClient.getPatients({
         // The server matches a name exactly unless it ends in a wildcard, so typing finds names that start so.
@@ -616,9 +948,16 @@ export function PatientsPage() {
       }),
   });
 
-  const patients = data?.data || [];
-  const total = data?.pagination?.total || 0;
+  const patients = error ? [] : data?.data || [];
+  const total = error ? 0 : data?.pagination?.total || 0;
   const totalPages = Math.ceil(total / pageSize);
+
+  const handleRowKeyDown = (event: KeyboardEvent<HTMLTableRowElement>, patient: Patient) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      setSelectedPatient(patient);
+    }
+  };
 
   if (selectedPatient) {
     return (
@@ -683,8 +1022,10 @@ export function PatientsPage() {
                   {patients.map((patient) => (
                     <TableRow
                       key={patient.pk}
-                      className="cursor-pointer"
+                      tabIndex={0}
+                      className="cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring"
                       onClick={() => setSelectedPatient(patient)}
+                      onKeyDown={(event) => handleRowKeyDown(event, patient)}
                     >
                       <TableCell className="font-medium">{patient.patient_id}</TableCell>
                       <TableCell>{patient.patient_name || '-'}</TableCell>
@@ -729,4 +1070,8 @@ export function PatientsPage() {
       </Card>
     </div>
   );
+}
+
+export function PatientsPage() {
+  return isProtectedPatientReadMode() ? <ProtectedPatientsView /> : <LegacyPatientsView />;
 }

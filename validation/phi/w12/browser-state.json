@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "work_item": "W12",
+  "verification_id": "V39",
+  "issue_ref": "kcenon/pacs_system#1398",
+  "base_revision": "078d1512916e16d35b124bcb6a737b8126d0ad29",
+  "platform": "Darwin-arm64",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "expected_case_count": 2,
+  "executed_case_count": 2,
+  "executed_cases": [
+    {
+      "case_id": "w12_session_isolation.spec::V39 history navigation, reload, multi-tab isolation, storage, HTTP vs app caches, and offline recovery",
+      "file": "w12_session_isolation.spec.ts",
+      "name": "V39 history navigation, reload, multi-tab isolation, storage, HTTP vs app caches, and offline recovery",
+      "tags": [
+        "positive"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 2.122,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w12_session_isolation.spec::V39 history navigation, reload, multi-tab isolation, storage, HTTP vs app caches, and offline recovery",
+      "file": "w12_session_isolation.spec.ts",
+      "name": "V39 history navigation, reload, multi-tab isolation, storage, HTTP vs app caches, and offline recovery",
+      "tags": [
+        "positive"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 2.107,
+      "failures": [],
+      "profile": "candidate_c"
+    }
+  ],
+  "summary": {
+    "profiles_verified": [
+      "baseline_b",
+      "candidate_c"
+    ],
+    "history_navigation_and_reload_resurrection_prevented": true,
+    "multi_tab_session_isolation_verified": true,
+    "offline_recovery_verified_without_numeric_zero": true,
+    "http_cache_control_no_store_verified": true,
+    "browser_cache_storage_empty": true,
+    "local_storage_and_cookies_free_of_tokens_and_phi": true,
+    "runtime_log_and_report_sensitive_marker_leaks": 0
+  }
+}

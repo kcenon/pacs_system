@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "work_item": "W12",
+  "verification_id": "V37",
+  "issue_ref": "kcenon/pacs_system#1398",
+  "base_revision": "078d1512916e16d35b124bcb6a737b8126d0ad29",
+  "platform": "Darwin-arm64",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "expected_case_count": 2,
+  "executed_case_count": 2,
+  "executed_cases": [
+    {
+      "case_id": "w12_session_isolation.spec::V37 real traffic and DOM verify visible sets, prefix/Korean/ID search, pagination, and separate detail",
+      "file": "w12_session_isolation.spec.ts",
+      "name": "V37 real traffic and DOM verify visible sets, prefix/Korean/ID search, pagination, and separate detail",
+      "tags": [
+        "positive"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.608,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w12_session_isolation.spec::V37 real traffic and DOM verify visible sets, prefix/Korean/ID search, pagination, and separate detail",
+      "file": "w12_session_isolation.spec.ts",
+      "name": "V37 real traffic and DOM verify visible sets, prefix/Korean/ID search, pagination, and separate detail",
+      "tags": [
+        "positive"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.644,
+      "failures": [],
+      "profile": "candidate_c"
+    }
+  ],
+  "summary": {
+    "profiles_verified": [
+      "baseline_b",
+      "candidate_c"
+    ],
+    "same_subject_independent_expected_checks": true,
+    "default_admin_helper_removed": true,
+    "dashboard_initial_and_poll_rows_fetched": 0,
+    "visible_sets_search_pagination_detail_verified": true,
+    "study_and_series_actions_closed": true,
+    "durable_approvals_baseline_b": 51,
+    "durable_approvals_candidate_c": 51
+  }
+}
