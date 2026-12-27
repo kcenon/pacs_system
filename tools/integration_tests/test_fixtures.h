@@ -41,6 +41,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <iostream>
 #include <memory>
 #include <random>
 #include <sstream>
@@ -102,8 +103,9 @@ inline bool is_ci_environment() {
 // Constants
 // =============================================================================
 
-/// Default test port range start (use high ports to avoid conflicts)
-constexpr uint16_t default_test_port = 41104;
+/// Default test port range start (stays below Linux 32768-60999 and
+/// macOS/Windows 49152-65535 ephemeral port ranges to avoid TIME_WAIT collisions)
+constexpr uint16_t default_test_port = 21104;
 
 /// Default timeout for test operations (5s normal, 30s CI)
 inline std::chrono::milliseconds default_timeout() {
@@ -182,13 +184,9 @@ inline bool is_port_available(uint16_t port) {
         return false;
     }
 
-    int reuse = 1;
-    setsockopt(sock, SOL_SOCKET, SO_REUSEADDR,
-               reinterpret_cast<const char*>(&reuse), sizeof(reuse));
-
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
     addr.sin_port = htons(port);
 
     bool available = (bind(sock, reinterpret_cast<sockaddr*>(&addr),
@@ -201,12 +199,9 @@ inline bool is_port_available(uint16_t port) {
         return false;
     }
 
-    int reuse = 1;
-    setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
-
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
     addr.sin_port = htons(port);
 
     bool available = (bind(sock, reinterpret_cast<sockaddr*>(&addr),
@@ -241,9 +236,9 @@ inline uint16_t find_available_port(uint16_t start = default_test_port,
     for (int attempt = 0; attempt < max_attempts; ++attempt) {
         uint16_t port = start + ((base_offset + random_offset + attempt) % 1000);
 
-        // Avoid well-known ports and ensure we stay in a valid range
+        // Avoid well-known ports and stay below OS ephemeral ranges
         if (port < 1024) {
-            port += 40000;
+            port += 20000;
         }
         if (port > 65000) {
             port = start + (attempt % 500);
@@ -575,6 +570,9 @@ public:
     [[nodiscard]] bool start() {
         auto result = server_->start();
         if (!result.is_ok()) {
+            std::cerr << "[test_server] failed to start '" << ae_title_
+                      << "' on port " << port_ << ": "
+                      << result.error().message << '\n';
             return false;
         }
 
