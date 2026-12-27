@@ -398,20 +398,16 @@ TEST_CASE("C-STORE: Bidirectional round-trip verification",
     test_directory dcmtk_storage_dir;
 
     auto pacs_port = find_available_port();
-    auto dcmtk_port = find_available_port();
+    auto dcmtk_port = find_available_port(pacs_port + 1);
 
     // Setup pacs_system storage server
     storage_test_server pacs_server(pacs_port, "PACS_SCP");
     REQUIRE(pacs_server.start());
 
-    // Start DCMTK storescp
+    // Start DCMTK storescp (wait_for_port runs internally)
     auto dcmtk_server = dcmtk_tool::storescp(
         dcmtk_port, "DCMTK_SCP", dcmtk_storage_dir.path());
     REQUIRE(dcmtk_server.is_running());
-
-    REQUIRE(wait_for([&]() {
-        return process_launcher::is_port_listening(dcmtk_port);
-    }, dcmtk_server_ready_timeout()));
 
     SECTION("DCMTK -> pacs_system -> DCMTK round-trip") {
         // Create original test file
@@ -439,10 +435,13 @@ TEST_CASE("C-STORE: Bidirectional round-trip verification",
         auto read_result = dicom_file::open(pacs_files[0]);
         REQUIRE(read_result.is_ok());
 
+        REQUIRE(dcmtk_server.is_running());
+
         // Establish association with DCMTK storescp
         auto connect_result = test_association::connect(
             "localhost", dcmtk_port, "DCMTK_SCP", "PACS_SCU",
             {"1.2.840.10008.5.1.4.1.1.2"});  // CT Image Storage
+        INFO("connect error: " << (connect_result.is_err() ? connect_result.error().message : std::string{}));
         REQUIRE(connect_result.is_ok());
 
         auto& assoc = connect_result.value();
