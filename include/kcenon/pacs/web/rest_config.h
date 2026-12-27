@@ -47,6 +47,24 @@ struct protected_patient_read_config {
 
   /// Optional required organization/tenant (when non-empty, must match token/header)
   std::string required_organization;
+
+  /// Maximum total HTTP request header bytes accepted on protected routes
+  std::size_t max_header_bytes{8192};
+
+  /// Maximum raw request target/query length accepted on protected routes
+  std::size_t max_query_bytes{2048};
+
+  /// Maximum single JSON response body size in bytes (1 MiB)
+  std::size_t max_response_body_bytes{1024 * 1024};
+
+  /// Maximum concurrent in-flight protected read requests
+  std::size_t max_concurrent_reads{64};
+
+  /// Aggregate in-flight response byte budget across active reads (16 MiB)
+  std::size_t max_inflight_response_bytes{16 * 1024 * 1024};
+
+  /// Bounded capacity for session-bound opaque patient_ref mappings
+  std::size_t max_session_refs{65536};
 };
 
 /**

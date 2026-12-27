@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "work_item": "W08",
+  "verification_id": "V24",
+  "issue_ref": "kcenon/pacs_system#1394",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "6721356214aac637801fab113d2845a4892e4090",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "web_tests",
+    "catch2_tag": "[phi][w08][v24]"
+  },
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W08 V24: post-approval scope, policy, revocation, stale snapshot, and serializer failure reject output and record not_sent",
+      "time_s": 0.069,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "post_approval_scope_shrinkage_rejected": true,
+    "post_approval_policy_change_rejected": true,
+    "post_approval_session_revocation_rejected": true,
+    "stale_snapshot_rejected": true,
+    "single_use_permit_double_consume_rejected": true,
+    "serializer_failure_t055_status": 500,
+    "unsent_outcome_recorded": "not_sent",
+    "protected_bytes_on_rejection": 0
+  },
+  "sensitive_marker_leaks": 0
+}

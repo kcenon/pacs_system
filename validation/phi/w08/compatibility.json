@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "work_item": "W08",
+  "verification_id": "V26",
+  "issue_ref": "kcenon/pacs_system#1394",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "6721356214aac637801fab113d2845a4892e4090",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "web_tests",
+    "catch2_tag": "[phi][w08][v26]"
+  },
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W08 V26: capability negotiation stops on legacy server and pilot closes legacy, study, and DICOMweb read routes",
+      "time_s": 0.183,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "v1_legacy_server_capability_t064_stops_with_zero_patient_requests": true,
+    "v2_capabilities_advertised": true,
+    "missing_approval_store_fails_closed_503": true,
+    "closed_legacy_study_and_dicomweb_read_routes_403_no_store": true
+  },
+  "sensitive_marker_leaks": 0
+}

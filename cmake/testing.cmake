@@ -410,6 +410,8 @@ if(PACS_BUILD_TESTS)
             tests/web/rest_http_smoke_test.cpp
             tests/web/rest_gate_test.cpp
             tests/web/protected_patient_context_test.cpp
+            tests/web/protected_patient_release_test.cpp
+            tests/web/protected_patient_baseline_b_test.cpp
             tests/web/system_endpoints_test.cpp
             tests/web/patient_study_endpoints_test.cpp
             tests/web/worklist_audit_endpoints_test.cpp

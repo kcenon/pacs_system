@@ -209,7 +209,8 @@ enum class release_store_fault : size_t {
     sync_failure = 6,
     ack_lost_after_commit = 7,
     collector_delay = 8,
-    count = 9
+    outcome_write_failure = 9,
+    count = 10
 };
 
 /**
@@ -320,6 +321,21 @@ public:
      */
     [[nodiscard]] auto reconcile_by_event_key(std::string_view event_key) const
         -> Result<std::optional<release_approval_summary>>;
+
+    /**
+     * @brief List approvals requiring reconciliation or missing a delivery outcome.
+     */
+    [[nodiscard]] auto list_unresolved_approvals() const
+        -> Result<std::vector<release_approval_summary>>;
+
+    /**
+     * @brief Mark committed approvals lacking any `release_outcomes` row as `unknown`.
+     *
+     * Used during startup or crash recovery when an interruption occurred after
+     * durable approval commit and before outcome persistence (`V27`, `V30`).
+     */
+    [[nodiscard]] auto recover_unresolved_approvals(int64_t now_epoch_s = 0)
+        -> Result<size_t>;
 
     /**
      * @brief Reconstruct restricted `release_scopes` for an authorized reviewer.

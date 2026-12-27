@@ -106,28 +106,26 @@ thumbnail_params parse_thumbnail_params(const crow::request& req) {
     return params;
 }
 
-/// Shared thumbnail service instance
-std::shared_ptr<thumbnail_service> g_thumbnail_service;
-
 }  // namespace
 
 // Internal implementation function called from rest_server.cpp
 void register_thumbnail_endpoints_impl(rest_app& app,
                                         std::shared_ptr<rest_server_context> ctx) {
-    // Initialize thumbnail service if database is available
-    if (ctx->database != nullptr && g_thumbnail_service == nullptr) {
-        g_thumbnail_service =
-            std::make_shared<thumbnail_service>(ctx->database);
-    }
+    // Scope thumbnail service lifetime to this rest_app so ctx->database is
+    // released promptly when rest_server::stop() tears down the app.
+    std::shared_ptr<thumbnail_service> service =
+        ctx->database != nullptr
+            ? std::make_shared<thumbnail_service>(ctx->database)
+            : nullptr;
 
     // GET /api/v1/thumbnails/instances/{sopInstanceUid}
     CROW_ROUTE(app, "/api/v1/thumbnails/instances/<string>")
         .methods(crow::HTTPMethod::GET)(
-            [ctx](const crow::request& req, const std::string& sop_uid) {
+            [ctx, service](const crow::request& req, const std::string& sop_uid) {
                 crow::response res;
                 add_cors_headers(res, *ctx);
 
-                if (g_thumbnail_service == nullptr) {
+                if (service == nullptr) {
                     res.code = 503;
                     res.add_header("Content-Type", "application/json");
                     res.body = make_error_json("SERVICE_UNAVAILABLE",
@@ -136,7 +134,7 @@ void register_thumbnail_endpoints_impl(rest_app& app,
                 }
 
                 auto params = parse_thumbnail_params(req);
-                auto result = g_thumbnail_service->get_thumbnail(sop_uid, params);
+                auto result = service->get_thumbnail(sop_uid, params);
 
                 if (!result.success) {
                     res.code = 404;
@@ -158,11 +156,11 @@ void register_thumbnail_endpoints_impl(rest_app& app,
     // GET /api/v1/thumbnails/series/{seriesUid}
     CROW_ROUTE(app, "/api/v1/thumbnails/series/<string>")
         .methods(crow::HTTPMethod::GET)(
-            [ctx](const crow::request& req, const std::string& series_uid) {
+            [ctx, service](const crow::request& req, const std::string& series_uid) {
                 crow::response res;
                 add_cors_headers(res, *ctx);
 
-                if (g_thumbnail_service == nullptr) {
+                if (service == nullptr) {
                     res.code = 503;
                     res.add_header("Content-Type", "application/json");
                     res.body = make_error_json("SERVICE_UNAVAILABLE",
@@ -172,7 +170,7 @@ void register_thumbnail_endpoints_impl(rest_app& app,
 
                 auto params = parse_thumbnail_params(req);
                 auto result =
-                    g_thumbnail_service->get_series_thumbnail(series_uid, params);
+                    service->get_series_thumbnail(series_uid, params);
 
                 if (!result.success) {
                     res.code = 404;
@@ -194,11 +192,11 @@ void register_thumbnail_endpoints_impl(rest_app& app,
     // GET /api/v1/thumbnails/studies/{studyUid}
     CROW_ROUTE(app, "/api/v1/thumbnails/studies/<string>")
         .methods(crow::HTTPMethod::GET)(
-            [ctx](const crow::request& req, const std::string& study_uid) {
+            [ctx, service](const crow::request& req, const std::string& study_uid) {
                 crow::response res;
                 add_cors_headers(res, *ctx);
 
-                if (g_thumbnail_service == nullptr) {
+                if (service == nullptr) {
                     res.code = 503;
                     res.add_header("Content-Type", "application/json");
                     res.body = make_error_json("SERVICE_UNAVAILABLE",
@@ -208,7 +206,7 @@ void register_thumbnail_endpoints_impl(rest_app& app,
 
                 auto params = parse_thumbnail_params(req);
                 auto result =
-                    g_thumbnail_service->get_study_thumbnail(study_uid, params);
+                    service->get_study_thumbnail(study_uid, params);
 
                 if (!result.success) {
                     res.code = 404;
@@ -229,49 +227,51 @@ void register_thumbnail_endpoints_impl(rest_app& app,
 
     // DELETE /api/v1/thumbnails/cache - Clear all cached thumbnails
     CROW_ROUTE(app, "/api/v1/thumbnails/cache")
-        .methods(crow::HTTPMethod::DELETE)([ctx](const crow::request& /*req*/) {
-            crow::response res;
-            res.add_header("Content-Type", "application/json");
-            add_cors_headers(res, *ctx);
+        .methods(crow::HTTPMethod::DELETE)(
+            [ctx, service](const crow::request& /*req*/) {
+                crow::response res;
+                res.add_header("Content-Type", "application/json");
+                add_cors_headers(res, *ctx);
 
-            if (g_thumbnail_service == nullptr) {
-                res.code = 503;
-                res.body = make_error_json("SERVICE_UNAVAILABLE",
-                                           "Thumbnail service not configured");
+                if (service == nullptr) {
+                    res.code = 503;
+                    res.body = make_error_json("SERVICE_UNAVAILABLE",
+                                               "Thumbnail service not configured");
+                    return res;
+                }
+
+                service->clear_cache();
+
+                res.code = 200;
+                res.body = make_success_json("Cache cleared successfully");
                 return res;
-            }
-
-            g_thumbnail_service->clear_cache();
-
-            res.code = 200;
-            res.body = make_success_json("Cache cleared successfully");
-            return res;
-        });
+            });
 
     // GET /api/v1/thumbnails/cache/stats - Get cache statistics
     CROW_ROUTE(app, "/api/v1/thumbnails/cache/stats")
-        .methods(crow::HTTPMethod::GET)([ctx](const crow::request& /*req*/) {
-            crow::response res;
-            res.add_header("Content-Type", "application/json");
-            add_cors_headers(res, *ctx);
+        .methods(crow::HTTPMethod::GET)(
+            [ctx, service](const crow::request& /*req*/) {
+                crow::response res;
+                res.add_header("Content-Type", "application/json");
+                add_cors_headers(res, *ctx);
 
-            if (g_thumbnail_service == nullptr) {
-                res.code = 503;
-                res.body = make_error_json("SERVICE_UNAVAILABLE",
-                                           "Thumbnail service not configured");
+                if (service == nullptr) {
+                    res.code = 503;
+                    res.body = make_error_json("SERVICE_UNAVAILABLE",
+                                               "Thumbnail service not configured");
+                    return res;
+                }
+
+                std::ostringstream oss;
+                oss << R"({"cache_size":)" << service->cache_size()
+                    << R"(,"entry_count":)" << service->cache_entry_count()
+                    << R"(,"max_size":)" << service->max_cache_size()
+                    << "}";
+
+                res.code = 200;
+                res.body = oss.str();
                 return res;
-            }
-
-            std::ostringstream oss;
-            oss << R"({"cache_size":)" << g_thumbnail_service->cache_size()
-                << R"(,"entry_count":)" << g_thumbnail_service->cache_entry_count()
-                << R"(,"max_size":)" << g_thumbnail_service->max_cache_size()
-                << "}";
-
-            res.code = 200;
-            res.body = oss.str();
-            return res;
-        });
+            });
 }
 
 }  // namespace kcenon::pacs::web::endpoints
