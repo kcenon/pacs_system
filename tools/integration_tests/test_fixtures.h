@@ -41,6 +41,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <iostream>
 #include <memory>
 #include <random>
 #include <sstream>
@@ -102,8 +103,9 @@ inline bool is_ci_environment() {
 // Constants
 // =============================================================================
 
-/// Default test port range start (use high ports to avoid conflicts)
-constexpr uint16_t default_test_port = 41104;
+/// Default test port range start (stays below Linux 32768-60999 and
+/// macOS/Windows 49152-65535 ephemeral port ranges to avoid TIME_WAIT collisions)
+constexpr uint16_t default_test_port = 21104;
 
 /// Default timeout for test operations (5s normal, 30s CI)
 inline std::chrono::milliseconds default_timeout() {
@@ -182,13 +184,9 @@ inline bool is_port_available(uint16_t port) {
         return false;
     }
 
-    int reuse = 1;
-    setsockopt(sock, SOL_SOCKET, SO_REUSEADDR,
-               reinterpret_cast<const char*>(&reuse), sizeof(reuse));
-
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
     addr.sin_port = htons(port);
 
     bool available = (bind(sock, reinterpret_cast<sockaddr*>(&addr),
@@ -201,12 +199,9 @@ inline bool is_port_available(uint16_t port) {
         return false;
     }
 
-    int reuse = 1;
-    setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
-
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
     addr.sin_port = htons(port);
 
     bool available = (bind(sock, reinterpret_cast<sockaddr*>(&addr),
@@ -228,34 +223,41 @@ inline bool is_port_available(uint16_t port) {
  */
 inline uint16_t find_available_port(uint16_t start = default_test_port,
                                      int max_attempts = 200) {
-    static std::atomic<uint16_t> port_offset{0};
+    static const uint16_t process_seed = []() {
+        std::random_device rd;
+        std::mt19937 gen(rd());
+        std::uniform_int_distribution<uint16_t> dist(0, 4000);
+        return dist(gen);
+    }();
+    static std::atomic<uint16_t> next_offset{0};
 
-    // Use a wider range and randomize starting point to reduce conflicts
-    static std::random_device rd;
-    static std::mt19937 gen(rd());
-    std::uniform_int_distribution<uint16_t> dist(0, 500);
-
-    uint16_t base_offset = port_offset.fetch_add(1) % 200;
-    uint16_t random_offset = dist(gen);
+    const uint16_t span = (start == default_test_port) ? 8000 : 1000;
+    const uint16_t base = (start == default_test_port) ? process_seed : 0;
 
     for (int attempt = 0; attempt < max_attempts; ++attempt) {
-        uint16_t port = start + ((base_offset + random_offset + attempt) % 1000);
+        const uint16_t step = next_offset.fetch_add(1);
+        uint32_t candidate = static_cast<uint32_t>(start) +
+                             ((static_cast<uint32_t>(base) + step) % span);
 
-        // Avoid well-known ports and ensure we stay in a valid range
-        if (port < 1024) {
-            port += 40000;
+        // Avoid well-known ports and stay below OS ephemeral ranges
+        if (candidate < 1024) {
+            candidate += 20000;
         }
-        if (port > 65000) {
-            port = start + (attempt % 500);
+        if (candidate > 65000) {
+            candidate = static_cast<uint32_t>(default_test_port) +
+                        ((static_cast<uint32_t>(base) + step) % 8000);
         }
 
+        const auto port = static_cast<uint16_t>(candidate);
         if (is_port_available(port)) {
             return port;
         }
     }
 
-    // Fallback: return incremental port (original behavior)
-    return start + (port_offset++ % 100);
+    // Fallback: return next sequential port
+    return static_cast<uint16_t>(
+        static_cast<uint32_t>(default_test_port) +
+        ((static_cast<uint32_t>(process_seed) + next_offset.fetch_add(1)) % 8000));
 }
 
 /**
@@ -575,6 +577,9 @@ public:
     [[nodiscard]] bool start() {
         auto result = server_->start();
         if (!result.is_ok()) {
+            std::cerr << "[test_server] failed to start '" << ae_title_
+                      << "' on port " << port_ << ": "
+                      << result.error().message << '\n';
             return false;
         }
 

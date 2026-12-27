@@ -81,18 +81,16 @@ jobs:
       with:
         patch-werror: 'true'
 
-    # Cache Homebrew packages (macOS) - significant speedup
+    # Cache Homebrew bottle downloads (macOS) - avoid caching Cellar, which
+    # causes unlinked binaries and File exists collisions across runner images
     - name: Cache Homebrew packages (macOS)
       if: runner.os == 'macOS'
       uses: actions/cache@v6
       with:
-        path: |
-          ~/Library/Caches/Homebrew
-          /usr/local/Cellar
-          /opt/homebrew/Cellar
-        key: ${{ runner.os }}-brew-${{ hashFiles('pacs_system/.github/workflows/integration-tests.yml') }}
+        path: ~/Library/Caches/Homebrew
+        key: ${{ runner.os }}-brew-downloads-v2-${{ hashFiles('pacs_system/.github/workflows/integration-tests.yml') }}
         restore-keys: |
-          ${{ runner.os }}-brew-
+          ${{ runner.os }}-brew-downloads-v2-
 
     - name: Install dependencies (Ubuntu)
       if: runner.os == 'Linux'
@@ -110,27 +108,13 @@ jobs:
 
     - name: Install dependencies (macOS)
       if: runner.os == 'macOS'
+      env:
+        HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: '1'
       run: |
-        # Skip if packages are already installed (from cache)
-        brew list sqlite3 &>/dev/null || brew install sqlite3
-        brew list openssl@3 &>/dev/null || brew install openssl@3
-        brew list ninja &>/dev/null || brew install ninja
-        brew list cmake &>/dev/null || brew install cmake
-        # Reinstall fmt to ensure latest version and fix symlinks
-        brew reinstall fmt
-        brew list jpeg-turbo &>/dev/null || brew install jpeg-turbo
         # coreutils provides gtimeout; macOS runners have no timeout command
-        brew list coreutils &>/dev/null || brew install coreutils
-        # Install blake3 (required by ccache)
-        brew list blake3 &>/dev/null || brew install blake3
-        # Reinstall ccache to ensure dependencies are correctly linked
-        brew reinstall ccache
-        # Link packages if not already linked
-        brew link --overwrite blake3 &>/dev/null || echo "blake3 already linked or link failed"
-        brew link --overwrite ccache &>/dev/null || echo "ccache already linked or link failed"
-        brew link --overwrite fmt &>/dev/null || echo "fmt already linked or link failed"
-        brew link --overwrite coreutils || brew reinstall coreutils
+        brew install sqlite3 openssl@3 ninja cmake fmt jpeg-turbo coreutils ccache
         command -v gtimeout >/dev/null
+        command -v ccache >/dev/null
 
     - name: Link OpenSSL 3 (macOS)
       if: runner.os == 'macOS'
