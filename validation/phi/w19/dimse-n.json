@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "work_item": "W19",
+  "verification_id": "V70",
+  "issue_ref": "kcenon/pacs_system#1403",
+  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
+  "captured_at_utc": "2026-12-27T23:42:05Z",
+  "status": "blocked",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "services": {
+    "mwl": {
+      "model": "network_scp_scu",
+      "status": "blocked",
+      "blocking_declarations": [
+        "D05"
+      ]
+    },
+    "mpps": {
+      "model": "network_scp_scu",
+      "status": "blocked",
+      "blocking_declarations": [
+        "D05"
+      ],
+      "reason": "Requires independent external MPPS peer"
+    },
+    "patient_reconciliation": {
+      "model": "local_only",
+      "status": "distinct_local_only",
+      "declaration": "D06"
+    },
+    "generic_n_get": {
+      "model": "service_specific_not_generic_host",
+      "status": "distinct_service_specific",
+      "declaration": "D07"
+    },
+    "ups": {
+      "model": "network_scp_scu",
+      "status": "blocked",
+      "blocking_declarations": [
+        "D08",
+        "D09"
+      ]
+    },
+    "storage_commitment": {
+      "model": "network_scp_scu_with_reverse_n_event_report",
+      "status": "blocked",
+      "blocking_declarations": [
+        "D10",
+        "D11"
+      ],
+      "pilot_rest_get_closed": true
+    }
+  },
+  "reviewer": "pending_independent_review"
+}

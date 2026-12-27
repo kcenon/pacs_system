@@ -1,0 +1,13 @@
+surface_id,surface,category,pilot_state,delayed_reauth_verified,owner,next_bounded_change
+SRF-01,GET /api/v1/studies*,studies,closed_403_route_closed,closed_in_pilot,web_endpoints,Introduce scoped /api/v2/patients/{ref}/studies
+SRF-02,GET /api/v1/series*,series,closed_403_route_closed,closed_in_pilot,web_endpoints,Introduce scoped /api/v2/studies/{ref}/series
+SRF-03,GET /api/v1/instances*,instances,closed_403_route_closed,closed_in_pilot,web_endpoints,Scope instance metadata under study permit
+SRF-04,GET/POST/PUT/DELETE /api/v1/worklist*,worklists,closed_403_route_closed,closed_in_pilot,services_mwl,Scoped worklist read/write approval contract
+SRF-05,Pagination cursors & session_patient_ref_registry,cursors,protected_v2_session_bound,passed_v68,protected_patient_read,Extend opaque refs to study_ref in W19
+SRF-06,React Query cache & thumbnail cache (/api/v1/thumbnails*),caches,browser_isolated_thumbnails_closed,passed_v38_v68,web_frontend,Key thumbnail cache by sessionGeneration when promoted
+SRF-07,WebSocket /api/v1/jobs/<id>/progress/stream & /api/v1/jobs*,events_and_jobs,closed_403_route_closed,closed_in_pilot,pacs_client_jobs,Reauthorize principal before resuming or streaming job progress
+SRF-08,"Routing & remote nodes (/api/v1/routing*, /api/v1/remote-nodes*)",routing,closed_403_route_closed,closed_in_pilot,pacs_client_routing,Bind recipient AE and policy revision before deferred forwarding
+SRF-09,"Annotations, measurements, key-images, viewer-states, recent-studies",viewer_metadata,closed_403_route_closed,closed_in_pilot,web_endpoints,Scope by study authorization and free-text review
+SRF-10,Audit export (/api/v1/audit/export) & Part 10 archive export,exports,admin_isolated_from_release_scopes,passed_v21_v29,pacs_storage,Keep release_scopes physically segregated
+SRF-11,"CLI tools (pacs_server, dcm_dump, dcm_anonymize)",cli_output,local_operator_only_redacted_in_validation,not_network_service,pacs_tools,Add optional --redact-phi flag for diagnostic CLI output
+SRF-12,"Delayed/resumed protected patient reads (permission, policy, revocation)",delayed_work,protected_v2_rechecked_pre_output,passed_v68,protected_patient_read,Reuse pre-output recheck pattern for promoted surfaces

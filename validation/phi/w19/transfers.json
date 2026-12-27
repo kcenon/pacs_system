@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "work_item": "W19",
+  "verification_id": "V69",
+  "issue_ref": "kcenon/pacs_system#1403",
+  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
+  "captured_at_utc": "2026-12-27T23:42:05Z",
+  "status": "blocked",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "pilot_closed_transfer_routes_verified": [
+    {
+      "classname": "web_tests.global",
+      "name": "W19 V68: unverified expansion surfaces stay closed and delayed work reauthorizes",
+      "time_s": 0.091,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "protocols": {
+    "qido_rs": {
+      "pilot_state": "closed_403_route_closed",
+      "phi_expansion_status": "blocked",
+      "notes": "Must prove least privilege, DICOM JSON selection, approval, and delivery before enabling"
+    },
+    "wado_rs_and_wado_uri": {
+      "pilot_state": "closed_403_route_closed",
+      "phi_expansion_status": "blocked",
+      "notes": "Streaming memory bounds (D16) and viewport/palette rendering (D17) pending"
+    },
+    "stow_rs": {
+      "pilot_state": "enabled_isolated_archival_ingress",
+      "phi_expansion_status": "passed_archival_isolation",
+      "evidence_ref": "validation/phi/w09/isolation.json"
+    },
+    "dimse_c_find_c_move_c_get": {
+      "pilot_state": "excluded_from_web_pilot",
+      "phi_expansion_status": "blocked",
+      "blocking_declarations": [
+        "D02",
+        "D03",
+        "D04",
+        "D19",
+        "D21"
+      ]
+    }
+  },
+  "reviewer": "pending_independent_review"
+}

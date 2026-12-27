@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "work_item": "W17",
+  "verification_id": "V63",
+  "issue_ref": "kcenon/pacs_system#1401",
+  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
+  "captured_at_utc": "2026-12-27T23:42:05Z",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "metrics": {
+    "fixed_archive_read_ops": 160,
+    "growing_archive_read_ops": 93,
+    "growing_archive_denied_ops": 171,
+    "growing_archive_ingest_ops": 60,
+    "errors": 0,
+    "rss_initial_mb": 29.1562,
+    "rss_peak_mb": 30.2344,
+    "rss_recovered_mb": 29.4531,
+    "rss_growth_mb": 1.0781,
+    "fd_initial": 4,
+    "fd_peak": 63,
+    "fd_recovered": 4,
+    "fd_growth": 0,
+    "peak_inflight_queue_bytes": 12204,
+    "final_approval_count": 253,
+    "file_index_audit_agreement": true
+  },
+  "budget_limits": {
+    "max_rss_growth_mb": 64.0
+  },
+  "note": "Short synthetic mixed-load check (V63). Does not substitute for the official 86400s 24h endurance test tracked as blocked in W22 V81.",
+  "reviewer": "automated_m6_capture"
+}

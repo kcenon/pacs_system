@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="phi_w16_v55_diagnostics" tests="36" failures="0" errors="0" skipped="0" timestamp="2026-12-27T23:42:05Z">
+    <properties>
+      <property name="work_item" value="W16" />
+      <property name="verification_id" value="V55" />
+      <property name="issue_ref" value="kcenon/pacs_system#1400" />
+      <property name="base_revision" value="e69e1183a02de54f5ddad33689ac3e64e677a1ca" />
+      <property name="ci_sanitizers_workflow" value=".github/workflows/sanitizers.yml (address, undefined, thread on ubuntu-24.04)" />
+      <property name="local_asan_ubsan_probe" value="passed" />
+      <property name="local_tsan_probe" value="passed" />
+      <property name="uninstrumented_or_platform_limited_paths" value="Third-party system SQLite3, OpenSSL, and ICU shared libraries are prebuilt without sanitizer instrumentation; macOS arm64 AppleClang does not ship LeakSanitizer (covered by Linux address Sanitizer in sanitizers.yml)." />
+    </properties>
+    <testcase classname="phi.w16.v55.local_sanitizer" name="Local C++20 AddressSanitizer + UndefinedBehaviorSanitizer phi&lt;std::string&gt; probe" status="run" />
+    <testcase classname="phi.w16.v55.local_sanitizer" name="Local C++20 ThreadSanitizer 16-thread phi&lt;std::string&gt; and emergency-stop probe" status="run" />
+    <testcase classname="web_tests.global" name="W05 V13: verifier enforces mandatory exp, session, revocation, purpose, recipient, org, and policy/valid request produces immutable verified_request_context and scope" time="0.000" status="run" />
+    <testcase classname="web_tests.global" name="W05 V13: verifier enforces mandatory exp, session, revocation, purpose, recipient, org, and policy/absent claims, missing exp, expired session, missing jti, and revoked session fail with 401" time="0.000" status="run" />
+    <testcase classname="web_tests.global" name="W05 V13: verifier enforces mandatory exp, session, revocation, purpose, recipient, org, and policy/wrong purpose, recipient, organization, scope, or denied principal fail with 403" time="0.000" status="run" />
+    <testcase classname="web_tests.global" name="W05 V13: verifier enforces mandatory exp, session, revocation, purpose, recipient, org, and policy/wrong policy version, unavailable policy, null policy, or emergency stop fail with 503" time="0.000" status="run" />
+    <testcase classname="web_tests.global" name="W05 V14: route registration matrix across sync/async starts, REST on/off, and fail-closed hosts" time="0.121" status="run" />
+    <testcase classname="web_tests.global" name="W05 V14: route registration matrix across sync/async starts, REST on/off, and fail-closed hosts/default config leaves /api/v2/* unregistered (404)" time="0.052" status="run" />
+    <testcase classname="web_tests.global" name="W05 V14: route registration matrix across sync/async starts, REST on/off, and fail-closed hosts/synchronous start() never registers /api/v2/* even when protected_patient_read.enabled is true" time="0.153" status="run" />
+    <testcase classname="web_tests.global" name="W05 V14: route registration matrix across sync/async starts, REST on/off, and fail-closed hosts/start_async() with enable_rest_api=false never registers /api/v2/*" time="0.052" status="run" />
+    <testcase classname="web_tests.global" name="W05 V14: route registration matrix across sync/async starts, REST on/off, and fail-closed hosts/start_async() protected mode fails closed on missing OAuth2, missing exp, missing policy, and closes legacy patient/QIDO routes while preserving STOW-RS POST" time="0.105" status="run" />
+    <testcase classname="web_tests.global" name="W05 V15: concurrent interleaved subjects retain isolated contexts and zero bearer token" time="0.090" status="run" />
+    <testcase classname="web_tests.global" name="W08 V22: approval barrier blocks bytes until ack and pre-denied never reach approval" time="0.384" status="run" />
+    <testcase classname="web_tests.global" name="W08 V23: approval store faults, timeout, and lost ack fail closed with event_key reconciliation" time="0.097" status="run" />
+    <testcase classname="web_tests.global" name="W08 V24: post-approval scope, policy, revocation, stale snapshot, and serializer failure reject output and record not_sent" time="0.083" status="run" />
+    <testcase classname="web_tests.global" name="W08 V25: live T001-T064 contract matrix, HEAD/OPTIONS/CORS, and uniform safe 404" time="0.173" status="run" />
+    <testcase classname="web_tests.global" name="W08 V26: capability negotiation stops on legacy server and pilot closes legacy, study, and DICOMweb read routes" time="0.193" status="run" />
+    <testcase classname="web_tests.global" name="W09 V27: interrupts distinguish not_sent, partial, sent, and unknown and HTTP 200 alone cannot prove delivery" time="0.081" status="run" />
+    <testcase classname="web_tests.global" name="W09 V28: retries distinguish replayed event writes from fresh transfers and stop on revocation" time="0.100" status="run" />
+    <testcase classname="web_tests.global" name="W09 V29: positive marker detector works and zero unauthorized markers escape into sinks" time="0.095" status="run" />
+    <testcase classname="web_tests.global" name="W09 V30: zero read locks during audit sync/send and C-STORE + STOW-RS survive read failures" time="0.084" status="run" />
+    <testcase classname="web_tests.global" name="W10 V31: phi&lt;std::string&gt; ownership, zero-copy move, invalidation, transforms, and deterministic release" time="0.009" status="run" />
+    <testcase classname="web_tests.global" name="W10 V32: phi&lt;T&gt; rejects copies, conversions, borrowed storage, callbacks, and arbitrary unwrapping while documenting runtime C++ checks" time="0.007" status="run" />
+    <testcase classname="web_tests.global" name="W10 V33: ordinary handlers cannot reach raw records, DB, unguarded writers, or another request's permit while authorized writer succeeds" time="0.007" status="run" />
+    <testcase classname="web_tests.global" name="W11 V34: eight output sinks compile on B controls, reject Candidate C phi&lt;std::string&gt;, and approved C writer links and executes" time="0.007" status="run" />
+    <testcase classname="web_tests.global" name="W11 V35: aliases, lambdas, custom serializers, aggregates, and nested Result/vector/optional distinguish container construction from output sinks" time="0.007" status="run" />
+    <testcase classname="web_tests.global" name="W11 V36: Baseline B and Candidate C achieve 64-vector HTTP, refusal, audit scope, and public patient_record parity" time="0.196" status="run" />
+    <testcase classname="web_tests.global" name="W16 V54: default disabled config omits v2 routes while B and C enable them" time="0.266" status="run" />
+    <testcase classname="web_tests.global" name="W16 V56: 16-thread mixed concurrency, writes, audit, revocation, and clean shutdown" time="0.093" status="run" />
+    <testcase classname="web_tests.global" name="W16 V57: fragmented requests, concurrency saturation, byte limits, and slow readers/Fragmented valid request, oversized bounds, and slow-reader drain" time="0.246" status="run" />
+    <testcase classname="web_tests.global" name="W16 V57: fragmented requests, concurrency saturation, byte limits, and slow readers/max_concurrent_reads saturation keeps unrelated status healthy and recovers" time="0.077" status="run" />
+    <testcase classname="web_tests.global" name="W16 V57: fragmented requests, concurrency saturation, byte limits, and slow readers/Response body and aggregate in-flight byte budgets fail closed" time="0.206" status="run" />
+    <testcase classname="web_tests.global" name="W16 V58: structured DICOM corpus, adversarial HTTP B/C parity, and audit recovery corpus" time="0.134" status="run" />
+    <testcase classname="web_tests.global" name="W18 V64: activation, emergency stop cutoff with in-flight requests, and audit traceability" time="0.142" status="run" />
+    <testcase classname="web_tests.global" name="W18 V65: rollback rehearsals B -&gt; closed -&gt; restored B and C -&gt; verified B" time="0.330" status="run" />
+    <testcase classname="web_tests.global" name="W19 V68: unverified expansion surfaces stay closed and delayed work reauthorizes" time="0.107" status="run" />
+  </testsuite>
+</testsuites>

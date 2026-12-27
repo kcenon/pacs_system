@@ -1742,6 +1742,11 @@ auto protected_patient_read_service::handle_counts(
     if (barrier) {
         barrier(app_req);
     }
+    if (is_stopped()) {
+        return make_error_response(
+            503, "PROTECTED_READS_STOPPED",
+            "Protected patient reads are halted by emergency stop");
+    }
 
     auto receipt_res = approval_store_->record_approval(app_req);
     if (receipt_res.is_err()) {
@@ -2003,6 +2008,11 @@ auto protected_patient_read_service::handle_list(
     if (barrier) {
         barrier(app_req);
     }
+    if (is_stopped()) {
+        return make_error_response(
+            503, "PROTECTED_READS_STOPPED",
+            "Protected patient reads are halted by emergency stop");
+    }
 
     auto receipt_res = approval_store_->record_approval(app_req);
     if (receipt_res.is_err()) {
@@ -2253,6 +2263,11 @@ auto protected_patient_read_service::handle_detail(
     }
     if (barrier) {
         barrier(app_req);
+    }
+    if (is_stopped()) {
+        return make_error_response(
+            503, "PROTECTED_READS_STOPPED",
+            "Protected patient reads are halted by emergency stop");
     }
 
     auto receipt_res = approval_store_->record_approval(app_req);

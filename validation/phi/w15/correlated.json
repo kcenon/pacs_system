@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "work_item": "W15",
+  "verification_id": "V52",
+  "issue_ref": "kcenon/pacs_system#1399",
+  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
+  "captured_at_utc": "2026-12-27T23:42:05Z",
+  "status": "blocked",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "blocking_dependencies": [
+    "kcenon/salus-lang#580",
+    "kcenon/salus-lang#581"
+  ],
+  "blocking_reason": "PACS server and Chromium browser T049-T064 correlation passed (zero protected bytes on server failure, zero browser disclosures on client failure), but Salus local-reveal failure correlation requires kcenon/salus-lang#580-#581.",
+  "pacs_and_browser_correlation": {
+    "status": "passed",
+    "server_failure_protected_bytes": 0,
+    "browser_failure_final_disclosures": 0,
+    "evidence_refs": [
+      "validation/phi/w09/recovery.json",
+      "validation/phi/w12/session.json"
+    ]
+  },
+  "salus_local_reveal_correlation": {
+    "status": "blocked",
+    "dependency": "kcenon/salus-lang#580"
+  },
+  "reviewer": "pending_independent_review"
+}

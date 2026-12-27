@@ -1,0 +1,255 @@
+{
+  "schema_version": 1,
+  "work_item": "W16",
+  "verification_id": "V59",
+  "issue_ref": "kcenon/pacs_system#1400",
+  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
+  "captured_at_utc": "2026-12-27T23:42:05Z",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "workflow_inventory_count": 28,
+  "workflows": [
+    {
+      "file": ".github/workflows/build-Doxygen.yaml",
+      "name": "Generate-Documentation",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/ci.yml",
+      "name": "CI",
+      "continue_on_error_true_occurrences": 5
+    },
+    {
+      "file": ".github/workflows/coherence-receiver.yml",
+      "name": "Coherence Dispatch Receiver",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/coherence-tests.yml",
+      "name": "Coherence Tool Tests",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/conformance.yml",
+      "name": "Conformance",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/coverage.yml",
+      "name": "Code Coverage",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/dcmtk-interop.yml",
+      "name": "DCMTK Interoperability Tests",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/dcmtk-validation.yml",
+      "name": "PACS Validation with DCMTK Docker",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/dependency-security-scan.yml",
+      "name": "Dependency Security Scan",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/doc-audit.yml",
+      "name": "Documentation Audit",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/docs-stats.yml",
+      "name": "Documentation Statistics",
+      "continue_on_error_true_occurrences": 1
+    },
+    {
+      "file": ".github/workflows/doxygen-warn-count.yml",
+      "name": "Doxygen Warning Count",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/fuzzing.yml",
+      "name": "Fuzzing",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/integration-tests.yml",
+      "name": "Integration Tests",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/manifest-drift.yml",
+      "name": "Manifest Drift Gate",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/modules.yml",
+      "name": "C++20 Modules",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/notify-ecosystem.yml",
+      "name": "Notify Ecosystem Coherence",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/on-release-sync-registry.yml",
+      "name": "Sync Registry on Release",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/osv-scanner.yml",
+      "name": "OSV Vulnerability Scan",
+      "continue_on_error_true_occurrences": 3
+    },
+    {
+      "file": ".github/workflows/performance-regression.yml",
+      "name": "Performance Regression",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/release.yml",
+      "name": "Release",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/sanitizers.yml",
+      "name": "Sanitizer Tests",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/sbom.yml",
+      "name": "SBOM Generation",
+      "continue_on_error_true_occurrences": 2
+    },
+    {
+      "file": ".github/workflows/soak-diagnostic.yml",
+      "name": "Diagnostic Soak Test",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/source-install.yml",
+      "name": "Source Install",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/static-analysis.yml",
+      "name": "Static Analysis",
+      "continue_on_error_true_occurrences": 2
+    },
+    {
+      "file": ".github/workflows/tag-reality.yml",
+      "name": "Tag Reality",
+      "continue_on_error_true_occurrences": 0
+    },
+    {
+      "file": ".github/workflows/version-drift.yml",
+      "name": "SOUP Version Drift Check",
+      "continue_on_error_true_occurrences": 0
+    }
+  ],
+  "required_check_mapping": [
+    {
+      "domain": "cpp_unit_and_phi_b_c",
+      "workflow": ".github/workflows/ci.yml",
+      "targets": [
+        "web_tests",
+        "storage_tests"
+      ],
+      "status": "mapped_active"
+    },
+    {
+      "domain": "windows_integration_and_unit",
+      "workflow": ".github/workflows/integration-tests.yml",
+      "targets": [
+        "web_tests",
+        "phi_protected_web_server",
+        "phi_abc_benchmark"
+      ],
+      "status": "mapped_active"
+    },
+    {
+      "domain": "sanitizers_asan_ubsan_tsan",
+      "workflow": ".github/workflows/sanitizers.yml",
+      "targets": [
+        "web_tests",
+        "storage_tests"
+      ],
+      "status": "mapped_active"
+    },
+    {
+      "domain": "static_analysis_clang_tidy",
+      "workflow": ".github/workflows/static-analysis.yml",
+      "targets": [
+        "pacs_web",
+        "pacs_storage"
+      ],
+      "status": "mapped_active"
+    },
+    {
+      "domain": "browser_e2e_and_four_codec_dcmtk",
+      "workflow": ".github/workflows/dcmtk-validation.yml",
+      "targets": [
+        "component.browser",
+        "pr_lane_4_profiles"
+      ],
+      "status": "mapped_active"
+    },
+    {
+      "domain": "fuzz_codecs_and_parsers",
+      "workflow": ".github/workflows/fuzzing.yml",
+      "targets": [
+        "fuzz_dicom_file_parser",
+        "fuzz_explicit_vr_codec",
+        "fuzz_implicit_vr_codec",
+        "fuzz_rle_codec"
+      ],
+      "status": "mapped_active"
+    },
+    {
+      "domain": "cpp20_modules",
+      "workflow": ".github/workflows/modules.yml",
+      "targets": [
+        "pacs_system_modules"
+      ],
+      "status": "mapped_active"
+    },
+    {
+      "domain": "source_install_consumer",
+      "workflow": ".github/workflows/source-install.yml",
+      "targets": [
+        "install_export_consumer"
+      ],
+      "status": "mapped_active"
+    },
+    {
+      "domain": "conformance_docs_version_drift",
+      "workflow": ".github/workflows/conformance.yml",
+      "targets": [
+        "readme_lint",
+        "conformance_lint",
+        "docs-stats",
+        "version-drift"
+      ],
+      "status": "mapped_active"
+    },
+    {
+      "domain": "external_salus_client_ci",
+      "workflow": "external:kcenon/salus-lang",
+      "targets": [
+        "W13",
+        "W14",
+        "W15"
+      ],
+      "status": "blocked",
+      "blocking_dependencies": [
+        "kcenon/salus-lang#580",
+        "kcenon/salus-lang#581"
+      ]
+    }
+  ],
+  "reviewer": "automated_m6_capture"
+}
