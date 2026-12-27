@@ -210,6 +210,10 @@ jobs:
       working-directory: pacs_system
       run: |
         echo "vcpkg build failed. Falling back to system libraries..."
+        unset CMAKE_TOOLCHAIN_FILE VCPKG_ROOT
+        if [ "${{ steps.vcpkg_install_unix.outcome }}" = "failure" ]; then
+          rm -rf vcpkg_installed
+        fi
         rm -rf build
         mkdir -p build
         cd build
@@ -223,6 +227,7 @@ jobs:
           -DPACS_BUILD_EXAMPLES=OFF \
           -DPACS_BUILD_STORAGE=ON \
           -DPACS_REQUIRE_CODECS="$PACS_REQUIRE_CODECS" \
+          -DVCPKG_MANIFEST_MODE=OFF \
           -DCMAKE_C_COMPILER=${{ matrix.cc }} \
           -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
 
