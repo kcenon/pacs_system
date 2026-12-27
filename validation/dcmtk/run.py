@@ -18,6 +18,7 @@ import time
 import uuid
 
 import pydicom
+from redaction import redact_command_args, redact_log_text
 from report import components_in_lane, digest, junit_counts, passed, validate_manifest, write_junit
 from deferrals import audit_deferrals
 from inventory import (attach_results, build_inventory, catch_listing, catch_results,
@@ -58,10 +59,11 @@ class Validation:
 
     def command(self, args, timeout=30, allowed=(0,), env=None, cwd=None):
         args = [str(x) for x in args]
-        event = dict(case_id=self.current, command=args, timeout_seconds=timeout,
+        redacted_args = redact_command_args(args)
+        event = dict(case_id=self.current, command=redacted_args, timeout_seconds=timeout,
                      expected_exit_codes=list(allowed), returncode=None, outcome='spawn_error')
         with (self.output/f'{self.current}.log').open('a') as log:
-            log.write('COMMAND '+json.dumps(args)+'\n')
+            log.write('COMMAND '+json.dumps(redacted_args)+'\n')
             log.flush()
             try:
                 p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -79,17 +81,18 @@ class Validation:
                     rc = 124
                     event['outcome'] = 'timeout'
                 event.update(returncode=p.returncode, reported_exit_code=rc)
-                log.write(stdout.decode(errors='replace')+stderr.decode(errors='replace'))
+                log.write(redact_log_text(stdout.decode(errors='replace')+stderr.decode(errors='replace')))
                 log.write(f'\nEXIT {rc}\n')
             except OSError as exc:
-                event.update(error=str(exc), errno=exc.errno)
-                log.write(f'SPAWN ERROR {exc}\n')
+                safe_error = redact_log_text(str(exc))
+                event.update(error=safe_error, errno=exc.errno)
+                log.write(f'SPAWN ERROR {safe_error}\n')
                 raise
             finally:
                 self.command_results.append(event)
                 with (self.output/'commands.jsonl').open('a') as records:
                     records.write(json.dumps(event)+'\n')
-        require(rc in allowed, f'exit {rc}: {args[0]}; see {self.current}.log')
+        require(rc in allowed, f'exit {rc}: {redacted_args[0]}; see {self.current}.log')
         return stdout.decode(errors='replace')
 
     def case(self, name, action, requires=(), phase='product', chain='end-to-end'):

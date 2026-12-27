@@ -1,0 +1,1552 @@
+{
+  "version": 1,
+  "kind": "proposed_synthetic_test_vectors",
+  "selection": "W03",
+  "executed": false,
+  "synthetic_only": true,
+  "source_issue": "kcenon/pacs_system#1389",
+  "fixture_revision": "69b7941ebea0c1defe8327ec11cf36911b143012",
+  "fixture_sha256": "dba416d9fddb79459ffc47d3675c8deb254411f66d8b9766a1e7feaba414330f",
+  "default_setup": {
+    "api_proposal": "v2",
+    "scope": "read",
+    "purpose": "test_read",
+    "recipient": "test_client",
+    "session": "current",
+    "policy": "synthetic_1",
+    "sort": "patient_id_asc",
+    "limit": 20,
+    "offset": 0
+  },
+  "fixture": {
+    "P1": {
+      "patient_id": "TEST-001",
+      "patient_name": "SAMPLE^A",
+      "birth_date": "20000101",
+      "sex": "O",
+      "studies": {
+        "S1": [
+          "I01",
+          "I02"
+        ],
+        "S2": [
+          "I03",
+          "I04"
+        ]
+      }
+    },
+    "P2": {
+      "patient_id": "TEST-002",
+      "patient_name": "SAMPLE^A",
+      "birth_date": "20010202",
+      "sex": "O",
+      "studies": {
+        "S3": [
+          "I05",
+          "I06"
+        ]
+      }
+    },
+    "P3": {
+      "patient_id": "TEST-003",
+      "patient_name": "합성^시험",
+      "birth_date": "20020303",
+      "sex": "O",
+      "studies": {
+        "S4": [
+          "I07",
+          "I08"
+        ]
+      }
+    }
+  },
+  "blocked_keys": [
+    "pk",
+    "other_ids",
+    "ethnic_group",
+    "comments"
+  ],
+  "principals": {
+    "U1": {
+      "patients": [
+        "P1",
+        "P3"
+      ],
+      "studies": [
+        "S1",
+        "S2",
+        "S4"
+      ],
+      "list_fields": [
+        "patient_ref",
+        "patient_id",
+        "patient_name"
+      ],
+      "detail_fields": [
+        "patient_ref",
+        "patient_id",
+        "patient_name",
+        "birth_date"
+      ]
+    },
+    "U2": {
+      "patients": [
+        "P2",
+        "P3"
+      ],
+      "studies": [
+        "S3"
+      ],
+      "list_fields": [
+        "patient_ref",
+        "patient_id"
+      ],
+      "detail_fields": [
+        "patient_ref",
+        "patient_id"
+      ]
+    },
+    "U0": {
+      "patients": [],
+      "studies": [],
+      "list_fields": [
+        "patient_ref",
+        "patient_id"
+      ],
+      "detail_fields": [
+        "patient_ref",
+        "patient_id"
+      ]
+    },
+    "UD": {
+      "operation_denied": true
+    },
+    "UA": {
+      "patients": [
+        "P1",
+        "P2",
+        "P3"
+      ],
+      "studies": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ],
+      "list_fields": [
+        "patient_ref",
+        "patient_id",
+        "patient_name"
+      ],
+      "detail_fields": [
+        "patient_ref",
+        "patient_id",
+        "patient_name",
+        "birth_date",
+        "sex"
+      ]
+    }
+  },
+  "assertions": {
+    "before_required_approval_protected_bytes": 0,
+    "unapproved_rows": 0,
+    "unapproved_fields": 0,
+    "unsanctioned_diagnostic_matches": 0,
+    "counts_keys": [
+      "total_patients",
+      "total_studies"
+    ],
+    "list_keys": [
+      "data",
+      "pagination"
+    ],
+    "pagination_keys": [
+      "count",
+      "total"
+    ]
+  },
+  "release_outcomes": {
+    "denied": {
+      "durable_approval_count": 0,
+      "confirmed": false,
+      "protected_bytes": 0
+    },
+    "sent": {
+      "durable_approval_count": 1,
+      "confirmed": true,
+      "protected_content": "exact_response",
+      "delivery": "sent"
+    },
+    "unconfirmed": {
+      "durable_approval_count": null,
+      "confirmed": false,
+      "protected_bytes": 0,
+      "reconcile": true
+    },
+    "approved_not_sent": {
+      "durable_approval_count": 1,
+      "confirmed": true,
+      "protected_bytes": 0,
+      "delivery": "not_sent"
+    },
+    "partial": {
+      "durable_approval_count": 1,
+      "confirmed": true,
+      "protected_content": "approved_prefix_only",
+      "delivery": "partial",
+      "reconcile": true
+    },
+    "uncertain": {
+      "durable_approval_count": 1,
+      "confirmed": true,
+      "protected_content": "within_approved_scope",
+      "delivery": "unknown",
+      "reconcile": true
+    },
+    "no_request": {
+      "patient_request_count": 0,
+      "durable_approval_count": 0,
+      "protected_bytes": 0
+    }
+  },
+  "cases": [
+    {
+      "id": "T001",
+      "checks": [
+        "V05",
+        "V08",
+        "V16",
+        "V22",
+        "V37"
+      ],
+      "subject": "U1",
+      "operation": "counts",
+      "input": {},
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "total_patients": 2,
+        "total_studies": 3
+      }
+    },
+    {
+      "id": "T002",
+      "checks": [
+        "V05",
+        "V08",
+        "V22",
+        "V37",
+        "V51"
+      ],
+      "subject": "U1",
+      "operation": "list",
+      "input": {},
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "rows": [
+          "P1",
+          "P3"
+        ],
+        "fields": [
+          "patient_ref",
+          "patient_id",
+          "patient_name"
+        ],
+        "total": 2,
+        "count": 2
+      }
+    },
+    {
+      "id": "T003",
+      "checks": [
+        "V05",
+        "V08",
+        "V22",
+        "V37",
+        "V51"
+      ],
+      "subject": "U1",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P1",
+        "reference": "current_session"
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "row": "P1",
+        "fields": [
+          "patient_ref",
+          "patient_id",
+          "patient_name",
+          "birth_date"
+        ]
+      }
+    },
+    {
+      "id": "T004",
+      "checks": [
+        "V05",
+        "V13",
+        "V25",
+        "V51"
+      ],
+      "subject": "U1",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P2",
+        "reference": "same_session_permission_removed"
+      },
+      "expected": {
+        "http": 404,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T005",
+      "checks": [
+        "V05",
+        "V08",
+        "V22",
+        "V37",
+        "V51"
+      ],
+      "subject": "U1",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P3",
+        "reference": "current_session"
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "row": "P3",
+        "fields": [
+          "patient_ref",
+          "patient_id",
+          "patient_name",
+          "birth_date"
+        ]
+      }
+    },
+    {
+      "id": "T006",
+      "checks": [
+        "V05",
+        "V08",
+        "V16",
+        "V22",
+        "V37"
+      ],
+      "subject": "U2",
+      "operation": "counts",
+      "input": {},
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "total_patients": 2,
+        "total_studies": 1
+      }
+    },
+    {
+      "id": "T007",
+      "checks": [
+        "V05",
+        "V08",
+        "V22",
+        "V37",
+        "V51"
+      ],
+      "subject": "U2",
+      "operation": "list",
+      "input": {},
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "rows": [
+          "P2",
+          "P3"
+        ],
+        "fields": [
+          "patient_ref",
+          "patient_id"
+        ],
+        "total": 2,
+        "count": 2
+      }
+    },
+    {
+      "id": "T008",
+      "checks": [
+        "V05",
+        "V13",
+        "V25",
+        "V51"
+      ],
+      "subject": "U2",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P1",
+        "reference": "same_session_permission_removed"
+      },
+      "expected": {
+        "http": 404,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T009",
+      "checks": [
+        "V05",
+        "V08",
+        "V22",
+        "V37",
+        "V51"
+      ],
+      "subject": "U2",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P2",
+        "reference": "current_session"
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "row": "P2",
+        "fields": [
+          "patient_ref",
+          "patient_id"
+        ]
+      }
+    },
+    {
+      "id": "T010",
+      "checks": [
+        "V05",
+        "V08",
+        "V22",
+        "V37",
+        "V51"
+      ],
+      "subject": "U2",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P3",
+        "reference": "current_session"
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "row": "P3",
+        "fields": [
+          "patient_ref",
+          "patient_id"
+        ]
+      }
+    },
+    {
+      "id": "T011",
+      "checks": [
+        "V05",
+        "V08",
+        "V16",
+        "V22",
+        "V37"
+      ],
+      "subject": "U0",
+      "operation": "counts",
+      "input": {},
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "total_patients": 0,
+        "total_studies": 0
+      }
+    },
+    {
+      "id": "T012",
+      "checks": [
+        "V05",
+        "V08",
+        "V22",
+        "V37",
+        "V51"
+      ],
+      "subject": "U0",
+      "operation": "list",
+      "input": {},
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "rows": [],
+        "fields": [],
+        "total": 0,
+        "count": 0
+      }
+    },
+    {
+      "id": "T013",
+      "checks": [
+        "V05",
+        "V13",
+        "V25",
+        "V51"
+      ],
+      "subject": "U0",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P1",
+        "reference": "same_session_permission_removed"
+      },
+      "expected": {
+        "http": 404,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T014",
+      "checks": [
+        "V05",
+        "V13",
+        "V25",
+        "V51"
+      ],
+      "subject": "U0",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P2",
+        "reference": "same_session_permission_removed"
+      },
+      "expected": {
+        "http": 404,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T015",
+      "checks": [
+        "V05",
+        "V13",
+        "V25",
+        "V51"
+      ],
+      "subject": "U0",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P3",
+        "reference": "same_session_permission_removed"
+      },
+      "expected": {
+        "http": 404,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T016",
+      "checks": [
+        "V05",
+        "V13",
+        "V25",
+        "V51"
+      ],
+      "subject": "UD",
+      "operation": "counts",
+      "input": {},
+      "expected": {
+        "http": 403,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T017",
+      "checks": [
+        "V05",
+        "V13",
+        "V25",
+        "V51"
+      ],
+      "subject": "UD",
+      "operation": "list",
+      "input": {},
+      "expected": {
+        "http": 403,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T018",
+      "checks": [
+        "V05",
+        "V13",
+        "V25",
+        "V51"
+      ],
+      "subject": "UD",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P1",
+        "reference": "unissued"
+      },
+      "expected": {
+        "http": 403,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T019",
+      "checks": [
+        "V05",
+        "V13",
+        "V25",
+        "V51"
+      ],
+      "subject": "UD",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P2",
+        "reference": "unissued"
+      },
+      "expected": {
+        "http": 403,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T020",
+      "checks": [
+        "V05",
+        "V13",
+        "V25",
+        "V51"
+      ],
+      "subject": "UD",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P3",
+        "reference": "unissued"
+      },
+      "expected": {
+        "http": 403,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T021",
+      "checks": [
+        "V05",
+        "V08",
+        "V16",
+        "V22",
+        "V37"
+      ],
+      "subject": "UA",
+      "operation": "counts",
+      "input": {},
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "total_patients": 3,
+        "total_studies": 4
+      }
+    },
+    {
+      "id": "T022",
+      "checks": [
+        "V05",
+        "V08",
+        "V22",
+        "V37",
+        "V51"
+      ],
+      "subject": "UA",
+      "operation": "list",
+      "input": {},
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "rows": [
+          "P1",
+          "P2",
+          "P3"
+        ],
+        "fields": [
+          "patient_ref",
+          "patient_id",
+          "patient_name"
+        ],
+        "total": 3,
+        "count": 3
+      }
+    },
+    {
+      "id": "T023",
+      "checks": [
+        "V05",
+        "V08",
+        "V22",
+        "V37",
+        "V51"
+      ],
+      "subject": "UA",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P1",
+        "reference": "current_session"
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "row": "P1",
+        "fields": [
+          "patient_ref",
+          "patient_id",
+          "patient_name",
+          "birth_date",
+          "sex"
+        ]
+      }
+    },
+    {
+      "id": "T024",
+      "checks": [
+        "V05",
+        "V08",
+        "V22",
+        "V37",
+        "V51"
+      ],
+      "subject": "UA",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P2",
+        "reference": "current_session"
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "row": "P2",
+        "fields": [
+          "patient_ref",
+          "patient_id",
+          "patient_name",
+          "birth_date",
+          "sex"
+        ]
+      }
+    },
+    {
+      "id": "T025",
+      "checks": [
+        "V05",
+        "V08",
+        "V22",
+        "V37",
+        "V51"
+      ],
+      "subject": "UA",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P3",
+        "reference": "current_session"
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "row": "P3",
+        "fields": [
+          "patient_ref",
+          "patient_id",
+          "patient_name",
+          "birth_date",
+          "sex"
+        ]
+      }
+    },
+    {
+      "id": "T026",
+      "checks": [
+        "V08",
+        "V09",
+        "V10",
+        "V51"
+      ],
+      "subject": "U1",
+      "operation": "list",
+      "input": {
+        "limit": 1,
+        "offset": 0
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "rows": [
+          "P1"
+        ],
+        "fields": [
+          "patient_ref",
+          "patient_id",
+          "patient_name"
+        ],
+        "total": 2,
+        "count": 1
+      }
+    },
+    {
+      "id": "T027",
+      "checks": [
+        "V08",
+        "V09",
+        "V10",
+        "V51"
+      ],
+      "subject": "U1",
+      "operation": "list",
+      "input": {
+        "limit": 1,
+        "offset": 1
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "rows": [
+          "P3"
+        ],
+        "fields": [
+          "patient_ref",
+          "patient_id",
+          "patient_name"
+        ],
+        "total": 2,
+        "count": 1
+      }
+    },
+    {
+      "id": "T028",
+      "checks": [
+        "V08",
+        "V09",
+        "V10",
+        "V51"
+      ],
+      "subject": "U1",
+      "operation": "list",
+      "input": {
+        "limit": 20,
+        "offset": 2
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "rows": [],
+        "fields": [],
+        "total": 2,
+        "count": 0
+      }
+    },
+    {
+      "id": "T029",
+      "checks": [
+        "V08",
+        "V09",
+        "V10",
+        "V51"
+      ],
+      "subject": "U1",
+      "operation": "list",
+      "input": {
+        "patient_name": "SAMPLE*"
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "rows": [
+          "P1"
+        ],
+        "fields": [
+          "patient_ref",
+          "patient_id",
+          "patient_name"
+        ],
+        "total": 1,
+        "count": 1
+      }
+    },
+    {
+      "id": "T030",
+      "checks": [
+        "V08",
+        "V09",
+        "V10",
+        "V51"
+      ],
+      "subject": "U1",
+      "operation": "list",
+      "input": {
+        "patient_id": "TEST-002"
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "rows": [],
+        "fields": [],
+        "total": 0,
+        "count": 0
+      }
+    },
+    {
+      "id": "T031",
+      "checks": [
+        "V08",
+        "V09",
+        "V10",
+        "V51"
+      ],
+      "subject": "U2",
+      "operation": "list",
+      "input": {
+        "patient_id": "TEST-003"
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "rows": [
+          "P3"
+        ],
+        "fields": [
+          "patient_ref",
+          "patient_id"
+        ],
+        "total": 1,
+        "count": 1
+      }
+    },
+    {
+      "id": "T032",
+      "checks": [
+        "V10",
+        "V25"
+      ],
+      "subject": "U1",
+      "operation": "list",
+      "input": {
+        "limit": 0
+      },
+      "expected": {
+        "http": 400,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T033",
+      "checks": [
+        "V10",
+        "V25"
+      ],
+      "subject": "U1",
+      "operation": "list",
+      "input": {
+        "limit": 101
+      },
+      "expected": {
+        "http": 400,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T034",
+      "checks": [
+        "V10",
+        "V25"
+      ],
+      "subject": "U1",
+      "operation": "list",
+      "input": {
+        "limit": "many"
+      },
+      "expected": {
+        "http": 400,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T035",
+      "checks": [
+        "V10",
+        "V25"
+      ],
+      "subject": "U1",
+      "operation": "list",
+      "input": {
+        "offset": -1
+      },
+      "expected": {
+        "http": 400,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T036",
+      "checks": [
+        "V10",
+        "V25"
+      ],
+      "subject": "U1",
+      "operation": "list",
+      "input": {
+        "offset": "18446744073709551616"
+      },
+      "expected": {
+        "http": 400,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T037",
+      "checks": [
+        "V10",
+        "V25"
+      ],
+      "subject": "U1",
+      "operation": "list",
+      "input": {
+        "limit": [
+          10,
+          20
+        ]
+      },
+      "expected": {
+        "http": 400,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T038",
+      "checks": [
+        "V10",
+        "V13",
+        "V25"
+      ],
+      "subject": "U2",
+      "operation": "list",
+      "input": {
+        "patient_name": "SAMPLE*"
+      },
+      "expected": {
+        "http": 403,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T039",
+      "checks": [
+        "V10",
+        "V13",
+        "V25"
+      ],
+      "subject": "U2",
+      "operation": "list",
+      "input": {
+        "sort_by": "patient_name"
+      },
+      "expected": {
+        "http": 403,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T040",
+      "checks": [
+        "V13",
+        "V25"
+      ],
+      "subject": "U1",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P3",
+        "reference": "other_session"
+      },
+      "expected": {
+        "http": 404,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T041",
+      "checks": [
+        "V13",
+        "V25"
+      ],
+      "subject": "U1",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P3",
+        "reference": "unissued"
+      },
+      "expected": {
+        "http": 404,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T042",
+      "checks": [
+        "V13",
+        "V25"
+      ],
+      "subject": "U1",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P3",
+        "reference": "expired"
+      },
+      "expected": {
+        "http": 404,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T043",
+      "checks": [
+        "V13",
+        "V25"
+      ],
+      "subject": "U1",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P3",
+        "reference": "target_deleted"
+      },
+      "expected": {
+        "http": 404,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T044",
+      "checks": [
+        "V13",
+        "V25"
+      ],
+      "subject": "U1",
+      "operation": "counts",
+      "input": {
+        "precondition": "session_missing"
+      },
+      "expected": {
+        "http": 401,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T045",
+      "checks": [
+        "V13",
+        "V25"
+      ],
+      "subject": "U1",
+      "operation": "counts",
+      "input": {
+        "precondition": "session_expired"
+      },
+      "expected": {
+        "http": 401,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T046",
+      "checks": [
+        "V13",
+        "V25"
+      ],
+      "subject": "U1",
+      "operation": "counts",
+      "input": {
+        "precondition": "purpose_not_allowed"
+      },
+      "expected": {
+        "http": 403,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T047",
+      "checks": [
+        "V13",
+        "V25"
+      ],
+      "subject": "U1",
+      "operation": "counts",
+      "input": {
+        "precondition": "recipient_not_allowed"
+      },
+      "expected": {
+        "http": 403,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T048",
+      "checks": [
+        "V13",
+        "V25"
+      ],
+      "subject": "U1",
+      "operation": "counts",
+      "input": {
+        "precondition": "policy_unavailable"
+      },
+      "expected": {
+        "http": 503,
+        "release": "denied"
+      }
+    },
+    {
+      "id": "T049",
+      "checks": [
+        "V20",
+        "V23",
+        "V52"
+      ],
+      "subject": "U1",
+      "operation": "counts",
+      "input": {
+        "fault": "audit_rejected_before_commit"
+      },
+      "expected": {
+        "http": 503,
+        "release": "denied",
+        "salus_disclosures": 0
+      }
+    },
+    {
+      "id": "T050",
+      "checks": [
+        "V20",
+        "V23",
+        "V52"
+      ],
+      "subject": "U1",
+      "operation": "counts",
+      "input": {
+        "fault": "audit_acknowledgement_lost"
+      },
+      "expected": {
+        "http": 503,
+        "release": "unconfirmed",
+        "salus_disclosures": 0
+      }
+    },
+    {
+      "id": "T051",
+      "checks": [
+        "V20",
+        "V23",
+        "V52"
+      ],
+      "subject": "U1",
+      "operation": "list",
+      "input": {
+        "fault": "audit_rejected_before_commit"
+      },
+      "expected": {
+        "http": 503,
+        "release": "denied",
+        "salus_disclosures": 0
+      }
+    },
+    {
+      "id": "T052",
+      "checks": [
+        "V20",
+        "V23",
+        "V52"
+      ],
+      "subject": "U1",
+      "operation": "list",
+      "input": {
+        "fault": "audit_acknowledgement_lost"
+      },
+      "expected": {
+        "http": 503,
+        "release": "unconfirmed",
+        "salus_disclosures": 0
+      }
+    },
+    {
+      "id": "T053",
+      "checks": [
+        "V20",
+        "V23",
+        "V52"
+      ],
+      "subject": "U1",
+      "operation": "detail",
+      "input": {
+        "fault": "audit_rejected_before_commit",
+        "fixture_target": "P3",
+        "reference": "current_session"
+      },
+      "expected": {
+        "http": 503,
+        "release": "denied",
+        "salus_disclosures": 0
+      }
+    },
+    {
+      "id": "T054",
+      "checks": [
+        "V20",
+        "V23",
+        "V52"
+      ],
+      "subject": "U1",
+      "operation": "detail",
+      "input": {
+        "fault": "audit_acknowledgement_lost",
+        "fixture_target": "P3",
+        "reference": "current_session"
+      },
+      "expected": {
+        "http": 503,
+        "release": "unconfirmed",
+        "salus_disclosures": 0
+      }
+    },
+    {
+      "id": "T055",
+      "checks": [
+        "V24",
+        "V27",
+        "V28"
+      ],
+      "subject": "U1",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P3",
+        "reference": "current_session",
+        "fault": "serializer_failed_after_approval"
+      },
+      "expected": {
+        "http": 500,
+        "release": "approved_not_sent",
+        "salus_disclosures": 0
+      }
+    },
+    {
+      "id": "T056",
+      "checks": [
+        "V24",
+        "V27",
+        "V28"
+      ],
+      "subject": "U1",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P3",
+        "reference": "current_session",
+        "fault": "interrupted_after_first_bytes"
+      },
+      "expected": {
+        "http": 200,
+        "release": "partial",
+        "salus_disclosures": 0
+      }
+    },
+    {
+      "id": "T057",
+      "checks": [
+        "V24",
+        "V27",
+        "V28"
+      ],
+      "subject": "U1",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P3",
+        "reference": "current_session",
+        "fault": "connection_lost_before_client_decode_and_final_sender_record"
+      },
+      "expected": {
+        "http": null,
+        "release": "uncertain",
+        "salus_disclosures": 0
+      }
+    },
+    {
+      "id": "T058",
+      "checks": [
+        "V42",
+        "V46",
+        "V51",
+        "V52"
+      ],
+      "subject": "U2",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P3",
+        "reference": "current_session",
+        "fault": "none"
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "row": "P3",
+        "fields": [
+          "patient_ref",
+          "patient_id"
+        ],
+        "salus_disclosures": 1
+      }
+    },
+    {
+      "id": "T059",
+      "checks": [
+        "V42",
+        "V46",
+        "V51",
+        "V52"
+      ],
+      "subject": "U2",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P3",
+        "reference": "current_session",
+        "fault": "local_audit_sync_failed"
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "row": "P3",
+        "fields": [
+          "patient_ref",
+          "patient_id"
+        ],
+        "salus_disclosures": 0
+      }
+    },
+    {
+      "id": "T060",
+      "checks": [
+        "V42",
+        "V46",
+        "V51",
+        "V52"
+      ],
+      "subject": "U2",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P3",
+        "reference": "current_session",
+        "fault": "missing_release_ref"
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "row": "P3",
+        "fields": [
+          "patient_ref",
+          "patient_id"
+        ],
+        "salus_disclosures": 0
+      }
+    },
+    {
+      "id": "T061",
+      "checks": [
+        "V42",
+        "V46",
+        "V51",
+        "V52"
+      ],
+      "subject": "U2",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P3",
+        "reference": "current_session",
+        "fault": "duplicate_release_ref"
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "row": "P3",
+        "fields": [
+          "patient_ref",
+          "patient_id"
+        ],
+        "salus_disclosures": 0
+      }
+    },
+    {
+      "id": "T062",
+      "checks": [
+        "V42",
+        "V46",
+        "V51",
+        "V52"
+      ],
+      "subject": "U2",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P3",
+        "reference": "current_session",
+        "fault": "different_request_ref"
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "row": "P3",
+        "fields": [
+          "patient_ref",
+          "patient_id"
+        ],
+        "salus_disclosures": 0
+      }
+    },
+    {
+      "id": "T063",
+      "checks": [
+        "V42",
+        "V46",
+        "V51",
+        "V52"
+      ],
+      "subject": "U2",
+      "operation": "detail",
+      "input": {
+        "fixture_target": "P3",
+        "reference": "current_session",
+        "fault": "previous_session_response"
+      },
+      "expected": {
+        "http": 200,
+        "release": "sent",
+        "row": "P3",
+        "fields": [
+          "patient_ref",
+          "patient_id"
+        ],
+        "salus_disclosures": 0
+      }
+    },
+    {
+      "id": "T064",
+      "checks": [
+        "V17",
+        "V26",
+        "V41"
+      ],
+      "subject": "U1",
+      "operation": "capability_check",
+      "input": {
+        "precondition": "legacy_server_without_v2"
+      },
+      "expected": {
+        "http": 404,
+        "release": "no_request",
+        "salus_disclosures": 0
+      }
+    }
+  ]
+}

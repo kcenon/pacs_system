@@ -2,7 +2,7 @@
 doc_id: "PAC-API-008"
 doc_title: "API Reference - Security, Monitoring, DI & Modules Support"
 doc_version: "0.1.5"
-doc_date: "2026-12-21"
+doc_date: "2026-12-27"
 doc_status: "Released"
 project: "pacs_system"
 category: "API"
@@ -551,6 +551,59 @@ public:
     *   `200 OK`: Returns list of studies for the patient
     *   `404 Not Found`: Patient not found
     *   `503 Service Unavailable`: Database not configured
+
+### Protected Patient Read API Endpoints (v2)
+
+Opt-in protected patient read endpoints controlled by `rest_server_config::protected_patient_read.enabled` (default: `false`).
+When enabled, `rest_server` requires OAuth 2.0 validation with mandatory `exp > 0`, a disclosure policy evaluator, and the dedicated `release_approvals.db` store (`WAL + synchronous=FULL + foreign_keys=ON`); if any component is missing, requests fail closed (`503 Service Unavailable`), while legacy `/api/v1/patients*` and direct QIDO-RS routes are closed in pilot mode.
+
+Every `/api/v2/*` response (including error responses) sets `Cache-Control: no-store`, `Pragma: no-cache`, `X-PACS-Contract-Version: 2.0`, and `X-PACS-Request-Ref`. Approved `200 OK` patient-data responses also emit `X-PACS-Release-Ref` once per durable release approval.
+
+**Base Path**: `/api/v2`
+
+#### Discover Protected Read Capabilities
+*   **Method**: `GET`
+*   **Path**: `/capabilities`
+*   **Description**: Authenticated capability discovery executed before transmitting sensitive filter parameters or patient read queries.
+*   **Responses**:
+    *   `200 OK`: Returns contract version (`"2.0"`), supported endpoints, pagination limits (`default_limit: 20`, `max_limit: 100`), allowed sort/filter keys, and closed-route flags.
+    *   `401 Unauthorized`: Missing, invalid, expired, or revoked token, or missing `exp` claim.
+
+#### Get Protected Dashboard Counts
+*   **Method**: `GET`
+*   **Path**: `/dashboard/counts`
+*   **Description**: Single-snapshot scoped aggregate returning `total_patients` and `total_studies` with zero patient row materialization or row transfer.
+*   **Responses**:
+    *   `200 OK`: Returns `{"total_patients": <uint>, "total_studies": <uint>}` with `X-PACS-Release-Ref`.
+    *   `401 Unauthorized`: Missing/expired/revoked session.
+    *   `403 Forbidden`: Principal operation, purpose, or recipient denied.
+    *   `503 Service Unavailable`: Disclosure policy or `release_approvals.db` unavailable/unconfirmed, or `stop_protected_reads()` active.
+
+#### List Scoped Patients
+*   **Method**: `GET`
+*   **Path**: `/patients`
+*   **Query Parameters**:
+    *   `limit`: Positive integer in `[1, 100]` (default: `20`); invalid, non-numeric, out-of-range, or repeated keys return `400`.
+    *   `offset`: Unsigned integer `>= 0` (default: `0`); negative, overflow, non-numeric, or repeated keys return `400`.
+    *   `sort_by`: Deterministic ordering (`patient_id_asc`, `patient_name_asc` if permitted); unpermitted sort field returns `403`.
+    *   `patient_id`, `patient_name`, `birth_date`, `birth_date_from`, `birth_date_to`, `sex`: Scoped filters; filtering on an unpermitted field returns `403`.
+*   **Responses**:
+    *   `200 OK`: Returns `{"data": [...], "pagination": {"count": N, "total": T}}` containing only principal-permitted fields (`patient_ref`, `patient_id`, and optionally `patient_name`; unpermitted keys are omitted, and blocked keys `pk`, `other_ids`, `ethnic_group`, `comments` are never emitted).
+    *   `400 Bad Request`: Invalid or duplicate query parameter.
+    *   `401 Unauthorized`: Invalid/expired/revoked session.
+    *   `403 Forbidden`: Denied operation, purpose, recipient, filter field, or sort field.
+    *   `503 Service Unavailable`: Policy or approval store unavailable/unconfirmed.
+
+#### Get Scoped Patient Detail
+*   **Method**: `GET`
+*   **Path**: `/patients/<patient_ref>`
+*   **Description**: Retrieves a single patient record using an opaque session-bound `patient_ref` issued in `/api/v2/patients` for the active session.
+*   **Responses**:
+    *   `200 OK`: Returns permitted detail fields for the active session and subject with `X-PACS-Release-Ref`.
+    *   `401 Unauthorized`: Invalid/expired/revoked session.
+    *   `403 Forbidden`: Denied operation, purpose, or recipient.
+    *   `404 Not Found`: Uniform safe error returned for foreign session, unissued, expired, permission-removed, or deleted references.
+    *   `503 Service Unavailable`: Policy or approval store unavailable/unconfirmed.
 
 ### Study REST API Endpoints
 
@@ -1124,5 +1177,6 @@ target_link_libraries(my_app PRIVATE
 | 1.9.0   | 2025-12-13 | Added STOW-RS (Store Over the Web) API endpoints and multipart parser |
 | 1.10.0  | 2025-12-13 | Added QIDO-RS (Query based on ID for DICOM Objects) API endpoints |
 | 1.11.0  | 2025-12-13 | Added WADO-RS Frame retrieval and Rendered image endpoints |
+| 1.12.0  | 2026-12-27 | Documented opt-in Protected Patient Read API v2 endpoints (`/api/v2/*`) |
 
 

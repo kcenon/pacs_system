@@ -1,0 +1,586 @@
+{
+  "schema_version": 1,
+  "work_item": "W02",
+  "verification_id": "V03",
+  "synthetic_only": true,
+  "source_revision": "69b7941ebea0c1defe8327ec11cf36911b143012",
+  "target_test_files": [
+    "tests/storage/patient_repository_test.cpp",
+    "tests/storage/audit_repository_test.cpp",
+    "tests/web/patient_study_endpoints_test.cpp",
+    "tests/web/rest_gate_test.cpp",
+    "tests/web/worklist_audit_endpoints_test.cpp"
+  ],
+  "cases": [
+    {
+      "id": "tests/storage/patient_repository_test.cpp::patient_repository construction",
+      "file": "tests/storage/patient_repository_test.cpp",
+      "line": 102,
+      "name": "patient_repository construction",
+      "tags": "[storage][patient]",
+      "sections": [],
+      "has_skip_guard": true,
+      "source_preview": "TEST_CASE(\"patient_repository construction\", \"[storage][patient]\") {"
+    },
+    {
+      "id": "tests/storage/patient_repository_test.cpp::patient_repository construction",
+      "file": "tests/storage/patient_repository_test.cpp",
+      "line": 115,
+      "name": "patient_repository construction",
+      "tags": "[storage][patient]",
+      "sections": [],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"patient_repository construction\", \"[storage][patient]\") {"
+    },
+    {
+      "id": "tests/storage/patient_repository_test.cpp::patient_repository upsert and find",
+      "file": "tests/storage/patient_repository_test.cpp",
+      "line": 129,
+      "name": "patient_repository upsert and find",
+      "tags": "[storage][patient]",
+      "sections": [
+        "upsert new patient returns pk",
+        "find by patient_id",
+        "find by pk",
+        "find non-existent returns nullopt",
+        "upsert updates existing patient",
+        "upsert with record struct"
+      ],
+      "has_skip_guard": true,
+      "source_preview": "TEST_CASE(\"patient_repository upsert and find\", \"[storage][patient]\") {"
+    },
+    {
+      "id": "tests/storage/patient_repository_test.cpp::patient_repository upsert and find",
+      "file": "tests/storage/patient_repository_test.cpp",
+      "line": 206,
+      "name": "patient_repository upsert and find",
+      "tags": "[storage][patient]",
+      "sections": [
+        "upsert new patient returns pk",
+        "find by patient_id",
+        "find non-existent returns nullopt",
+        "upsert updates existing patient"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"patient_repository upsert and find\", \"[storage][patient]\") {"
+    },
+    {
+      "id": "tests/storage/patient_repository_test.cpp::patient_repository search",
+      "file": "tests/storage/patient_repository_test.cpp",
+      "line": 253,
+      "name": "patient_repository search",
+      "tags": "[storage][patient]",
+      "sections": [
+        "search by patient_name wildcard",
+        "search by sex filter",
+        "search by patient_id wildcard",
+        "search with limit",
+        "search with no matches"
+      ],
+      "has_skip_guard": true,
+      "source_preview": "TEST_CASE(\"patient_repository search\", \"[storage][patient]\") {"
+    },
+    {
+      "id": "tests/storage/patient_repository_test.cpp::patient_repository search",
+      "file": "tests/storage/patient_repository_test.cpp",
+      "line": 309,
+      "name": "patient_repository search",
+      "tags": "[storage][patient]",
+      "sections": [
+        "search by patient_name wildcard",
+        "search by sex filter"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"patient_repository search\", \"[storage][patient]\") {"
+    },
+    {
+      "id": "tests/storage/patient_repository_test.cpp::patient_repository delete and count",
+      "file": "tests/storage/patient_repository_test.cpp",
+      "line": 342,
+      "name": "patient_repository delete and count",
+      "tags": "[storage][patient]",
+      "sections": [
+        "count returns correct total",
+        "delete removes patient"
+      ],
+      "has_skip_guard": true,
+      "source_preview": "TEST_CASE(\"patient_repository delete and count\", \"[storage][patient]\") {"
+    },
+    {
+      "id": "tests/storage/patient_repository_test.cpp::patient_repository delete and count",
+      "file": "tests/storage/patient_repository_test.cpp",
+      "line": 375,
+      "name": "patient_repository delete and count",
+      "tags": "[storage][patient]",
+      "sections": [
+        "count returns correct total",
+        "delete removes patient"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"patient_repository delete and count\", \"[storage][patient]\") {"
+    },
+    {
+      "id": "tests/storage/audit_repository_test.cpp::audit_repository construction",
+      "file": "tests/storage/audit_repository_test.cpp",
+      "line": 114,
+      "name": "audit_repository construction",
+      "tags": "[storage][audit_repository]",
+      "sections": [],
+      "has_skip_guard": true,
+      "source_preview": "TEST_CASE(\"audit_repository construction\", \"[storage][audit_repository]\") {"
+    },
+    {
+      "id": "tests/storage/audit_repository_test.cpp::audit_repository add, query, and count",
+      "file": "tests/storage/audit_repository_test.cpp",
+      "line": 125,
+      "name": "audit_repository add, query, and count",
+      "tags": "[storage][audit_repository]",
+      "sections": [],
+      "has_skip_guard": true,
+      "source_preview": "TEST_CASE(\"audit_repository add, query, and count\","
+    },
+    {
+      "id": "tests/storage/audit_repository_test.cpp::audit_repository cleanup",
+      "file": "tests/storage/audit_repository_test.cpp",
+      "line": 161,
+      "name": "audit_repository cleanup",
+      "tags": "[storage][audit_repository]",
+      "sections": [],
+      "has_skip_guard": true,
+      "source_preview": "TEST_CASE(\"audit_repository cleanup\", \"[storage][audit_repository]\") {"
+    },
+    {
+      "id": "tests/storage/audit_repository_test.cpp::audit_repository construction",
+      "file": "tests/storage/audit_repository_test.cpp",
+      "line": 181,
+      "name": "audit_repository construction",
+      "tags": "[storage][audit_repository]",
+      "sections": [],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"audit_repository construction\", \"[storage][audit_repository]\") {"
+    },
+    {
+      "id": "tests/storage/audit_repository_test.cpp::audit_repository add and cleanup",
+      "file": "tests/storage/audit_repository_test.cpp",
+      "line": 187,
+      "name": "audit_repository add and cleanup",
+      "tags": "[storage][audit_repository]",
+      "sections": [],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"audit_repository add and cleanup\", \"[storage][audit_repository]\") {"
+    },
+    {
+      "id": "tests/web/patient_study_endpoints_test.cpp::Patient query structure",
+      "file": "tests/web/patient_study_endpoints_test.cpp",
+      "line": 21,
+      "name": "Patient query structure",
+      "tags": "[web][patient]",
+      "sections": [
+        "default values",
+        "with patient_id",
+        "with patient_name",
+        "with birth_date range",
+        "with sex"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"Patient query structure\", \"[web][patient]\") {"
+    },
+    {
+      "id": "tests/web/patient_study_endpoints_test.cpp::Study query structure",
+      "file": "tests/web/patient_study_endpoints_test.cpp",
+      "line": 52,
+      "name": "Study query structure",
+      "tags": "[web][study]",
+      "sections": [
+        "default values",
+        "with patient_id",
+        "with study_date range",
+        "with modality",
+        "with accession_number"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"Study query structure\", \"[web][study]\") {"
+    },
+    {
+      "id": "tests/web/patient_study_endpoints_test.cpp::Series query structure",
+      "file": "tests/web/patient_study_endpoints_test.cpp",
+      "line": 83,
+      "name": "Series query structure",
+      "tags": "[web][series]",
+      "sections": [
+        "default values",
+        "with study_uid",
+        "with modality",
+        "with body_part_examined"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"Series query structure\", \"[web][series]\") {"
+    },
+    {
+      "id": "tests/web/patient_study_endpoints_test.cpp::Patient record validation",
+      "file": "tests/web/patient_study_endpoints_test.cpp",
+      "line": 108,
+      "name": "Patient record validation",
+      "tags": "[web][patient]",
+      "sections": [
+        "invalid when patient_id is empty",
+        "valid when patient_id is set"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"Patient record validation\", \"[web][patient]\") {"
+    },
+    {
+      "id": "tests/web/patient_study_endpoints_test.cpp::Study record validation",
+      "file": "tests/web/patient_study_endpoints_test.cpp",
+      "line": 121,
+      "name": "Study record validation",
+      "tags": "[web][study]",
+      "sections": [
+        "invalid when study_uid is empty",
+        "valid when study_uid is set"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"Study record validation\", \"[web][study]\") {"
+    },
+    {
+      "id": "tests/web/patient_study_endpoints_test.cpp::Series record validation",
+      "file": "tests/web/patient_study_endpoints_test.cpp",
+      "line": 134,
+      "name": "Series record validation",
+      "tags": "[web][series]",
+      "sections": [
+        "invalid when series_uid is empty",
+        "valid when series_uid is set"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"Series record validation\", \"[web][series]\") {"
+    },
+    {
+      "id": "tests/web/patient_study_endpoints_test.cpp::Index database patient operations",
+      "file": "tests/web/patient_study_endpoints_test.cpp",
+      "line": 147,
+      "name": "Index database patient operations",
+      "tags": "[web][patient][database]",
+      "sections": [
+        "insert and find patient",
+        "search patients with wildcard",
+        "search patients with pagination"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"Index database patient operations\", \"[web][patient][database]\") {"
+    },
+    {
+      "id": "tests/web/patient_study_endpoints_test.cpp::Index database study operations",
+      "file": "tests/web/patient_study_endpoints_test.cpp",
+      "line": 198,
+      "name": "Index database study operations",
+      "tags": "[web][study][database]",
+      "sections": [
+        "insert and find study",
+        "list studies for patient",
+        "delete study"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"Index database study operations\", \"[web][study][database]\") {"
+    },
+    {
+      "id": "tests/web/patient_study_endpoints_test.cpp::Index database series operations",
+      "file": "tests/web/patient_study_endpoints_test.cpp",
+      "line": 243,
+      "name": "Index database series operations",
+      "tags": "[web][series][database]",
+      "sections": [
+        "insert and find series",
+        "list series for study"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"Index database series operations\", \"[web][series][database]\") {"
+    },
+    {
+      "id": "tests/web/rest_gate_test.cpp::rest_gate lets a request reach a REST route only with a token whose scope allows it",
+      "file": "tests/web/rest_gate_test.cpp",
+      "line": 214,
+      "name": "rest_gate lets a request reach a REST route only with a token whose scope allows it",
+      "tags": "[web][http][gate]",
+      "sections": [],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"rest_gate lets a request reach a REST route only with a token whose scope allows it\","
+    },
+    {
+      "id": "tests/web/rest_gate_test.cpp::rest_gate answers CORS preflight with the configured origin",
+      "file": "tests/web/rest_gate_test.cpp",
+      "line": 247,
+      "name": "rest_gate answers CORS preflight with the configured origin",
+      "tags": "[web][http][gate]",
+      "sections": [],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"rest_gate answers CORS preflight with the configured origin\", \"[web][http][gate]\") {"
+    },
+    {
+      "id": "tests/web/rest_gate_test.cpp::rest_gate names no origin when none is configured",
+      "file": "tests/web/rest_gate_test.cpp",
+      "line": 258,
+      "name": "rest_gate names no origin when none is configured",
+      "tags": "[web][http][gate]",
+      "sections": [],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"rest_gate names no origin when none is configured\", \"[web][http][gate]\") {"
+    },
+    {
+      "id": "tests/web/rest_gate_test.cpp::rest_gate lets a request reach a REST route only with a token whose scope allows it",
+      "file": "tests/web/rest_gate_test.cpp",
+      "line": 415,
+      "name": "rest_gate lets a request reach a REST route only with a token whose scope allows it",
+      "tags": "[web][http][gate]",
+      "sections": [],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"rest_gate lets a request reach a REST route only with a token whose scope allows it\","
+    },
+    {
+      "id": "tests/web/rest_gate_test.cpp::rest_gate answers CORS preflight with the configured origin",
+      "file": "tests/web/rest_gate_test.cpp",
+      "line": 448,
+      "name": "rest_gate answers CORS preflight with the configured origin",
+      "tags": "[web][http][gate]",
+      "sections": [],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"rest_gate answers CORS preflight with the configured origin\", \"[web][http][gate]\") {"
+    },
+    {
+      "id": "tests/web/rest_gate_test.cpp::rest_gate names no origin when none is configured",
+      "file": "tests/web/rest_gate_test.cpp",
+      "line": 459,
+      "name": "rest_gate names no origin when none is configured",
+      "tags": "[web][http][gate]",
+      "sections": [],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"rest_gate names no origin when none is configured\", \"[web][http][gate]\") {"
+    },
+    {
+      "id": "tests/web/worklist_audit_endpoints_test.cpp::Worklist query structure",
+      "file": "tests/web/worklist_audit_endpoints_test.cpp",
+      "line": 24,
+      "name": "Worklist query structure",
+      "tags": "[web][worklist]",
+      "sections": [
+        "default values",
+        "with station_ae",
+        "with modality",
+        "with date range",
+        "with patient_id",
+        "with include_all_status"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"Worklist query structure\", \"[web][worklist]\") {"
+    },
+    {
+      "id": "tests/web/worklist_audit_endpoints_test.cpp::Worklist item validation",
+      "file": "tests/web/worklist_audit_endpoints_test.cpp",
+      "line": 66,
+      "name": "Worklist item validation",
+      "tags": "[web][worklist]",
+      "sections": [
+        "invalid when required fields are empty",
+        "valid when required fields are set",
+        "invalid with missing step_id",
+        "invalid with missing modality"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"Worklist item validation\", \"[web][worklist]\") {"
+    },
+    {
+      "id": "tests/web/worklist_audit_endpoints_test.cpp::Index database worklist operations",
+      "file": "tests/web/worklist_audit_endpoints_test.cpp",
+      "line": 96,
+      "name": "Index database worklist operations",
+      "tags": "[web][worklist][database]",
+      "sections": [
+        "insert and find worklist item",
+        "query worklist with filters",
+        "update worklist status",
+        "delete worklist item",
+        "worklist count"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"Index database worklist operations\", \"[web][worklist][database]\") {"
+    },
+    {
+      "id": "tests/web/worklist_audit_endpoints_test.cpp::Audit query structure",
+      "file": "tests/web/worklist_audit_endpoints_test.cpp",
+      "line": 220,
+      "name": "Audit query structure",
+      "tags": "[web][audit]",
+      "sections": [
+        "default values",
+        "has_criteria returns true when filters are set",
+        "with date range",
+        "with user_id",
+        "with source_ae"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"Audit query structure\", \"[web][audit]\") {"
+    },
+    {
+      "id": "tests/web/worklist_audit_endpoints_test.cpp::Audit record validation",
+      "file": "tests/web/worklist_audit_endpoints_test.cpp",
+      "line": 251,
+      "name": "Audit record validation",
+      "tags": "[web][audit]",
+      "sections": [
+        "invalid when event_type is empty",
+        "valid when event_type is set"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"Audit record validation\", \"[web][audit]\") {"
+    },
+    {
+      "id": "tests/web/worklist_audit_endpoints_test.cpp::Audit event type conversion",
+      "file": "tests/web/worklist_audit_endpoints_test.cpp",
+      "line": 264,
+      "name": "Audit event type conversion",
+      "tags": "[web][audit]",
+      "sections": [
+        "to_string",
+        "parse_audit_event_type"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"Audit event type conversion\", \"[web][audit]\") {"
+    },
+    {
+      "id": "tests/web/worklist_audit_endpoints_test.cpp::Index database audit operations",
+      "file": "tests/web/worklist_audit_endpoints_test.cpp",
+      "line": 284,
+      "name": "Index database audit operations",
+      "tags": "[web][audit][database]",
+      "sections": [
+        "insert and find audit log",
+        "query audit logs with filters",
+        "audit count",
+        "query with pagination"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"Index database audit operations\", \"[web][audit][database]\") {"
+    },
+    {
+      "id": "tests/web/worklist_audit_endpoints_test.cpp::HTTP status codes",
+      "file": "tests/web/worklist_audit_endpoints_test.cpp",
+      "line": 399,
+      "name": "HTTP status codes",
+      "tags": "[web][types]",
+      "sections": [],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"HTTP status codes\", \"[web][types]\") {"
+    },
+    {
+      "id": "tests/web/worklist_audit_endpoints_test.cpp::JSON escape function",
+      "file": "tests/web/worklist_audit_endpoints_test.cpp",
+      "line": 410,
+      "name": "JSON escape function",
+      "tags": "[web][types]",
+      "sections": [
+        "escapes double quotes",
+        "escapes backslash",
+        "escapes newlines",
+        "escapes tabs",
+        "handles empty string",
+        "handles plain text"
+      ],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"JSON escape function\", \"[web][types]\") {"
+    },
+    {
+      "id": "tests/web/worklist_audit_endpoints_test.cpp::Error JSON generation",
+      "file": "tests/web/worklist_audit_endpoints_test.cpp",
+      "line": 436,
+      "name": "Error JSON generation",
+      "tags": "[web][types]",
+      "sections": [],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"Error JSON generation\", \"[web][types]\") {"
+    },
+    {
+      "id": "tests/web/worklist_audit_endpoints_test.cpp::Success JSON generation",
+      "file": "tests/web/worklist_audit_endpoints_test.cpp",
+      "line": 442,
+      "name": "Success JSON generation",
+      "tags": "[web][types]",
+      "sections": [],
+      "has_skip_guard": false,
+      "source_preview": "TEST_CASE(\"Success JSON generation\", \"[web][types]\") {"
+    }
+  ],
+  "skip_guard_cases_detected": [
+    "tests/storage/patient_repository_test.cpp::patient_repository construction",
+    "tests/storage/patient_repository_test.cpp::patient_repository upsert and find",
+    "tests/storage/patient_repository_test.cpp::patient_repository search",
+    "tests/storage/patient_repository_test.cpp::patient_repository delete and count",
+    "tests/storage/audit_repository_test.cpp::audit_repository construction",
+    "tests/storage/audit_repository_test.cpp::audit_repository add, query, and count",
+    "tests/storage/audit_repository_test.cpp::audit_repository cleanup"
+  ],
+  "reconciliation": {
+    "status": "passed",
+    "expected_count": 39,
+    "discovered_count": 39,
+    "executed_count": 39,
+    "missing_discovered": [],
+    "missing_executed": [],
+    "unexpected_discovered": [],
+    "unexpected_executed": [],
+    "db_operations": {
+      "live_db_verified": true,
+      "patient_reads": 17,
+      "patient_writes": 17,
+      "audit_writes": 22
+    },
+    "errors": []
+  },
+  "negative_detectors": {
+    "omitted_case_detected": {
+      "detected": true,
+      "result": {
+        "status": "failed",
+        "expected_count": 39,
+        "discovered_count": 39,
+        "executed_count": 38,
+        "missing_discovered": [],
+        "missing_executed": [
+          "tests/web/worklist_audit_endpoints_test.cpp::Success JSON generation"
+        ],
+        "unexpected_discovered": [],
+        "unexpected_executed": [],
+        "db_operations": {
+          "live_db_verified": true,
+          "patient_reads": 17,
+          "patient_writes": 17,
+          "audit_writes": 22
+        },
+        "errors": [
+          "missing_executed:1"
+        ]
+      }
+    },
+    "missing_live_db_detected": {
+      "detected": true,
+      "result": {
+        "status": "failed",
+        "expected_count": 39,
+        "discovered_count": 39,
+        "executed_count": 39,
+        "missing_discovered": [],
+        "missing_executed": [],
+        "unexpected_discovered": [],
+        "unexpected_executed": [],
+        "db_operations": {
+          "live_db_verified": false,
+          "patient_reads": 0,
+          "patient_writes": 0,
+          "audit_writes": 0
+        },
+        "errors": [
+          "no_live_database_operations"
+        ]
+      }
+    }
+  }
+}
