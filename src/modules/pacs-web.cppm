@@ -53,6 +53,7 @@ export namespace kcenon::pacs::web {
 // REST server
 using kcenon::pacs::web::rest_server;
 using kcenon::pacs::web::rest_server_config;
+using kcenon::pacs::web::protected_patient_read_config;
 
 // REST types
 using kcenon::pacs::web::http_status;

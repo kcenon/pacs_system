@@ -53,6 +53,10 @@ struct jwt_claims {
     std::int64_t nbf = 0;              ///< Not before (Unix timestamp)
     std::string jti;                    ///< JWT ID
     std::vector<std::string> scopes;    ///< OAuth 2.0 scopes (from "scope" claim)
+    std::string org;                    ///< Optional organization/tenant claim ("org")
+    std::string purpose;                ///< Optional disclosure purpose claim ("purpose")
+    std::string recipient;              ///< Optional downstream recipient claim ("recipient")
+    std::string policy_revision;        ///< Optional policy revision claim ("policy_rev"/"policy_revision")
 };
 
 /**

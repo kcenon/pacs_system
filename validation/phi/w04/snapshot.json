@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "work_item": "W04",
+  "verification_id": "V11",
+  "issue_ref": "kcenon/pacs_system#1390",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "59112848c2b75e57e9cddf990b752ade3c6cd783",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "storage_tests",
+    "catch2_tag": "[phi][w04][v11]"
+  },
+  "expected_case_count": 3,
+  "executed_case_count": 3,
+  "executed_cases": [
+    {
+      "classname": "storage_tests.global",
+      "name": "W04 V11: single-snapshot WAL isolation under concurrent edits and policy change, RAII lock release",
+      "time_s": 0.006,
+      "status": "passed",
+      "failures": []
+    },
+    {
+      "classname": "storage_tests.global",
+      "name": "W04 V11: single-snapshot WAL isolation under concurrent edits and policy change, RAII lock release/mid-snapshot writer commit does not break consistency between total and page",
+      "time_s": 0.001,
+      "status": "passed",
+      "failures": []
+    },
+    {
+      "classname": "storage_tests.global",
+      "name": "W04 V11: single-snapshot WAL isolation under concurrent edits and policy change, RAII lock release/mid-snapshot policy change aborts cleanly and releases read lock",
+      "time_s": 0.0,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "single_snapshot_begin_deferred_verified": true,
+    "concurrent_writer_edits_isolated": true,
+    "mid_snapshot_policy_change_aborts": true,
+    "caller_holds_read_lock_on_return": false,
+    "wal_checkpoint_unblocked_after_return": true
+  },
+  "sensitive_marker_leaks": 0
+}

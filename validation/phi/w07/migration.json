@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "work_item": "W07",
+  "verification_id": "V18",
+  "issue_ref": "kcenon/pacs_system#1393",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "59112848c2b75e57e9cddf990b752ade3c6cd783",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "storage_tests",
+    "catch2_tag": "[phi][w07][v18]"
+  },
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "storage_tests.global",
+      "name": "W07 V18: fresh install, FULL sync verification, v1->v2 upgrade, interrupted migration retry, old reader, backup restore, and index.db isolation",
+      "time_s": 0.01,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "dedicated_store": "release_approvals.db",
+    "verified_pragma_synchronous": 2,
+    "verified_journal_mode": "wal",
+    "verified_foreign_keys": true,
+    "v1_to_v2_upgrade_zero_loss": true,
+    "interrupted_migration_rollback_and_retry": true,
+    "old_v1_reader_compatible": true,
+    "backup_restore_verified": true,
+    "index_db_schema_unchanged": true
+  },
+  "sensitive_marker_leaks": 0
+}

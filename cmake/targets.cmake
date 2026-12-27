@@ -647,6 +647,8 @@ if(PACS_BUILD_STORAGE AND SQLITE3_FOUND)
         src/storage/pacs_database_adapter.cpp
         src/storage/repository_factory.cpp
         src/storage/commitment_repository.cpp
+        src/storage/scoped_patient_storage.cpp
+        src/storage/release_approval_store.cpp
     )
     target_include_directories(pacs_storage
         PUBLIC
@@ -874,8 +876,10 @@ if(TARGET Crow::Crow)
     add_library(pacs_web
         src/web/rest_server.cpp
         src/web/rest_gate.cpp
+        src/web/protected_patient_read.cpp
         src/web/thumbnail_service.cpp
         src/web/metadata_service.cpp
+        src/web/endpoints/protected_patient_endpoints.cpp
         src/web/endpoints/system_endpoints.cpp
         src/web/endpoints/security_endpoints.cpp
         src/web/endpoints/patient_endpoints.cpp

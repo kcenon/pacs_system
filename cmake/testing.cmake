@@ -330,6 +330,8 @@ if(PACS_BUILD_TESTS)
             tests/storage/ups_repository_test.cpp
             tests/storage/audit_repository_test.cpp
             tests/storage/repository_factory_test.cpp
+            tests/storage/scoped_patient_storage_test.cpp
+            tests/storage/release_approval_store_test.cpp
             # Annotation & Measurement API integration tests (Issue #545, #584)
             tests/integration/annotation_api_test.cpp
             tests/integration/measurement_api_test.cpp
@@ -407,6 +409,7 @@ if(PACS_BUILD_TESTS)
             tests/web/rest_server_test.cpp
             tests/web/rest_http_smoke_test.cpp
             tests/web/rest_gate_test.cpp
+            tests/web/protected_patient_context_test.cpp
             tests/web/system_endpoints_test.cpp
             tests/web/patient_study_endpoints_test.cpp
             tests/web/worklist_audit_endpoints_test.cpp

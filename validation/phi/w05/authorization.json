@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "work_item": "W05",
+  "verification_id": "V13",
+  "issue_ref": "kcenon/pacs_system#1391",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "59112848c2b75e57e9cddf990b752ade3c6cd783",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "web_tests",
+    "catch2_tag": "[phi][w05][v13]"
+  },
+  "expected_case_count": 4,
+  "executed_case_count": 4,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W05 V13: verifier enforces mandatory exp, session, revocation, purpose, recipient, org, and policy/valid request produces immutable verified_request_context and scope",
+      "time_s": 0.0,
+      "status": "passed",
+      "failures": []
+    },
+    {
+      "classname": "web_tests.global",
+      "name": "W05 V13: verifier enforces mandatory exp, session, revocation, purpose, recipient, org, and policy/absent claims, missing exp, expired session, missing jti, and revoked session fail with 401",
+      "time_s": 0.0,
+      "status": "passed",
+      "failures": []
+    },
+    {
+      "classname": "web_tests.global",
+      "name": "W05 V13: verifier enforces mandatory exp, session, revocation, purpose, recipient, org, and policy/wrong purpose, recipient, organization, scope, or denied principal fail with 403",
+      "time_s": 0.0,
+      "status": "passed",
+      "failures": []
+    },
+    {
+      "classname": "web_tests.global",
+      "name": "W05 V13: verifier enforces mandatory exp, session, revocation, purpose, recipient, org, and policy/wrong policy version, unavailable policy, null policy, or emergency stop fail with 503",
+      "time_s": 0.0,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "mandatory_exp_gt_0_enforced": true,
+    "absent_expired_revoked_rejected_401": true,
+    "wrong_purpose_recipient_org_rejected_403": true,
+    "wrong_or_unavailable_policy_rejected_503": true,
+    "emergency_stop_rejected_503": true
+  },
+  "sensitive_marker_leaks": 0
+}
