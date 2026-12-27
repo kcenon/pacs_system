@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "work_item": "W11",
+  "verification_id": "V34",
+  "issue_ref": "kcenon/pacs_system#1397",
+  "base_revision": "3b566471d33b11c7a1394c2fb7d197bff9ec3161",
+  "platform": "Darwin-arm64",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W11 V34: eight output sinks compile on B controls, reject Candidate C phi<std::string>, and approved C writer links and executes",
+      "time_s": 0.008,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "compiler_name": "clang++",
+    "compiler_version": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+    "probe_source": "tests/web/phi_boundary_compile_probe.cpp",
+    "control_b_compiled_count": 8,
+    "candidate_c_rejected_count": 8,
+    "missing_header_failures": 0,
+    "approved_writer_compiled": true,
+    "approved_writer_linked_and_executed": true,
+    "legacy_patient_record_control_compiled": true,
+    "paired_cases": [
+      {
+        "case_id": "V34-01",
+        "sink": "string",
+        "description": "std::string copy or conversion",
+        "control_b_compiled": true,
+        "control_b_exit_code": 0,
+        "candidate_c_rejected": true,
+        "candidate_c_exit_code": 1,
+        "missing_header_error": false,
+        "expected_type_reason_matched": true,
+        "diagnostic_location": "tests/web/phi_boundary_compile_probe.cpp:83:17",
+        "diagnostic_reason": "no viable conversion from 'kcenon::pacs::web::phi<>' to 'std::string' (aka 'basic_string<char>')"
+      },
+      {
+        "case_id": "V34-02",
+        "sink": "string_view",
+        "description": "std::string_view conversion or borrowing",
+        "control_b_compiled": true,
+        "control_b_exit_code": 0,
+        "candidate_c_rejected": true,
+        "candidate_c_exit_code": 1,
+        "missing_header_error": false,
+        "expected_type_reason_matched": true,
+        "diagnostic_location": "tests/web/phi_boundary_compile_probe.cpp:87:22",
+        "diagnostic_reason": "call to deleted constructor of 'std::string_view' (aka 'basic_string_view<char>')"
+      },
+      {
+        "case_id": "V34-03",
+        "sink": "stream",
+        "description": "std::ostream insertion operator<<",
+        "control_b_compiled": true,
+        "control_b_exit_code": 0,
+        "candidate_c_rejected": true,
+        "candidate_c_exit_code": 1,
+        "missing_header_error": false,
+        "expected_type_reason_matched": true,
+        "diagnostic_location": "tests/web/phi_boundary_compile_probe.cpp:92:9",
+        "diagnostic_reason": "overload resolution selected deleted operator '<<'"
+      },
+      {
+        "case_id": "V34-04",
+        "sink": "format",
+        "description": "std::format / compat::format",
+        "control_b_compiled": true,
+        "control_b_exit_code": 0,
+        "candidate_c_rejected": true,
+        "candidate_c_exit_code": 1,
+        "missing_header_error": false,
+        "expected_type_reason_matched": true,
+        "diagnostic_location": "<sdk-include>/c++/v1/__format/format_functions.h:99:30",
+        "diagnostic_reason": "call to implicitly-deleted default constructor of 'formatter<kcenon::pacs::web::phi<std::string>, char>'"
+      },
+      {
+        "case_id": "V34-05",
+        "sink": "logger",
+        "description": "integration::logger_adapter::info",
+        "control_b_compiled": true,
+        "control_b_exit_code": 0,
+        "candidate_c_rejected": true,
+        "candidate_c_exit_code": 1,
+        "missing_header_error": false,
+        "expected_type_reason_matched": true,
+        "diagnostic_location": "<sdk-include>/c++/v1/__format/format_functions.h:99:30",
+        "diagnostic_reason": "call to implicitly-deleted default constructor of 'formatter<kcenon::pacs::web::phi<std::string>, char>'"
+      },
+      {
+        "case_id": "V34-06",
+        "sink": "json_escape",
+        "description": "web::json_escape",
+        "control_b_compiled": true,
+        "control_b_exit_code": 0,
+        "candidate_c_rejected": true,
+        "candidate_c_exit_code": 1,
+        "missing_header_error": false,
+        "expected_type_reason_matched": true,
+        "diagnostic_location": "tests/web/phi_boundary_compile_probe.cpp:104:20",
+        "diagnostic_reason": "call to deleted function 'json_escape'"
+      },
+      {
+        "case_id": "V34-07",
+        "sink": "error_response",
+        "description": "web::make_error_json",
+        "control_b_compiled": true,
+        "control_b_exit_code": 0,
+        "candidate_c_rejected": true,
+        "candidate_c_exit_code": 1,
+        "missing_header_error": false,
+        "expected_type_reason_matched": true,
+        "diagnostic_location": "tests/web/phi_boundary_compile_probe.cpp:108:21",
+        "diagnostic_reason": "call to deleted function 'make_error_json'"
+      },
+      {
+        "case_id": "V34-08",
+        "sink": "nested_extraction_output",
+        "description": "Result/vector/optional extraction followed by unapproved sink",
+        "control_b_compiled": true,
+        "control_b_exit_code": 0,
+        "candidate_c_rejected": true,
+        "candidate_c_exit_code": 1,
+        "missing_header_error": false,
+        "expected_type_reason_matched": true,
+        "diagnostic_location": "tests/web/phi_boundary_compile_probe.cpp:117:19",
+        "diagnostic_reason": "call to deleted function 'json_escape'"
+      }
+    ]
+  }
+}

@@ -23,6 +23,18 @@
 namespace kcenon::pacs::web {
 
 /**
+ * @enum protected_read_implementation_profile
+ * @brief Internal read-model implementation profile for /api/v2 patient reads
+ */
+enum class protected_read_implementation_profile : std::uint8_t {
+  /// Protected Baseline B (default): plain scoped_patient_row read model
+  baseline_b = 0,
+
+  /// Pilot Candidate C: zero-copy move-only phi<std::string> patient_name read model
+  candidate_c = 1
+};
+
+/**
  * @struct protected_patient_read_config
  * @brief Opt-in configuration for protected /api/v2 patient read routes
  */
@@ -65,6 +77,10 @@ struct protected_patient_read_config {
 
   /// Bounded capacity for session-bound opaque patient_ref mappings
   std::size_t max_session_refs{65536};
+
+  /// Read-model implementation profile (Baseline B remains default unless explicitly opted into Candidate C)
+  protected_read_implementation_profile implementation_profile{
+      protected_read_implementation_profile::baseline_b};
 };
 
 /**

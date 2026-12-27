@@ -9,6 +9,8 @@
 
 #include "kcenon/pacs/web/protected_patient_read.h"
 
+#include "phi_patient_model.h"
+
 #include "kcenon/pacs/web/auth/oauth2_middleware.h"
 #include "kcenon/pacs/web/rest_types.h"
 
@@ -1176,6 +1178,180 @@ auto restricted_release_writer::write_detail(
 }
 
 // ============================================================================
+// candidate_c_release_writer (Private Candidate C phi<std::string> writer)
+// ============================================================================
+
+auto candidate_c_release_writer::write_page(
+    release_permit&& permit,
+    const verified_request_context& ctx,
+    const storage::patient_access_scope& rechecked_scope,
+    phi_page_result&& page,
+    const std::vector<std::string>& row_refs,
+    uint64_t minimum_valid_snapshot_id,
+    std::size_t max_body_bytes,
+    bool inject_serializer_failure,
+    const char** out_first_consumed_name_data_ptr)
+    -> Result<restricted_release_writer::output_payload> {
+    using output_payload = restricted_release_writer::output_payload;
+
+    const bool name_field_allowed = storage::has_field(
+        rechecked_scope.list_fields, storage::patient_field::patient_name);
+
+    // Reject moved-from or invalidated phi values before any permit output
+    if (name_field_allowed) {
+        for (auto& row : page.rows) {
+            if (row.patient_name.has_value() &&
+                !row.patient_name->is_present()) {
+                auto rejected = std::move(*row.patient_name)
+                                    .consume_for_output(
+                                        phi<std::string>::approved_writer_passkey{});
+                return make_error<output_payload>(
+                    rejected.is_err() ? rejected.error().code : phi_conflict,
+                    "Moved-from or invalidated phi value cannot be disclosed",
+                    "web");
+            }
+        }
+    }
+
+    const bool prechecks_ok =
+        !permit.is_consumed() &&
+        permit.operation() == storage::release_operation_kind::list &&
+        rechecked_scope.allow_list &&
+        permit.recipient() == ctx.recipient() &&
+        permit.subject() == ctx.subject() &&
+        permit.session_id() == ctx.session_id() &&
+        permit.policy_revision() == ctx.policy_revision() &&
+        current_epoch_seconds() <= permit.expires_at_epoch_s() &&
+        page.snapshot_id == permit.snapshot_id() &&
+        page.snapshot_id >= minimum_valid_snapshot_id &&
+        row_refs.size() == page.rows.size() && !inject_serializer_failure;
+
+    storage::scoped_page_result bridge;
+    bridge.total_matching = page.total_matching;
+    bridge.snapshot_id = page.snapshot_id;
+    bridge.lock_released_on_return = page.lock_released_on_return;
+    bridge.rows.reserve(page.rows.size());
+
+    bool recorded_first_ptr = false;
+    for (auto& row : page.rows) {
+        storage::scoped_patient_row b_row;
+        b_row.internal_patient_pk = row.internal_patient_pk;
+        b_row.patient_id = std::move(row.patient_id);
+        b_row.birth_date = std::move(row.birth_date);
+        b_row.sex = std::move(row.sex);
+        if (prechecks_ok && name_field_allowed &&
+            row.patient_name.has_value()) {
+            auto consumed =
+                std::move(*row.patient_name)
+                    .consume_for_output(
+                        phi<std::string>::approved_writer_passkey{});
+            if (consumed.is_err()) {
+                for (auto& prev : bridge.rows) {
+                    if (prev.patient_name.has_value()) {
+                        detail::scrub_owned_storage(*prev.patient_name);
+                    }
+                }
+                return make_error<output_payload>(consumed.error());
+            }
+            if (out_first_consumed_name_data_ptr != nullptr &&
+                !recorded_first_ptr) {
+                *out_first_consumed_name_data_ptr = consumed.value().data();
+                recorded_first_ptr = true;
+            }
+            b_row.patient_name = std::move(consumed.value());
+        }
+        bridge.rows.push_back(std::move(b_row));
+    }
+
+    auto result = restricted_release_writer::write_page(
+        std::move(permit), ctx, rechecked_scope, bridge, row_refs,
+        minimum_valid_snapshot_id, max_body_bytes, inject_serializer_failure);
+
+    for (auto& b_row : bridge.rows) {
+        if (b_row.patient_name.has_value()) {
+            detail::scrub_owned_storage(*b_row.patient_name);
+        }
+    }
+    return result;
+}
+
+auto candidate_c_release_writer::write_detail(
+    release_permit&& permit,
+    const verified_request_context& ctx,
+    const storage::patient_access_scope& rechecked_scope,
+    phi_detail_result&& detail,
+    std::string_view patient_ref,
+    uint64_t minimum_valid_snapshot_id,
+    std::size_t max_body_bytes,
+    bool inject_serializer_failure,
+    const char** out_consumed_name_data_ptr)
+    -> Result<restricted_release_writer::output_payload> {
+    using output_payload = restricted_release_writer::output_payload;
+
+    const bool name_field_allowed = storage::has_field(
+        rechecked_scope.detail_fields, storage::patient_field::patient_name);
+
+    if (name_field_allowed && detail.row.has_value() &&
+        detail.row->patient_name.has_value() &&
+        !detail.row->patient_name->is_present()) {
+        auto rejected = std::move(*detail.row->patient_name)
+                            .consume_for_output(
+                                phi<std::string>::approved_writer_passkey{});
+        return make_error<output_payload>(
+            rejected.is_err() ? rejected.error().code : phi_conflict,
+            "Moved-from or invalidated phi value cannot be disclosed", "web");
+    }
+
+    const bool prechecks_ok =
+        !permit.is_consumed() &&
+        permit.operation() == storage::release_operation_kind::detail &&
+        rechecked_scope.allow_detail && detail.row.has_value() &&
+        permit.recipient() == ctx.recipient() &&
+        permit.subject() == ctx.subject() &&
+        permit.session_id() == ctx.session_id() &&
+        permit.policy_revision() == ctx.policy_revision() &&
+        current_epoch_seconds() <= permit.expires_at_epoch_s() &&
+        detail.snapshot_id == permit.snapshot_id() &&
+        detail.snapshot_id >= minimum_valid_snapshot_id &&
+        !inject_serializer_failure;
+
+    storage::scoped_detail_result bridge;
+    bridge.snapshot_id = detail.snapshot_id;
+    bridge.lock_released_on_return = detail.lock_released_on_return;
+    if (detail.row.has_value()) {
+        storage::scoped_patient_row b_row;
+        b_row.internal_patient_pk = detail.row->internal_patient_pk;
+        b_row.patient_id = std::move(detail.row->patient_id);
+        b_row.birth_date = std::move(detail.row->birth_date);
+        b_row.sex = std::move(detail.row->sex);
+        if (prechecks_ok && name_field_allowed &&
+            detail.row->patient_name.has_value()) {
+            auto consumed =
+                std::move(*detail.row->patient_name)
+                    .consume_for_output(
+                        phi<std::string>::approved_writer_passkey{});
+            if (consumed.is_err()) {
+                return make_error<output_payload>(consumed.error());
+            }
+            if (out_consumed_name_data_ptr != nullptr) {
+                *out_consumed_name_data_ptr = consumed.value().data();
+            }
+            b_row.patient_name = std::move(consumed.value());
+        }
+        bridge.row.emplace(std::move(b_row));
+    }
+
+    auto result = restricted_release_writer::write_detail(
+        std::move(permit), ctx, rechecked_scope, bridge, patient_ref,
+        minimum_valid_snapshot_id, max_body_bytes, inject_serializer_failure);
+
+    if (bridge.row.has_value() && bridge.row->patient_name.has_value()) {
+        detail::scrub_owned_storage(*bridge.row->patient_name);
+    }
+    return result;
+}
+
+// ============================================================================
 // protected_patient_read_service
 // ============================================================================
 
@@ -1742,7 +1918,33 @@ auto protected_patient_read_service::handle_list(
     if (page_res.is_err()) {
         return map_scope_error_to_http(page_res.error());
     }
-    const auto& page = page_res.value();
+
+    const bool use_candidate_c =
+        config_.implementation_profile ==
+        protected_read_implementation_profile::candidate_c;
+    std::optional<phi_page_result> candidate_c_page;
+    uint64_t page_snapshot_id = 0u;
+    size_t page_total_matching = 0u;
+    std::vector<int64_t> page_pks;
+
+    if (use_candidate_c) {
+        candidate_c_page.emplace(
+            phi_read_model_converter::convert_page(std::move(page_res.value())));
+        page_snapshot_id = candidate_c_page->snapshot_id;
+        page_total_matching = candidate_c_page->total_matching;
+        page_pks.reserve(candidate_c_page->rows.size());
+        for (const auto& row : candidate_c_page->rows) {
+            page_pks.push_back(row.internal_patient_pk);
+        }
+    } else {
+        const auto& page = page_res.value();
+        page_snapshot_id = page.snapshot_id;
+        page_total_matching = page.total_matching;
+        page_pks.reserve(page.rows.size());
+        for (const auto& row : page.rows) {
+            page_pks.push_back(row.internal_patient_pk);
+        }
+    }
 
     const auto fault = consume_transport_fault();
     if (fault == protected_transport_fault::interrupt_before_approval) {
@@ -1752,9 +1954,9 @@ auto protected_patient_read_service::handle_list(
     }
 
     std::vector<std::string> row_refs;
-    row_refs.reserve(page.rows.size());
-    for (const auto& row : page.rows) {
-        row_refs.push_back(ref_registry_.issue(ctx, row.internal_patient_pk));
+    row_refs.reserve(page_pks.size());
+    for (const int64_t pk : page_pks) {
+        row_refs.push_back(ref_registry_.issue(ctx, pk));
     }
 
     const uint64_t seq = next_attempt_sequence();
@@ -1769,23 +1971,23 @@ auto protected_patient_read_service::handle_list(
     app_req.purpose = std::string(ctx.purpose());
     app_req.policy_revision = std::string(ctx.policy_revision());
     app_req.operation = storage::release_operation_kind::list;
-    app_req.snapshot_id = page.snapshot_id;
+    app_req.snapshot_id = page_snapshot_id;
     app_req.expires_at_epoch_s = ctx.expires_at_epoch_s();
 
     const std::string field_mask =
         storage::canonical_field_mask_string(scope.list_fields, true);
-    if (page.rows.empty()) {
+    if (page_pks.empty()) {
         storage::release_scope_target empty_t;
         empty_t.kind = storage::release_target_kind::empty_page;
-        empty_t.patient_count = page.total_matching;
+        empty_t.patient_count = page_total_matching;
         empty_t.field_mask = field_mask;
         app_req.targets.push_back(std::move(empty_t));
     } else {
-        app_req.targets.reserve(page.rows.size());
-        for (const auto& row : page.rows) {
+        app_req.targets.reserve(page_pks.size());
+        for (const int64_t pk : page_pks) {
             storage::release_scope_target t;
             t.kind = storage::release_target_kind::patient_row;
-            t.patient_pk = row.internal_patient_pk;
+            t.patient_pk = pk;
             t.field_mask = field_mask;
             app_req.targets.push_back(std::move(t));
         }
@@ -1849,9 +2051,16 @@ auto protected_patient_read_service::handle_list(
     const uint64_t min_snap = policy_->minimum_valid_snapshot_id();
     const bool inject_ser_fail =
         (fault == protected_transport_fault::serializer_failed_after_approval);
-    auto written = restricted_release_writer::write_page(
-        std::move(permit), ctx, recheck_res.value(), page, row_refs, min_snap,
-        config_.max_response_body_bytes, inject_ser_fail);
+    auto written =
+        use_candidate_c
+            ? candidate_c_release_writer::write_page(
+                  std::move(permit), ctx, recheck_res.value(),
+                  std::move(*candidate_c_page), row_refs, min_snap,
+                  config_.max_response_body_bytes, inject_ser_fail)
+            : restricted_release_writer::write_page(
+                  std::move(permit), ctx, recheck_res.value(), page_res.value(),
+                  row_refs, min_snap, config_.max_response_body_bytes,
+                  inject_ser_fail);
     if (written.is_err()) {
         record_unsent(inject_ser_fail ? "serializer_failed_after_approval"
                                       : "pre_output_writer_rejected");
@@ -1984,9 +2193,26 @@ auto protected_patient_read_service::handle_detail(
     if (detail_res.is_err()) {
         return map_scope_error_to_http(detail_res.error());
     }
-    const auto& detail = detail_res.value();
-    if (!detail.row.has_value()) {
+    if (!detail_res.value().row.has_value()) {
         return make_uniform_not_found();
+    }
+
+    const bool use_candidate_c =
+        config_.implementation_profile ==
+        protected_read_implementation_profile::candidate_c;
+    std::optional<phi_detail_result> candidate_c_detail;
+    uint64_t detail_snapshot_id = 0u;
+    int64_t detail_patient_pk = 0;
+
+    if (use_candidate_c) {
+        candidate_c_detail.emplace(phi_read_model_converter::convert_detail(
+            std::move(detail_res.value())));
+        detail_snapshot_id = candidate_c_detail->snapshot_id;
+        detail_patient_pk = candidate_c_detail->row->internal_patient_pk;
+    } else {
+        const auto& detail = detail_res.value();
+        detail_snapshot_id = detail.snapshot_id;
+        detail_patient_pk = detail.row->internal_patient_pk;
     }
 
     const auto fault = consume_transport_fault();
@@ -2008,12 +2234,12 @@ auto protected_patient_read_service::handle_detail(
     app_req.purpose = std::string(ctx.purpose());
     app_req.policy_revision = std::string(ctx.policy_revision());
     app_req.operation = storage::release_operation_kind::detail;
-    app_req.snapshot_id = detail.snapshot_id;
+    app_req.snapshot_id = detail_snapshot_id;
     app_req.expires_at_epoch_s = ctx.expires_at_epoch_s();
 
     storage::release_scope_target target;
     target.kind = storage::release_target_kind::patient_row;
-    target.patient_pk = detail.row->internal_patient_pk;
+    target.patient_pk = detail_patient_pk;
     target.field_mask =
         storage::canonical_field_mask_string(scope.detail_fields, true);
     app_req.targets.push_back(std::move(target));
@@ -2076,9 +2302,16 @@ auto protected_patient_read_service::handle_detail(
     const uint64_t min_snap = policy_->minimum_valid_snapshot_id();
     const bool inject_ser_fail =
         (fault == protected_transport_fault::serializer_failed_after_approval);
-    auto written = restricted_release_writer::write_detail(
-        std::move(permit), ctx, recheck_res.value(), detail, patient_ref,
-        min_snap, config_.max_response_body_bytes, inject_ser_fail);
+    auto written =
+        use_candidate_c
+            ? candidate_c_release_writer::write_detail(
+                  std::move(permit), ctx, recheck_res.value(),
+                  std::move(*candidate_c_detail), patient_ref, min_snap,
+                  config_.max_response_body_bytes, inject_ser_fail)
+            : restricted_release_writer::write_detail(
+                  std::move(permit), ctx, recheck_res.value(),
+                  detail_res.value(), patient_ref, min_snap,
+                  config_.max_response_body_bytes, inject_ser_fail);
     if (written.is_err()) {
         record_unsent(inject_ser_fail ? "serializer_failed_after_approval"
                                       : "pre_output_writer_rejected");

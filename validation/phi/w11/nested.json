@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "work_item": "W11",
+  "verification_id": "V35",
+  "issue_ref": "kcenon/pacs_system#1397",
+  "base_revision": "3b566471d33b11c7a1394c2fb7d197bff9ec3161",
+  "platform": "Darwin-arm64",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W11 V35: aliases, lambdas, custom serializers, aggregates, and nested Result/vector/optional distinguish container construction from output sinks",
+      "time_s": 0.008,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "container_construction_and_move_allowed": [
+      "type_alias_protected_patient_name",
+      "move_capturing_lambda",
+      "custom_aggregate_struct",
+      "kcenon::pacs::Result<phi<std::string>>",
+      "std::vector<phi<std::string>>",
+      "std::optional<phi<std::string>>",
+      "Result<std::vector<std::optional<phi<std::string>>>>"
+    ],
+    "final_unapproved_sinks_rejected_after_extraction": [
+      "std::string_copy",
+      "std::string_view_borrow",
+      "std::ostream_insert",
+      "compat::format",
+      "logger_adapter::info",
+      "web::json_escape",
+      "web::make_error_json",
+      "custom_generic_serializer"
+    ],
+    "zero_copy_pointer_identity_preserved_across_nested_moves": true,
+    "residual_raw_cpp_paths": [
+      "pacs_storage::scoped_patient_storage SQLite sqlite3_column_text hydration prior to phi_read_model_converter boundary",
+      "Legacy public storage::patient_record and dicom_dataset tags retained for backward compatibility outside closed v2 pilot routes",
+      "Approved post-permit JSON serialization buffer inside candidate_c_release_writer (scrubbed on exit)",
+      "Unsafe C++ casts (reinterpret_cast / raw byte inspection) outside C++ type-checker enforcement, controlled by review and static analysis"
+    ]
+  }
+}
