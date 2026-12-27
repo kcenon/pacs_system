@@ -81,11 +81,11 @@ export namespace kcenon::pacs {
  * @brief Version information for pacs_system module.
  */
 struct module_version {
-    static constexpr int major = 0;
-    static constexpr int minor = 1;
+    static constexpr int major = 2;
+    static constexpr int minor = 0;
     static constexpr int patch = 0;
     static constexpr int tweak = 0;
-    static constexpr const char* string = "0.1.0.0";
+    static constexpr const char* string = "2.0.0-rc.1";
     static constexpr const char* module_name = "kcenon.pacs";
 };
 
