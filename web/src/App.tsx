@@ -2,8 +2,12 @@ import { BrowserRouter, Navigate, Outlet, Routes, Route } from 'react-router-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Layout } from '@/components/layout/Layout';
 import { ToastProvider } from '@/components/ui/toast';
-import { ApiRequestError } from '@/api/client';
-import { useAccessToken } from '@/lib/session';
+import { ApiRequestError, StaleSessionResponseError } from '@/api/client';
+import {
+  registerSessionResetHandler,
+  useAccessToken,
+  useSessionGeneration,
+} from '@/lib/session';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { PatientsPage } from '@/pages/PatientsPage';
 import { WorklistPage } from '@/pages/WorklistPage';
@@ -16,18 +20,38 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 1000 * 60, // 1 minute
-      // A refusal will not change by asking again; a failure on the way might.
-      retry: (failures, error) =>
-        failures < 1 &&
-        !(error instanceof ApiRequestError && error.status !== undefined && error.status < 500),
+      // Execute fetches even when offline so stale PHI counts transition to explicit error/Unavailable state.
+      networkMode: 'always',
+      // A refusal, incompatible contract, or superseded-session cancellation will not change on retry.
+      retry: (failures, error) => {
+        if (error instanceof StaleSessionResponseError) {
+          return false;
+        }
+        if (error instanceof ApiRequestError) {
+          if (error.code === 'INCOMPATIBLE_CONTRACT' || error.code === 'CONTRACT_VIOLATION') {
+            return false;
+          }
+          if (error.status !== undefined && error.status < 500) {
+            return false;
+          }
+        }
+        return failures < 1;
+      },
       refetchOnWindowFocus: false,
     },
   },
 });
 
+// Unified session reset for manual logout, 401 expiry/revocation, and account replacement.
+registerSessionResetHandler(() => {
+  void queryClient.cancelQueries();
+  queryClient.clear();
+});
+
 function RequireSession() {
   const token = useAccessToken();
-  return token ? <Outlet /> : <Navigate to="/sign-in" replace />;
+  const generation = useSessionGeneration();
+  return token ? <Outlet key={generation} /> : <Navigate to="/sign-in" replace />;
 }
 
 function App() {

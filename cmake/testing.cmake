@@ -441,6 +441,21 @@ if(PACS_BUILD_TESTS)
         )
         # Link integrated_database and monitoring_system for database dependencies (Issue #642)
         pacs_link_database_deps(web_tests)
+
+        # Standalone synthetic protected REST server for PHI W06/W12 real-browser tests
+        add_executable(phi_protected_web_server
+            tests/web/phi_protected_web_server.cpp
+        )
+        target_link_libraries(phi_protected_web_server
+            PRIVATE
+                pacs_web
+                pacs_services
+                pacs_client
+        )
+        if(TARGET pacs_monitoring)
+            target_link_libraries(phi_protected_web_server PRIVATE pacs_monitoring)
+        endif()
+        pacs_link_database_deps(phi_protected_web_server)
     endif()
 
     # Integration tests

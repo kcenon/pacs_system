@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "work_item": "W06",
+  "verification_id": "V16",
+  "issue_ref": "kcenon/pacs_system#1392",
+  "base_revision": "078d1512916e16d35b124bcb6a737b8126d0ad29",
+  "platform": "Darwin-arm64",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "expected_case_count": 6,
+  "executed_case_count": 6,
+  "executed_cases": [
+    {
+      "case_id": "w06_scoped_contracts.spec::V16 dashboard counts fetch zero patient or study rows across initial load and polls",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V16 dashboard counts fetch zero patient or study rows across initial load and polls",
+      "tags": [
+        "positive"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.246,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V16 dashboard denial and service failure never display unavailable counts as numeric zero",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V16 dashboard denial and service failure never display unavailable counts as numeric zero",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.682,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V16 and V17 unsupported legacy server stops at capabilities with zero patient requests or v1 fallback",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V16 and V17 unsupported legacy server stops at capabilities with zero patient requests or v1 fallback",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 0.2,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V16 dashboard counts fetch zero patient or study rows across initial load and polls",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V16 dashboard counts fetch zero patient or study rows across initial load and polls",
+      "tags": [
+        "positive"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.261,
+      "failures": [],
+      "profile": "candidate_c"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V16 dashboard denial and service failure never display unavailable counts as numeric zero",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V16 dashboard denial and service failure never display unavailable counts as numeric zero",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.684,
+      "failures": [],
+      "profile": "candidate_c"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V16 and V17 unsupported legacy server stops at capabilities with zero patient requests or v1 fallback",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V16 and V17 unsupported legacy server stops at capabilities with zero patient requests or v1 fallback",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 0.218,
+      "failures": [],
+      "profile": "candidate_c"
+    }
+  ],
+  "summary": {
+    "profiles_verified": [
+      "baseline_b",
+      "candidate_c"
+    ],
+    "dashboard_counts_endpoint": "/api/v2/dashboard/counts",
+    "patient_rows_fetched_by_dashboard": 0,
+    "study_rows_fetched_by_dashboard": 0,
+    "associations_and_activity_kept_separate": true,
+    "unavailable_count_never_displayed_as_zero": true,
+    "authorized_zero_count_u0_distinct_from_unavailable": true,
+    "unsupported_server_stops_at_capabilities_with_zero_fallback": true
+  }
+}

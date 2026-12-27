@@ -93,6 +93,56 @@ export interface DashboardStats {
   total_studies: number;
 }
 
+export interface ProtectedCapabilities {
+  contract_version: string;
+  protected_patient_reads: boolean;
+  endpoints: string[];
+  max_limit: number;
+  default_limit: number;
+  supported_sorts: ('patient_id_asc' | 'patient_name_asc')[];
+  supported_filters: (
+    | 'patient_id'
+    | 'patient_name'
+    | 'birth_date'
+    | 'birth_date_from'
+    | 'birth_date_to'
+    | 'sex'
+  )[];
+  legacy_patient_routes_closed: boolean;
+  direct_qido_closed: boolean;
+}
+
+export interface ScopedDashboardCounts {
+  total_patients: number;
+  total_studies: number;
+}
+
+export type ScopedPatientSortOrder = 'patient_id_asc' | 'patient_name_asc';
+
+export interface ScopedPatientQuery {
+  patient_id?: string;
+  patient_name?: string;
+  birth_date?: string;
+  birth_date_from?: string;
+  birth_date_to?: string;
+  sex?: string;
+  sort_by?: ScopedPatientSortOrder;
+  limit?: number;
+  offset?: number;
+}
+
+/**
+ * Minimized /api/v2 patient projection: blocked keys (pk, other_ids,
+ * ethnic_group, comments) never appear, and unpermitted fields are omitted.
+ */
+export interface ScopedPatient {
+  patient_ref: string;
+  patient_id?: string;
+  patient_name?: string;
+  birth_date?: string;
+  sex?: string;
+}
+
 export interface StorageStats {
   used_bytes: number;
   total_bytes: number;
