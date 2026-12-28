@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "work_item": "W22",
+  "verification_id": "V81",
+  "issue_ref": "kcenon/pacs_system#1404",
+  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
+  "captured_at_utc": "2026-12-27T23:42:05Z",
+  "status": "blocked",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "required_spec": {
+    "duration_seconds": 86400,
+    "warmup_seconds": 600,
+    "sample_seconds": 10,
+    "store_batches_per_minute": 30,
+    "objects_per_batch": 10,
+    "finds_per_minute": 30,
+    "max_rss_growth_mb": 64,
+    "max_fd_growth": 16,
+    "store_batch_p95_seconds_max": 2.0,
+    "find_p95_seconds_max": 1.0,
+    "failed_operations_max": 0
+  },
+  "executed_duration_seconds": 0,
+  "blocking_reason": "Official 86400-second (24-hour) endurance run and separate protected mixed-load 24-hour endurance run were not executed in this synthetic milestone session; additionally, docs/DURABILITY.md documents prior 426.39 MB RSS growth against the 64 MB limit (D35).",
+  "short_synthetic_mixed_load_ref": "validation/phi/w17/mixed-load.json (diagnostic only, does not satisfy V81)",
+  "reviewer": "pending_independent_review"
+}

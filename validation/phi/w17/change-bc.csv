@@ -1,0 +1,8 @@
+operation,page_size,search_mode,concurrency,paired_repetitions,sample_size_per_candidate,b_p50_ms,b_p95_ms,b_p99_ms,c_p50_ms,c_p95_ms,c_p99_ms,p95_delta_pct,p95_delta_ci95_low_pct,p95_delta_ci95_high_pct,p99_delta_pct,b_throughput_rps,c_throughput_rps,throughput_regression_pct,b_errors,c_errors,extra_patient_name_copies,b_rss_mb,c_rss_mb,rss_overhead_pct,content_parity_verified,compile_time_rejections,budget_decision
+dashboard_counts,0,none,1,6,2400,0.2545,0.2977,0.3967,0.2549,0.3021,0.4015,1.486,-0.332,2.952,1.207,3863.70,3847.45,0.421,0,0,0,19.28,19.28,0.000,true,8,pass
+patient_list,1,selective,1,6,2400,0.3026,0.3591,0.4348,0.3032,0.3475,0.4344,-3.241,-4.936,-1.951,-0.100,3295.03,3311.39,-0.497,0,0,0,20.14,20.14,0.000,true,8,pass
+patient_list,20,broad,1,6,2400,0.3762,0.4290,0.6732,0.3767,0.4357,0.6781,1.554,0.432,3.011,0.725,2611.59,2602.43,0.351,0,0,0,21.23,21.23,0.000,true,8,pass
+patient_list,100,broad,1,6,2400,0.6277,0.7272,1.2768,0.6297,0.7135,1.2924,-1.888,-5.246,0.276,1.222,1548.84,1546.30,0.164,0,0,0,22.89,22.89,0.000,true,8,pass
+patient_detail,1,selective,1,6,2400,0.2034,0.2660,0.3378,0.2059,0.2613,0.3488,-1.741,-4.331,2.529,3.271,4633.02,4632.23,0.017,0,0,0,22.88,22.88,0.000,true,8,pass
+patient_list,20,broad,4,6,2400,0.7261,1.4520,1.7138,0.7284,1.4466,1.7684,-0.368,-2.317,1.877,3.190,3944.30,3949.10,-0.122,0,0,0,23.66,23.66,0.000,true,8,pass
+patient_list,20,broad,16,6,2400,3.4172,6.2089,7.3188,3.4734,6.1486,7.2765,-0.971,-6.001,3.963,-0.577,4210.11,4167.68,1.008,0,0,0,25.42,25.42,0.000,true,8,pass

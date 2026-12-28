@@ -1,0 +1,14 @@
+component,prior_events,concurrency,p50_ms,p95_ms,p99_ms,throughput_rps,errors,cardinality_preserved,rotation_tested,restart_tested,status
+pacs_server_approval_full_sync,0,1,0.1580,0.2424,0.2634,5509.21,0,true,false,false,passed
+pacs_server_approval_full_sync,0,4,0.1520,2.0250,3.4876,6266.11,0,true,false,false,passed
+pacs_server_approval_full_sync,0,16,0.1733,4.3092,4.5634,6619.49,0,true,false,false,passed
+pacs_server_approval_full_sync,100,1,0.0950,0.1086,0.1101,10259.83,0,true,false,false,passed
+pacs_server_approval_full_sync,100,4,0.1054,1.3666,2.4249,9239.43,0,true,false,false,passed
+pacs_server_approval_full_sync,100,16,0.2599,3.3796,3.6903,8150.36,0,true,false,false,passed
+pacs_server_approval_full_sync,1000,1,0.1062,0.1215,0.1300,9127.86,0,true,false,false,passed
+pacs_server_approval_full_sync,1000,4,0.1167,1.8465,2.7204,8013.77,0,true,false,false,passed
+pacs_server_approval_full_sync,1000,16,0.3619,3.1522,3.4074,8576.69,0,true,false,false,passed
+pacs_server_approval_full_sync,3000,1,0.1120,0.1251,0.5098,7665.97,0,true,false,false,passed
+pacs_server_approval_full_sync,3000,4,0.1399,1.8720,3.2053,7417.42,0,true,false,false,passed
+pacs_server_approval_full_sync,3000,16,0.1475,3.6344,3.9227,7563.67,0,true,true,true,passed
+salus_local_reveal_audit,0,0,0.0000,0.0000,0.0000,0.00,0,false,false,false,blocked_external_salus

@@ -51,17 +51,30 @@ bool is_closed_legacy_route(crow::HTTPMethod method, std::string_view url) {
       url == "/api/v1/instances" || starts_with(url, "/api/v1/instances/") ||
       url == "/api/v1/worklist" || starts_with(url, "/api/v1/worklist/") ||
       url == "/api/v1/thumbnails" || starts_with(url, "/api/v1/thumbnails/") ||
-      url == "/api/v1/metadata" || starts_with(url, "/api/v1/metadata/")) {
+      url == "/api/v1/metadata" || starts_with(url, "/api/v1/metadata/") ||
+      url == "/api/v1/annotations" || starts_with(url, "/api/v1/annotations/") ||
+      url == "/api/v1/measurements" ||
+      starts_with(url, "/api/v1/measurements/") ||
+      url == "/api/v1/key-images" || starts_with(url, "/api/v1/key-images/") ||
+      url == "/api/v1/viewer-states" ||
+      starts_with(url, "/api/v1/viewer-states/") ||
+      url == "/api/v1/users" || starts_with(url, "/api/v1/users/") ||
+      url == "/api/v1/jobs" || starts_with(url, "/api/v1/jobs/") ||
+      url == "/api/v1/routing" || starts_with(url, "/api/v1/routing/") ||
+      url == "/api/v1/remote-nodes" ||
+      starts_with(url, "/api/v1/remote-nodes/")) {
     return true;
   }
-  // Close direct QIDO-RS, WADO-RS, and WADO-URI GET/HEAD search and retrieval
-  // routes in protected pilot mode while keeping POST /dicomweb/studies
-  // (STOW-RS archival ingestion) open and isolated.
+  // Close direct QIDO-RS, WADO-RS, WADO-URI, and Storage Commitment GET/HEAD
+  // search and retrieval routes in protected pilot mode while keeping
+  // POST /dicomweb/studies (STOW-RS archival ingestion) open and isolated.
   if (method == crow::HTTPMethod::GET || method == crow::HTTPMethod::HEAD) {
     if (url == "/dicomweb/studies" || starts_with(url, "/dicomweb/studies/") ||
         url == "/dicomweb/series" || starts_with(url, "/dicomweb/series/") ||
         url == "/dicomweb/instances" ||
         starts_with(url, "/dicomweb/instances/") ||
+        url == "/dicomweb/storage-commitments" ||
+        starts_with(url, "/dicomweb/storage-commitments/") ||
         url == "/wado" || starts_with(url, "/wado/")) {
       return true;
     }

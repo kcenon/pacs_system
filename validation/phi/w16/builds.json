@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "work_item": "W16",
+  "verification_id": "V54",
+  "issue_ref": "kcenon/pacs_system#1400",
+  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
+  "captured_at_utc": "2026-12-27T23:42:05Z",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "host_environment": {
+    "os": "Darwin",
+    "machine": "arm64"
+  },
+  "local_checks": {
+    "default_protected_reads_disabled_verified": true,
+    "candidate_c_private_header_not_installed": true,
+    "cpp20_module_pacs_web_exports_verified": true,
+    "disabled_digital_signatures_compile_probe": {
+      "probe": "phi_protected_web_server_without_digital_signatures",
+      "status": "passed",
+      "returncode": 0
+    },
+    "live_disabled_vs_enabled_bc_cases": [
+      {
+        "classname": "web_tests.global",
+        "name": "W16 V54: default disabled config omits v2 routes while B and C enable them",
+        "time_s": 0.247,
+        "status": "passed",
+        "failures": []
+      }
+    ]
+  },
+  "ci_matrix_coverage": {
+    "ubuntu_24_04_gcc": ".github/workflows/ci.yml",
+    "ubuntu_24_04_clang": ".github/workflows/ci.yml",
+    "macos_15_appleclang": ".github/workflows/ci.yml",
+    "windows_2022_msvc": ".github/workflows/integration-tests.yml",
+    "cpp20_modules": ".github/workflows/modules.yml",
+    "installed_headers_consumer": ".github/workflows/source-install.yml",
+    "four_codec_profiles_dcmtk_docker": ".github/workflows/dcmtk-validation.yml"
+  },
+  "unclaimed_optional_builds": [
+    "PACS_WITH_AWS_SDK=ON (disabled by default; live cloud peer blocked in V83)",
+    "PACS_WITH_AZURE_SDK=ON (disabled by default; live cloud peer blocked in V83)"
+  ],
+  "reviewer": "automated_m6_capture"
+}

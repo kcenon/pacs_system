@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "work_item": "W18",
+  "verification_id": "V64",
+  "issue_ref": "kcenon/pacs_system#1402",
+  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
+  "captured_at_utc": "2026-12-27T23:42:05Z",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W18 V64: activation, emergency stop cutoff with in-flight requests, and audit traceability",
+      "time_s": 0.132,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "invariants": {
+    "unauthorized_disclosures_during_activation_and_stop": 0,
+    "in_process_cutoff_budget_ms": 100.0,
+    "end_to_end_cutoff_budget_ms": 1000.0,
+    "interrupted_post_approval_attempt_traceable_as_not_sent": true,
+    "archival_ingestion_unaffected_while_stopped": true
+  },
+  "reviewer": "automated_m6_capture"
+}

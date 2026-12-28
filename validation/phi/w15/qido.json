@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "work_item": "W15",
+  "verification_id": "V53",
+  "issue_ref": "kcenon/pacs_system#1399",
+  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
+  "captured_at_utc": "2026-12-27T23:42:05Z",
+  "status": "blocked",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "blocking_dependencies": [
+    "kcenon/salus-lang#580",
+    "kcenon/salus-lang#581"
+  ],
+  "blocking_reason": "Direct QIDO-RS GET routes are closed (403 ROUTE_CLOSED, zero protected bytes) in PACS pilot B and C; W15 end-to-end Salus QIDO closure verification remains blocked on kcenon/salus-lang#580-#581.",
+  "pacs_direct_qido_pilot_closure": {
+    "status": "passed",
+    "http_status": 403,
+    "error_code": "ROUTE_CLOSED",
+    "protected_bytes": 0,
+    "future_enabled_qido_requires": "V69"
+  },
+  "reviewer": "pending_independent_review"
+}

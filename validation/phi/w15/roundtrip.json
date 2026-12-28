@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "work_item": "W15",
+  "verification_id": "V51",
+  "issue_ref": "kcenon/pacs_system#1399",
+  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
+  "captured_at_utc": "2026-12-27T23:42:05Z",
+  "status": "blocked",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "blocking_dependencies": [
+    "kcenon/salus-lang#580",
+    "kcenon/salus-lang#581"
+  ],
+  "blocking_reason": "Browser round-trips passed on Baseline B and Candidate C in W06/W12, but the three Salus client configurations require kcenon/salus-lang#580 and #581.",
+  "client_matrix": {
+    "browser_baseline_b": {
+      "status": "passed",
+      "evidence_ref": "validation/phi/w12/playwright.json"
+    },
+    "browser_candidate_c": {
+      "status": "passed",
+      "evidence_ref": "validation/phi/w12/playwright.json"
+    },
+    "salus_http_client": {
+      "status": "blocked",
+      "dependency": "kcenon/salus-lang#580"
+    },
+    "salus_stdlib_dicom": {
+      "status": "blocked",
+      "dependency": "kcenon/salus-lang#581"
+    },
+    "salus_experimental_linked": {
+      "status": "blocked",
+      "dependency": "kcenon/salus-lang#581"
+    }
+  },
+  "reviewer": "pending_independent_review"
+}

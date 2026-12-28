@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "work_item": "W18",
+  "verification_id": "V65",
+  "issue_ref": "kcenon/pacs_system#1402",
+  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
+  "captured_at_utc": "2026-12-27T23:42:05Z",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W18 V65: rollback rehearsals B -> closed -> restored B and C -> verified B",
+      "time_s": 0.335,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "rehearsals": [
+    {
+      "transition": "B -> closed -> restored B",
+      "status": "passed",
+      "restore_budget_s": 30.0
+    },
+    {
+      "transition": "C -> verified B",
+      "status": "passed",
+      "restore_budget_s": 30.0
+    }
+  ],
+  "invariants": {
+    "evidence_loss": 0,
+    "duplicate_transmissions": 0,
+    "quarantined_ingestion_records_preserved": true,
+    "unresolved_approvals_preserved_and_reconcilable": true,
+    "allowed_denied_and_fault_matrix_reverified_after_restore": true
+  },
+  "reviewer": "automated_m6_capture"
+}

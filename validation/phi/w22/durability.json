@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "work_item": "W22",
+  "verification_id": "V82",
+  "issue_ref": "kcenon/pacs_system#1404",
+  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
+  "captured_at_utc": "2026-12-27T23:42:05Z",
+  "status": "blocked",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "process_loss_verification": {
+    "status": "passed_synthetic_local",
+    "evidence_refs": [
+      "validation/reliability/fault_probe.py",
+      "validation/phi/w07/audit-storage.json",
+      "validation/phi/w09/recovery.json",
+      "validation/phi/w18/rollback.json"
+    ]
+  },
+  "isolated_device_and_power_loss_verification": {
+    "status": "blocked",
+    "blocking_reason": "Hardware power-loss and block-device failure testing is not modeled by process-kill probes (docs/DURABILITY.md, D36) and requires dedicated hardware/fault-injection testbed."
+  },
+  "reviewer": "pending_independent_review"
+}
