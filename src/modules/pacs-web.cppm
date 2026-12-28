@@ -37,6 +37,7 @@ module;
 #include <kcenon/pacs/web/rest_server.h>
 #include <kcenon/pacs/web/rest_config.h>
 #include <kcenon/pacs/web/rest_types.h>
+#include <kcenon/pacs/web/protected_patient_read.h>
 #include <kcenon/pacs/web/endpoints/dicomweb_endpoints.h>
 #endif // PACS_MODULES_WITH_WEB
 
@@ -53,6 +54,15 @@ export namespace kcenon::pacs::web {
 // REST server
 using kcenon::pacs::web::rest_server;
 using kcenon::pacs::web::rest_server_config;
+using kcenon::pacs::web::protected_read_implementation_profile;
+using kcenon::pacs::web::protected_patient_read_config;
+using kcenon::pacs::web::verified_request_context;
+using kcenon::pacs::web::patient_disclosure_policy;
+using kcenon::pacs::web::release_permit;
+using kcenon::pacs::web::restricted_release_writer;
+using kcenon::pacs::web::protected_transport_fault;
+using kcenon::pacs::web::protected_http_response;
+using kcenon::pacs::web::protected_patient_read_service;
 
 // REST types
 using kcenon::pacs::web::http_status;

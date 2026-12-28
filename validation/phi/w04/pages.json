@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "work_item": "W04",
+  "verification_id": "V09",
+  "issue_ref": "kcenon/pacs_system#1390",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "59112848c2b75e57e9cddf990b752ade3c6cd783",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "storage_tests",
+    "catch2_tag": "[phi][w04][v09]"
+  },
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "storage_tests.global",
+      "name": "W04 V09: 207 ordered patients expose 104 odd positions exactly once across limits 1, 20, 100",
+      "time_s": 0.017,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "total_seeded_patients": 207,
+    "visible_odd_patients": 104,
+    "page_sizes_verified": [
+      1,
+      20,
+      100
+    ],
+    "last_100_row_page_count": 4,
+    "empty_page_preserves_total": true,
+    "offset_101_limit_20_count": 3
+  },
+  "sensitive_marker_leaks": 0
+}

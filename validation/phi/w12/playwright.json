@@ -1,0 +1,304 @@
+{
+  "schema_version": 1,
+  "work_item": "W12",
+  "verification_id": "V40",
+  "issue_ref": "kcenon/pacs_system#1398",
+  "base_revision": "078d1512916e16d35b124bcb6a737b8126d0ad29",
+  "platform": "Darwin-arm64",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "expected_case_count": 20,
+  "executed_case_count": 20,
+  "executed_cases": [
+    {
+      "case_id": "w06_scoped_contracts.spec::V16 dashboard counts fetch zero patient or study rows across initial load and polls",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V16 dashboard counts fetch zero patient or study rows across initial load and polls",
+      "tags": [
+        "positive"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.246,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V16 dashboard denial and service failure never display unavailable counts as numeric zero",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V16 dashboard denial and service failure never display unavailable counts as numeric zero",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.682,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V16 and V17 unsupported legacy server stops at capabilities with zero patient requests or v1 fallback",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V16 and V17 unsupported legacy server stops at capabilities with zero patient requests or v1 fallback",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 0.2,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V17 differing list and detail permissions fetch separate reauthorized detail and omit unauthorized fields",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V17 differing list and detail permissions fetch separate reauthorized detail and omit unauthorized fields",
+      "tags": [
+        "positive"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 0.573,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V17 reauthorization on detail selection shows zero details after permission removal",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V17 reauthorization on detail selection shows zero details after permission removal",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 0.344,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w12_session_isolation.spec::V37 real traffic and DOM verify visible sets, prefix/Korean/ID search, pagination, and separate detail",
+      "file": "w12_session_isolation.spec.ts",
+      "name": "V37 real traffic and DOM verify visible sets, prefix/Korean/ID search, pagination, and separate detail",
+      "tags": [
+        "positive"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.608,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w12_session_isolation.spec::V38 manual logout, 401 revocation, expired token, and 403 refusal isolate session state",
+      "file": "w12_session_isolation.spec.ts",
+      "name": "V38 manual logout, 401 revocation, expired token, and 403 refusal isolate session state",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.358,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w12_session_isolation.spec::V38 account replacement discards delayed old 200 response and ignores delayed old 401",
+      "file": "w12_session_isolation.spec.ts",
+      "name": "V38 account replacement discards delayed old 200 response and ignores delayed old 401",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.405,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w12_session_isolation.spec::V39 history navigation, reload, multi-tab isolation, storage, HTTP vs app caches, and offline recovery",
+      "file": "w12_session_isolation.spec.ts",
+      "name": "V39 history navigation, reload, multi-tab isolation, storage, HTTP vs app caches, and offline recovery",
+      "tags": [
+        "positive"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 2.122,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w12_session_isolation.spec::V40 keyboard navigation, logical reading order, accessibility tree, and zero page errors",
+      "file": "w12_session_isolation.spec.ts",
+      "name": "V40 keyboard navigation, logical reading order, accessibility tree, and zero page errors",
+      "tags": [
+        "positive"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 0.211,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V16 dashboard counts fetch zero patient or study rows across initial load and polls",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V16 dashboard counts fetch zero patient or study rows across initial load and polls",
+      "tags": [
+        "positive"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.261,
+      "failures": [],
+      "profile": "candidate_c"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V16 dashboard denial and service failure never display unavailable counts as numeric zero",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V16 dashboard denial and service failure never display unavailable counts as numeric zero",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.684,
+      "failures": [],
+      "profile": "candidate_c"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V16 and V17 unsupported legacy server stops at capabilities with zero patient requests or v1 fallback",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V16 and V17 unsupported legacy server stops at capabilities with zero patient requests or v1 fallback",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 0.218,
+      "failures": [],
+      "profile": "candidate_c"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V17 differing list and detail permissions fetch separate reauthorized detail and omit unauthorized fields",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V17 differing list and detail permissions fetch separate reauthorized detail and omit unauthorized fields",
+      "tags": [
+        "positive"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 0.575,
+      "failures": [],
+      "profile": "candidate_c"
+    },
+    {
+      "case_id": "w06_scoped_contracts.spec::V17 reauthorization on detail selection shows zero details after permission removal",
+      "file": "w06_scoped_contracts.spec.ts",
+      "name": "V17 reauthorization on detail selection shows zero details after permission removal",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 0.348,
+      "failures": [],
+      "profile": "candidate_c"
+    },
+    {
+      "case_id": "w12_session_isolation.spec::V37 real traffic and DOM verify visible sets, prefix/Korean/ID search, pagination, and separate detail",
+      "file": "w12_session_isolation.spec.ts",
+      "name": "V37 real traffic and DOM verify visible sets, prefix/Korean/ID search, pagination, and separate detail",
+      "tags": [
+        "positive"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.644,
+      "failures": [],
+      "profile": "candidate_c"
+    },
+    {
+      "case_id": "w12_session_isolation.spec::V38 manual logout, 401 revocation, expired token, and 403 refusal isolate session state",
+      "file": "w12_session_isolation.spec.ts",
+      "name": "V38 manual logout, 401 revocation, expired token, and 403 refusal isolate session state",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.396,
+      "failures": [],
+      "profile": "candidate_c"
+    },
+    {
+      "case_id": "w12_session_isolation.spec::V38 account replacement discards delayed old 200 response and ignores delayed old 401",
+      "file": "w12_session_isolation.spec.ts",
+      "name": "V38 account replacement discards delayed old 200 response and ignores delayed old 401",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.418,
+      "failures": [],
+      "profile": "candidate_c"
+    },
+    {
+      "case_id": "w12_session_isolation.spec::V39 history navigation, reload, multi-tab isolation, storage, HTTP vs app caches, and offline recovery",
+      "file": "w12_session_isolation.spec.ts",
+      "name": "V39 history navigation, reload, multi-tab isolation, storage, HTTP vs app caches, and offline recovery",
+      "tags": [
+        "positive"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 2.107,
+      "failures": [],
+      "profile": "candidate_c"
+    },
+    {
+      "case_id": "w12_session_isolation.spec::V40 keyboard navigation, logical reading order, accessibility tree, and zero page errors",
+      "file": "w12_session_isolation.spec.ts",
+      "name": "V40 keyboard navigation, logical reading order, accessibility tree, and zero page errors",
+      "tags": [
+        "positive"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 0.227,
+      "failures": [],
+      "profile": "candidate_c"
+    }
+  ],
+  "summary": {
+    "playwright_version": "1.64.1",
+    "profiles_verified": [
+      "baseline_b",
+      "candidate_c"
+    ],
+    "baseline_b_stats": {
+      "executed": 10,
+      "unexpected": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "retries": 0,
+      "global_errors": 0
+    },
+    "candidate_c_stats": {
+      "executed": 10,
+      "unexpected": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "retries": 0,
+      "global_errors": 0
+    },
+    "zero_global_errors": true,
+    "zero_skips_retries_flaky": true,
+    "keyboard_navigation_verified": true,
+    "logical_reading_order_verified": true,
+    "accessibility_tree_aria_snapshot_verified": true,
+    "no_browser_route_interception_or_mocking": true
+  }
+}

@@ -4,9 +4,9 @@ import { expected, serverJson, signedIn, tokens } from './support';
 
 test('the dashboard shows the counts and health the server reports', { tag: '@positive' }, async ({ page, request }) => {
   const [patients, studies, status] = await Promise.all([
-    serverJson(request, '/api/v1/patients?limit=1'),
-    serverJson(request, '/api/v1/studies?limit=1'),
-    serverJson(request, '/api/v1/system/status'),
+    serverJson(request, '/api/v1/patients?limit=1', tokens.reader),
+    serverJson(request, '/api/v1/studies?limit=1', tokens.reader),
+    serverJson(request, '/api/v1/system/status', tokens.reader),
   ]);
   expect(patients.body.pagination.total).toBe(expected.patients.length);
   await signedIn(page, tokens.reader);
@@ -20,7 +20,7 @@ test('the dashboard shows the counts and health the server reports', { tag: '@po
 });
 
 test('associations show what the DICOM server counted', { tag: '@positive' }, async ({ page, request }) => {
-  const server = await serverJson(request, '/api/v1/associations/active');
+  const server = await serverJson(request, '/api/v1/associations/active', tokens.reader);
   expect(server.status).toBe(200);
   await signedIn(page, tokens.reader);
   await page.getByRole('link', { name: 'Associations' }).click();
@@ -70,7 +70,7 @@ test('the audit trail and settings are for administrators only', { tag: '@negati
 });
 
 test('settings show what the running server uses', { tag: '@positive' }, async ({ page, request }) => {
-  const server = await serverJson(request, '/api/v1/system/config');
+  const server = await serverJson(request, '/api/v1/system/config', tokens.admin);
   await signedIn(page, tokens.admin);
   await page.getByRole('link', { name: /Config/ }).click();
   await expect(page.getByText('Port').locator('..')).toContainText(String(server.body.port));

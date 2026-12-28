@@ -1,7 +1,16 @@
-import axios, { type AxiosError, type AxiosInstance } from 'axios';
+import axios, {
+  type AxiosError,
+  type AxiosInstance,
+  type AxiosResponse,
+  type InternalAxiosRequestConfig,
+} from 'axios';
 import type {
   ApiError,
   AssociationStatistics,
+  ProtectedCapabilities,
+  ScopedDashboardCounts,
+  ScopedPatient,
+  ScopedPatientQuery,
   WorklistItemInput,
   Job,
   JobListResponse,
@@ -39,9 +48,31 @@ import type {
   RecentStudiesResponse,
 } from '../types/api';
 
-import { clearAccessToken, getAccessToken } from '../lib/session';
+import {
+  endSession,
+  getAccessToken,
+  getSessionAbortSignal,
+  getSessionGeneration,
+  isProtectedPatientReadMode,
+  registerSessionResetHandler,
+} from '../lib/session';
 
 const API_BASE_URL = '/api/v1';
+const API_V2_BASE_URL = '/api/v2';
+const EXPECTED_CONTRACT_VERSION = '2.0';
+const BLOCKED_PATIENT_KEYS = ['pk', 'other_ids', 'ethnic_group', 'comments'] as const;
+
+interface GenerationTaggedConfig extends InternalAxiosRequestConfig {
+  __sessionGeneration?: number;
+}
+
+/** Raised when an in-flight request completes after sessionGeneration advanced. */
+export class StaleSessionResponseError extends Error {
+  constructor(message: string = 'Discarded response from superseded session generation') {
+    super(message);
+    this.name = 'StaleSessionResponseError';
+  }
+}
 
 /** A request that failed: status is undefined when no answer came back. */
 export class ApiRequestError extends Error {
@@ -61,8 +92,44 @@ function asRequestError(error: AxiosError<ApiError>): ApiRequestError {
   return new ApiRequestError(body?.message ?? error.message, error.response?.status, body?.code);
 }
 
+function readHeader(response: AxiosResponse, name: string): string | undefined {
+  const headers = response.headers as Record<string, unknown> | undefined;
+  if (!headers) {
+    return undefined;
+  }
+  const value = headers[name.toLowerCase()];
+  if (typeof value === 'string') {
+    return value.trim();
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item).trim()).join(', ');
+  }
+  return undefined;
+}
+
+function assertNoBlockedPatientKeys(record: unknown, contextLabel: string): void {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) {
+    throw new ApiRequestError(`Invalid ${contextLabel} payload shape`, 502, 'INVALID_PAYLOAD');
+  }
+  const obj = record as Record<string, unknown>;
+  for (const blocked of BLOCKED_PATIENT_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(obj, blocked)) {
+      throw new ApiRequestError(
+        `Blocked field "${blocked}" present in ${contextLabel} response`,
+        502,
+        'CONTRACT_VIOLATION'
+      );
+    }
+  }
+}
+
 class ApiClient {
   private client: AxiosInstance;
+  private v2Client: AxiosInstance;
+  private requestSeq = 0;
+  private capabilitiesByGen: { generation: number; promise: Promise<ProtectedCapabilities> } | null = null;
+  private currentSessionReleaseRefs = new Set<string>();
+  private priorSessionReleaseRefs = new Set<string>();
 
   constructor() {
     this.client = axios.create({
@@ -72,7 +139,38 @@ class ApiClient {
       },
     });
 
-    this.client.interceptors.request.use((config) => {
+    this.v2Client = axios.create({
+      baseURL: API_V2_BASE_URL,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+
+    this.attachSessionInterceptors(this.client);
+    this.attachSessionInterceptors(this.v2Client);
+
+    registerSessionResetHandler(() => {
+      this.capabilitiesByGen = null;
+      this.currentSessionReleaseRefs.forEach((ref) => {
+        if (this.priorSessionReleaseRefs.size >= 4096) {
+          const oldest = this.priorSessionReleaseRefs.values().next().value;
+          if (oldest !== undefined) {
+            this.priorSessionReleaseRefs.delete(oldest);
+          }
+        }
+        this.priorSessionReleaseRefs.add(ref);
+      });
+      this.currentSessionReleaseRefs.clear();
+    });
+  }
+
+  private attachSessionInterceptors(instance: AxiosInstance) {
+    instance.interceptors.request.use((rawConfig) => {
+      const config = rawConfig as GenerationTaggedConfig;
+      config.__sessionGeneration = getSessionGeneration();
+      if (!config.signal) {
+        config.signal = getSessionAbortSignal();
+      }
       const token = getAccessToken();
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
@@ -80,21 +178,284 @@ class ApiClient {
       return config;
     });
 
-    this.client.interceptors.response.use(
-      (response) => response,
+    instance.interceptors.response.use(
+      (response) => {
+        const tagged = response.config as GenerationTaggedConfig | undefined;
+        if (
+          tagged?.__sessionGeneration !== undefined &&
+          tagged.__sessionGeneration !== getSessionGeneration()
+        ) {
+          throw new StaleSessionResponseError();
+        }
+        return response;
+      },
       (error: AxiosError<ApiError>) => {
-        // The token expired or was never good: back to signing in. A 403 stays: the token is
-        // fine, and this page can say what it does not allow.
+        const tagged = error.config as GenerationTaggedConfig | undefined;
+        const reqGen = tagged?.__sessionGeneration;
+        const stale = reqGen !== undefined && reqGen !== getSessionGeneration();
+        const cancelled =
+          axios.isCancel(error) ||
+          error.code === 'ERR_CANCELED' ||
+          error.name === 'CanceledError' ||
+          error.name === 'AbortError';
+
+        if (stale || cancelled) {
+          throw new StaleSessionResponseError();
+        }
+
+        // The token expired, was revoked, or was never good: unified teardown returns to sign-in.
+        // A 403 keeps the session alive so the page clears only the affected data.
         if (error.response?.status === 401) {
-          clearAccessToken();
+          endSession(reqGen);
         }
         throw asRequestError(error);
       }
     );
   }
 
+  private nextRequestRef(prefix: string): string {
+    this.requestSeq += 1;
+    return `${prefix}-${getSessionGeneration()}-${this.requestSeq}`;
+  }
+
+  private verifyApprovedV2Response(
+    response: AxiosResponse,
+    expectedRequestRef: string,
+    contextLabel: string
+  ): void {
+    const version = readHeader(response, 'x-pacs-contract-version');
+    if (version !== EXPECTED_CONTRACT_VERSION) {
+      throw new ApiRequestError(
+        `Unexpected contract version on ${contextLabel}`,
+        502,
+        'INCOMPATIBLE_CONTRACT'
+      );
+    }
+
+    const cacheControl = (readHeader(response, 'cache-control') ?? '').toLowerCase();
+    if (!cacheControl.includes('no-store')) {
+      throw new ApiRequestError(
+        `Missing Cache-Control: no-store on ${contextLabel}`,
+        502,
+        'CONTRACT_VIOLATION'
+      );
+    }
+
+    const echoedRef = readHeader(response, 'x-pacs-request-ref');
+    if (!echoedRef || echoedRef !== expectedRequestRef) {
+      throw new ApiRequestError(
+        `Mismatched X-PACS-Request-Ref on ${contextLabel}`,
+        502,
+        'CONTRACT_VIOLATION'
+      );
+    }
+
+    const releaseRef = readHeader(response, 'x-pacs-release-ref');
+    if (!releaseRef || releaseRef.includes(',')) {
+      throw new ApiRequestError(
+        `Missing or duplicated X-PACS-Release-Ref on ${contextLabel}`,
+        502,
+        'CONTRACT_VIOLATION'
+      );
+    }
+    if (this.priorSessionReleaseRefs.has(releaseRef)) {
+      throw new ApiRequestError(
+        `Rejected prior-session X-PACS-Release-Ref on ${contextLabel}`,
+        502,
+        'CONTRACT_VIOLATION'
+      );
+    }
+    this.currentSessionReleaseRefs.add(releaseRef);
+  }
+
+  private validateCapabilitiesPayload(
+    response: AxiosResponse<ProtectedCapabilities>,
+    expectedRequestRef: string
+  ): ProtectedCapabilities {
+    const version = readHeader(response, 'x-pacs-contract-version');
+    const cacheControl = (readHeader(response, 'cache-control') ?? '').toLowerCase();
+    const echoedRef = readHeader(response, 'x-pacs-request-ref');
+    const data = response.data;
+    if (
+      version !== EXPECTED_CONTRACT_VERSION ||
+      !cacheControl.includes('no-store') ||
+      echoedRef !== expectedRequestRef ||
+      !data ||
+      data.contract_version !== EXPECTED_CONTRACT_VERSION ||
+      data.protected_patient_reads !== true ||
+      !Array.isArray(data.endpoints)
+    ) {
+      throw new ApiRequestError(
+        'Server does not support the required protected patient read contract (v2.0)',
+        502,
+        'INCOMPATIBLE_CONTRACT'
+      );
+    }
+    return data;
+  }
+
+  /**
+   * Mandatory /api/v2/capabilities pre-negotiation before transmitting any
+   * protected counts, list filters, or patient detail request (T064).
+   * Never falls back to /api/v1/patients*.
+   */
+  async negotiateProtectedCapabilities(requiredEndpoint?: string): Promise<ProtectedCapabilities> {
+    const generation = getSessionGeneration();
+    if (!this.capabilitiesByGen || this.capabilitiesByGen.generation !== generation) {
+      const requestRef = this.nextRequestRef('req-cap');
+      const promise = this.v2Client
+        .get<ProtectedCapabilities>('/capabilities', {
+          headers: { 'X-PACS-Request-Ref': requestRef },
+        })
+        .then((response) => this.validateCapabilitiesPayload(response, requestRef))
+        .catch((error: unknown) => {
+          if (this.capabilitiesByGen?.generation === generation) {
+            this.capabilitiesByGen = null;
+          }
+          if (error instanceof StaleSessionResponseError) {
+            throw error;
+          }
+          if (error instanceof ApiRequestError) {
+            if (error.status === 404 || error.status === 405 || error.status === 501) {
+              throw new ApiRequestError(
+                'Protected patient read contract v2.0 is not supported by this server',
+                error.status,
+                'INCOMPATIBLE_CONTRACT'
+              );
+            }
+            throw error;
+          }
+          throw error;
+        });
+      this.capabilitiesByGen = { generation, promise };
+    }
+
+    const caps = await this.capabilitiesByGen.promise;
+    if (requiredEndpoint && !caps.endpoints.includes(requiredEndpoint)) {
+      throw new ApiRequestError(
+        `Server capabilities omit required endpoint ${requiredEndpoint}`,
+        502,
+        'INCOMPATIBLE_CONTRACT'
+      );
+    }
+    return caps;
+  }
+
+  /** Scoped /api/v2/dashboard/counts: fetches zero patient or study rows. */
+  async getProtectedDashboardCounts(): Promise<ScopedDashboardCounts> {
+    await this.negotiateProtectedCapabilities('/api/v2/dashboard/counts');
+    const requestRef = this.nextRequestRef('req-cnt');
+    const response = await this.v2Client.get<Record<string, unknown>>('/dashboard/counts', {
+      headers: { 'X-PACS-Request-Ref': requestRef },
+    });
+    this.verifyApprovedV2Response(response, requestRef, 'dashboard counts');
+    const data = response.data;
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      Array.isArray(data) ||
+      typeof data.total_patients !== 'number' ||
+      !Number.isFinite(data.total_patients) ||
+      typeof data.total_studies !== 'number' ||
+      !Number.isFinite(data.total_studies) ||
+      Object.prototype.hasOwnProperty.call(data, 'data') ||
+      Object.prototype.hasOwnProperty.call(data, 'rows')
+    ) {
+      throw new ApiRequestError('Invalid dashboard counts response', 502, 'CONTRACT_VIOLATION');
+    }
+    return {
+      total_patients: data.total_patients,
+      total_studies: data.total_studies,
+    };
+  }
+
+  /** Scoped /api/v2/patients list after mandatory capability pre-negotiation. */
+  async getProtectedPatients(
+    query?: ScopedPatientQuery
+  ): Promise<PaginatedResponse<ScopedPatient>> {
+    await this.negotiateProtectedCapabilities('/api/v2/patients');
+    const requestRef = this.nextRequestRef('req-list');
+    const params: Record<string, string | number> = {};
+    if (query) {
+      for (const [key, value] of Object.entries(query)) {
+        if (value !== undefined && value !== '') {
+          params[key] = value as string | number;
+        }
+      }
+    }
+    const response = await this.v2Client.get<PaginatedResponse<ScopedPatient>>('/patients', {
+      params,
+      headers: { 'X-PACS-Request-Ref': requestRef },
+    });
+    this.verifyApprovedV2Response(response, requestRef, 'patient list');
+    const payload = response.data;
+    if (
+      !payload ||
+      !Array.isArray(payload.data) ||
+      typeof payload.pagination?.total !== 'number' ||
+      typeof payload.pagination?.count !== 'number'
+    ) {
+      throw new ApiRequestError('Invalid patient list response', 502, 'CONTRACT_VIOLATION');
+    }
+    for (const row of payload.data) {
+      assertNoBlockedPatientKeys(row, 'patient list row');
+      if (typeof row.patient_ref !== 'string' || row.patient_ref.length === 0) {
+        throw new ApiRequestError('Missing session-bound patient_ref in row', 502, 'CONTRACT_VIOLATION');
+      }
+    }
+    return payload;
+  }
+
+  /** Separate /api/v2/patients/{patient_ref} detail fetch with strict field validation. */
+  async getProtectedPatientDetail(patientRef: string): Promise<ScopedPatient> {
+    await this.negotiateProtectedCapabilities('/api/v2/patients/{patient_ref}');
+    const requestRef = this.nextRequestRef('req-det');
+    const response = await this.v2Client.get<ScopedPatient>(
+      `/patients/${encodeURIComponent(patientRef)}`,
+      {
+        headers: { 'X-PACS-Request-Ref': requestRef },
+      }
+    );
+    this.verifyApprovedV2Response(response, requestRef, 'patient detail');
+    assertNoBlockedPatientKeys(response.data, 'patient detail');
+    if (typeof response.data.patient_ref !== 'string' || response.data.patient_ref.length === 0) {
+      throw new ApiRequestError('Missing session-bound patient_ref in detail', 502, 'CONTRACT_VIOLATION');
+    }
+    return response.data;
+  }
+
   /** Asks the server about a token before keeping it, so a bad one never becomes a session. */
   async checkAccessToken(token: string) {
+    if (isProtectedPatientReadMode()) {
+      const requestRef = this.nextRequestRef('req-auth');
+      try {
+        const response = await axios.get<ProtectedCapabilities>(
+          `${API_V2_BASE_URL}/capabilities`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'X-PACS-Request-Ref': requestRef,
+            },
+          }
+        );
+        this.validateCapabilitiesPayload(response, requestRef);
+        return;
+      } catch (error) {
+        if (error instanceof ApiRequestError) {
+          throw error;
+        }
+        const reqError = asRequestError(error as AxiosError<ApiError>);
+        if (reqError.status === 404 || reqError.status === 405 || reqError.status === 501) {
+          throw new ApiRequestError(
+            'Protected patient read contract v2.0 is not supported by this server',
+            reqError.status,
+            'INCOMPATIBLE_CONTRACT'
+          );
+        }
+        throw reqError;
+      }
+    }
+
     try {
       await axios.get(`${API_BASE_URL}/system/status`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -224,19 +585,38 @@ class ApiClient {
     return response.data;
   }
 
-  // Dashboard aggregated stats
-  async getDashboardStats() {
-    // Fetch multiple endpoints in parallel and aggregate
-    const [associations, patients, studies] = await Promise.all([
-      this.getAssociations(),
+  // Legacy dashboard counts kept separate from associations; never fabricates 0 when missing.
+  async getLegacyDashboardCounts(): Promise<ScopedDashboardCounts> {
+    const [patients, studies] = await Promise.all([
       this.getPatients({ limit: 1 }),
       this.getStudies({ limit: 1 }),
     ]);
 
+    const totalPatients = patients?.pagination?.total;
+    const totalStudies = studies?.pagination?.total;
+    if (typeof totalPatients !== 'number' || typeof totalStudies !== 'number') {
+      throw new ApiRequestError('Dashboard counts unavailable from server response', 502, 'INVALID_PAYLOAD');
+    }
+
+    return {
+      total_patients: totalPatients,
+      total_studies: totalStudies,
+    };
+  }
+
+  // Dashboard aggregated stats (legacy helper retained for API compatibility)
+  async getDashboardStats() {
+    const [associations, counts] = await Promise.all([
+      this.getAssociations(),
+      isProtectedPatientReadMode()
+        ? this.getProtectedDashboardCounts()
+        : this.getLegacyDashboardCounts(),
+    ]);
+
     return {
       active_associations: associations.active_count,
-      total_patients: patients.pagination?.total ?? 0,
-      total_studies: studies.pagination?.total ?? 0,
+      total_patients: counts.total_patients,
+      total_studies: counts.total_studies,
     };
   }
 

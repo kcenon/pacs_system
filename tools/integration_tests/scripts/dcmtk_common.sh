@@ -447,21 +447,50 @@ cleanup_dcmtk_temp_dir() {
 # Usage: find_available_port [start_port]
 # Outputs: Available port number
 find_available_port() {
-    # A closed listener can leave TIME_WAIT sockets, and a process can bind
-    # before listening. DCMTK cannot necessarily reuse either port. Test a
-    # wildcard bind without SO_REUSEADDR rather than only probing connections.
+    # A closed listener can leave TIME_WAIT sockets, a process can bind
+    # before listening, or an IPV6_V6ONLY listener can hold ::/::1 while
+    # IPv4 0.0.0.0 still binds. Test wildcard binds on both families without
+    # SO_REUSEADDR rather than only probing connections.
     # This is discovery, not reservation: start_server still checks actual startup.
-    python3 - "${1:-41200}" <<'PY'
+    python3 - "${1:-21200}" <<'PY'
+import errno
 import socket
 import sys
 
-start = int(sys.argv[1])
-for port in range(start, min(start + 101, 65536)):
+
+def can_bind_v4(port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         try:
             sock.bind(('0.0.0.0', port))
+            return True
         except OSError:
-            continue
+            return False
+
+
+def can_bind_v6(port: int) -> bool:
+    if not socket.has_ipv6:
+        return True
+    try:
+        sock = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+    except OSError as exc:
+        if exc.errno in (errno.EAFNOSUPPORT, errno.EPROTONOSUPPORT):
+            return True
+        return False
+    with sock:
+        try:
+            if hasattr(socket, 'IPV6_V6ONLY'):
+                sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+            sock.bind(('::', port))
+            return True
+        except OSError as exc:
+            if exc.errno in (errno.EAFNOSUPPORT, errno.EPROTONOSUPPORT, errno.EADDRNOTAVAIL):
+                return True
+            return False
+
+
+start = int(sys.argv[1])
+for port in range(start, min(start + 101, 65536)):
+    if can_bind_v4(port) and can_bind_v6(port):
         print(port)
         break
 else:

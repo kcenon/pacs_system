@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "work_item": "W10",
+  "verification_id": "V33",
+  "issue_ref": "kcenon/pacs_system#1396",
+  "base_revision": "3b566471d33b11c7a1394c2fb7d197bff9ec3161",
+  "platform": "Darwin-arm64",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W10 V33: ordinary handlers cannot reach raw records, DB, unguarded writers, or another request's permit while authorized writer succeeds",
+      "time_s": 0.008,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "endpoint_source": "src/web/endpoints/protected_patient_endpoints.cpp",
+    "forbidden_dependencies_checked": [
+      "patient_record.h",
+      "patient_record",
+      "index_database.h",
+      "index_database",
+      "rest_server_context",
+      "phi_patient_model.h"
+    ],
+    "forbidden_dependency_hits": 0,
+    "ordinary_handler_blocked_from_raw_patient_record": true,
+    "ordinary_handler_blocked_from_index_database": true,
+    "ordinary_handler_blocked_from_unguarded_writer": true,
+    "foreign_session_permit_rejected": true,
+    "foreign_subject_permit_rejected": true,
+    "wrong_operation_permit_rejected": true,
+    "authorized_candidate_c_writer_succeeded": true,
+    "policy_omitted_patient_name_never_disclosed": true
+  }
+}

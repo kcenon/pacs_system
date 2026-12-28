@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "work_item": "W12",
+  "verification_id": "V38",
+  "issue_ref": "kcenon/pacs_system#1398",
+  "base_revision": "078d1512916e16d35b124bcb6a737b8126d0ad29",
+  "platform": "Darwin-arm64",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "expected_case_count": 4,
+  "executed_case_count": 4,
+  "executed_cases": [
+    {
+      "case_id": "w12_session_isolation.spec::V38 manual logout, 401 revocation, expired token, and 403 refusal isolate session state",
+      "file": "w12_session_isolation.spec.ts",
+      "name": "V38 manual logout, 401 revocation, expired token, and 403 refusal isolate session state",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.358,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w12_session_isolation.spec::V38 account replacement discards delayed old 200 response and ignores delayed old 401",
+      "file": "w12_session_isolation.spec.ts",
+      "name": "V38 account replacement discards delayed old 200 response and ignores delayed old 401",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.405,
+      "failures": [],
+      "profile": "baseline_b"
+    },
+    {
+      "case_id": "w12_session_isolation.spec::V38 manual logout, 401 revocation, expired token, and 403 refusal isolate session state",
+      "file": "w12_session_isolation.spec.ts",
+      "name": "V38 manual logout, 401 revocation, expired token, and 403 refusal isolate session state",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.396,
+      "failures": [],
+      "profile": "candidate_c"
+    },
+    {
+      "case_id": "w12_session_isolation.spec::V38 account replacement discards delayed old 200 response and ignores delayed old 401",
+      "file": "w12_session_isolation.spec.ts",
+      "name": "V38 account replacement discards delayed old 200 response and ignores delayed old 401",
+      "tags": [
+        "negative"
+      ],
+      "status": "passed",
+      "retries": 0,
+      "time_s": 1.418,
+      "failures": [],
+      "profile": "candidate_c"
+    }
+  ],
+  "summary": {
+    "profiles_verified": [
+      "baseline_b",
+      "candidate_c"
+    ],
+    "manual_logout_clears_token_cache_selection_and_search": true,
+    "revocation_and_expiry_401_unified_with_logout": true,
+    "forbidden_403_removes_affected_data_and_preserves_session": true,
+    "delayed_old_200_response_discarded_after_account_replacement": true,
+    "delayed_old_401_ignored_and_new_session_survives": true,
+    "leaked_prior_user_rows": 0
+  }
+}

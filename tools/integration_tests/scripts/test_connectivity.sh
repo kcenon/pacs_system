@@ -6,7 +6,7 @@ source "${SCRIPT_DIR}/binary_common.sh"
 init_suite connectivity "${1:-}" || exit 2
 check_cli_contract echo_scp 1 '<port> <ae_title>' || exit 2
 check_cli_contract echo_scu 0 '[options] <peer> <port>' '-aec' '-aet' || exit 2
-PORT=$(find_available_port 41200) || exit 2
+PORT=$(find_available_port 21200) || exit 2
 AE=TEST_SCP
 start_server echo-scp localhost "${PORT}" "${BINARY_DIR}/echo_scp" "${PORT}" "${AE}" || exit 1
 
@@ -20,7 +20,7 @@ multiple_echoes() {
 }
 connection_failure() {
     local unused
-    unused=$(find_available_port 41900) || return 1
+    unused=$(find_available_port 21900) || return 1
     expect_exit 1 10 "${BINARY_DIR}/echo_scu" -to 3 -aec FAKE_SCP localhost "${unused}" &&
         grep -Eiq 'connect|refused' "${LAST_COMMAND_LOG}"
 }

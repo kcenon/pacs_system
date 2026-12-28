@@ -18,12 +18,22 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ApiErrorNotice } from '@/components/ui/api-error';
 import { apiClient } from '@/api/client';
+import {
+  getFastPollIntervalMs,
+  getSlowPollIntervalMs,
+  isProtectedPatientReadMode,
+  useAccessToken,
+  useSessionGeneration,
+} from '@/lib/session';
 import { formatDateTime, formatBytes } from '@/lib/utils';
-import type { SystemStatus, SystemMetrics, DashboardStats, AuditRecord, PaginatedResponse } from '@/types/api';
-
-// Polling intervals (in ms)
-const FAST_POLL_INTERVAL = 10000;  // 10 seconds for real-time data
-const SLOW_POLL_INTERVAL = 30000; // 30 seconds for less frequent data
+import type {
+  SystemStatus,
+  SystemMetrics,
+  AssociationStatistics,
+  ScopedDashboardCounts,
+  AuditRecord,
+  PaginatedResponse,
+} from '@/types/api';
 
 function StatusBadge({ status }: { status: string }) {
   const variants: Record<string, 'success' | 'warning' | 'destructive' | 'secondary'> = {
@@ -55,6 +65,7 @@ function StatCard({
   icon: Icon,
   loading,
   trend,
+  valueTestId,
 }: {
   title: string;
   value: string | number;
@@ -62,6 +73,7 @@ function StatCard({
   icon: React.ComponentType<{ className?: string }>;
   loading?: boolean;
   trend?: { value: number; direction: 'up' | 'down' | 'neutral' };
+  valueTestId?: string;
 }) {
   return (
     <Card>
@@ -74,13 +86,24 @@ function StatCard({
           <div className="h-8 w-20 animate-pulse rounded bg-muted" />
         ) : (
           <>
-            <div className="text-2xl font-bold">{value}</div>
+            <div className="text-2xl font-bold" data-testid={valueTestId}>
+              {value}
+            </div>
             {description && (
               <p className="text-xs text-muted-foreground">{description}</p>
             )}
             {trend && (
-              <p className={`text-xs ${trend.direction === 'up' ? 'text-green-600' : trend.direction === 'down' ? 'text-red-600' : 'text-muted-foreground'}`}>
-                {trend.direction === 'up' ? '↑' : trend.direction === 'down' ? '↓' : '→'} {trend.value}%
+              <p
+                className={`text-xs ${
+                  trend.direction === 'up'
+                    ? 'text-green-600'
+                    : trend.direction === 'down'
+                      ? 'text-red-600'
+                      : 'text-muted-foreground'
+                }`}
+              >
+                {trend.direction === 'up' ? '↑' : trend.direction === 'down' ? '↓' : '→'}{' '}
+                {trend.value}%
               </p>
             )}
           </>
@@ -136,14 +159,16 @@ function ActivityFeed({ activities, loading }: { activities: AuditRecord[]; load
     if (eventType.includes('STORE')) return <HardDrive className="h-4 w-4 text-blue-500" />;
     if (eventType.includes('QUERY')) return <Database className="h-4 w-4 text-green-500" />;
     if (eventType.includes('RETRIEVE')) return <Activity className="h-4 w-4 text-purple-500" />;
-    if (eventType.includes('LOGIN') || eventType.includes('AUTH')) return <Users className="h-4 w-4 text-orange-500" />;
+    if (eventType.includes('LOGIN') || eventType.includes('AUTH'))
+      return <Users className="h-4 w-4 text-orange-500" />;
     return <Zap className="h-4 w-4 text-gray-500" />;
   };
 
   const getOutcomeBadge = (outcome: string) => {
     const lower = outcome.toLowerCase();
     if (lower === 'success' || lower === 'ok') return <Badge variant="success">Success</Badge>;
-    if (lower === 'failure' || lower === 'error') return <Badge variant="destructive">Failed</Badge>;
+    if (lower === 'failure' || lower === 'error')
+      return <Badge variant="destructive">Failed</Badge>;
     return <Badge variant="secondary">{outcome}</Badge>;
   };
 
@@ -200,6 +225,13 @@ function ActivityFeed({ activities, loading }: { activities: AuditRecord[]; load
 }
 
 export function DashboardPage() {
+  const token = useAccessToken();
+  const sessionGeneration = useSessionGeneration();
+  const protectedMode = isProtectedPatientReadMode();
+  const fastPollInterval = getFastPollIntervalMs();
+  const slowPollInterval = getSlowPollIntervalMs();
+  const isSignedIn = Boolean(token);
+
   // System status query
   const {
     data: status,
@@ -207,45 +239,72 @@ export function DashboardPage() {
     error: statusError,
     refetch: refetchStatus,
   } = useQuery<SystemStatus>({
-    queryKey: ['system-status'],
+    queryKey: ['system-status', sessionGeneration],
     queryFn: () => apiClient.getSystemStatus(),
-    refetchInterval: SLOW_POLL_INTERVAL,
+    enabled: isSignedIn,
+    refetchInterval: isSignedIn ? slowPollInterval : false,
   });
 
   // System metrics query
   const { data: metrics } = useQuery<SystemMetrics>({
-    queryKey: ['system-metrics'],
+    queryKey: ['system-metrics', sessionGeneration],
     queryFn: () => apiClient.getSystemMetrics(),
-    refetchInterval: SLOW_POLL_INTERVAL,
+    enabled: isSignedIn,
+    refetchInterval: isSignedIn ? slowPollInterval : false,
   });
 
-  // Dashboard stats query (aggregates associations, patients, studies)
+  // Associations query kept strictly separate from patient/study counts
   const {
-    data: stats,
-    isLoading: statsLoading,
-    error: statsError,
-    refetch: refetchStats,
-    isRefetching: isStatsRefetching,
-  } = useQuery<DashboardStats>({
-    queryKey: ['dashboard-stats'],
-    queryFn: () => apiClient.getDashboardStats(),
-    refetchInterval: FAST_POLL_INTERVAL,
+    data: associations,
+    isLoading: associationsLoading,
+    error: associationsError,
+    refetch: refetchAssociations,
+    isRefetching: isAssociationsRefetching,
+  } = useQuery<AssociationStatistics>({
+    queryKey: ['dashboard-associations', sessionGeneration],
+    queryFn: () => apiClient.getAssociations(),
+    enabled: isSignedIn,
+    refetchInterval: isSignedIn ? fastPollInterval : false,
   });
 
-  // Recent activity query
-  const { data: recentActivity, isLoading: activityLoading, error: activityError } = useQuery<PaginatedResponse<AuditRecord>>({
-    queryKey: ['recent-activity'],
+  // Scoped dashboard counts query (in protected mode: /api/v2/dashboard/counts, zero rows)
+  const {
+    data: counts,
+    isLoading: countsLoading,
+    error: countsError,
+    refetch: refetchCounts,
+    isRefetching: isCountsRefetching,
+  } = useQuery<ScopedDashboardCounts>({
+    queryKey: ['dashboard-counts', sessionGeneration, protectedMode],
+    queryFn: () =>
+      protectedMode
+        ? apiClient.getProtectedDashboardCounts()
+        : apiClient.getLegacyDashboardCounts(),
+    enabled: isSignedIn,
+    refetchInterval: isSignedIn ? fastPollInterval : false,
+  });
+
+  // Recent activity query kept strictly separate from dashboard counts
+  const {
+    data: recentActivity,
+    isLoading: activityLoading,
+    error: activityError,
+  } = useQuery<PaginatedResponse<AuditRecord>>({
+    queryKey: ['recent-activity', sessionGeneration],
     queryFn: () => apiClient.getRecentActivity(10),
-    refetchInterval: FAST_POLL_INTERVAL,
+    enabled: isSignedIn,
+    refetchInterval: isSignedIn ? fastPollInterval : false,
   });
 
   const handleRefresh = () => {
-    refetchStatus();
-    refetchStats();
+    void refetchStatus();
+    void refetchAssociations();
+    void refetchCounts();
   };
 
   // Only what the server reported: a page that assumes health hides the failure it exists to show.
-  const componentHealth: Record<string, { status: 'healthy' | 'unhealthy'; latency_ms?: number }> = {};
+  const componentHealth: Record<string, { status: 'healthy' | 'unhealthy'; latency_ms?: number }> =
+    {};
   if (status?.database) {
     componentHealth.database = {
       status: status.database.connected ? 'healthy' : 'unhealthy',
@@ -258,6 +317,14 @@ export function DashboardPage() {
     };
   }
 
+  // Unavailable counts MUST NEVER appear as numeric 0.
+  const countsAvailable = !countsError && counts !== undefined;
+  const totalPatientsDisplay = countsAvailable ? counts.total_patients.toLocaleString() : 'Unavailable';
+  const totalStudiesDisplay = countsAvailable ? counts.total_studies.toLocaleString() : 'Unavailable';
+  const activeAssociationsDisplay =
+    !associationsError && associations !== undefined ? associations.active_count : 'Unavailable';
+  const isRefreshing = isCountsRefetching || isAssociationsRefetching;
+
   return (
     <div className="space-y-6">
       {/* Header with Refresh Button */}
@@ -268,12 +335,8 @@ export function DashboardPage() {
             Overview of your PACS system status and metrics
           </p>
         </div>
-        <Button
-          variant="outline"
-          onClick={handleRefresh}
-          disabled={isStatsRefetching}
-        >
-          <RefreshCw className={`mr-2 h-4 w-4 ${isStatsRefetching ? 'animate-spin' : ''}`} />
+        <Button variant="outline" onClick={handleRefresh} disabled={isRefreshing}>
+          <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
           Refresh
         </Button>
       </div>
@@ -294,15 +357,19 @@ export function DashboardPage() {
           <CardDescription>
             {statusError
               ? statusError.message
-              : status?.message || (statusLoading ? 'Checking system status...' : 'No message from the server')}
+              : status?.message ||
+                (statusLoading ? 'Checking system status...' : 'No message from the server')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-            <span>Version: <strong>{status?.version || '-'}</strong></span>
+            <span>
+              Version: <strong>{status?.version || '-'}</strong>
+            </span>
             {metrics?.uptime_seconds && (
               <span>
-                Uptime: <strong>
+                Uptime:{' '}
+                <strong>
                   {Math.floor(metrics.uptime_seconds / 86400)}d{' '}
                   {Math.floor((metrics.uptime_seconds % 86400) / 3600)}h{' '}
                   {Math.floor((metrics.uptime_seconds % 3600) / 60)}m
@@ -310,41 +377,49 @@ export function DashboardPage() {
               </span>
             )}
             {!!metrics?.requests_total && (
-              <span>Total Requests: <strong>{metrics.requests_total.toLocaleString()}</strong></span>
+              <span>
+                Total Requests: <strong>{metrics.requests_total.toLocaleString()}</strong>
+              </span>
             )}
           </div>
         </CardContent>
       </Card>
 
-      {statsError && <ApiErrorNotice error={statsError} what="the counts" />}
+      {countsError && <ApiErrorNotice error={countsError} what="the counts" />}
+      {associationsError && <ApiErrorNotice error={associationsError} what="associations" />}
 
       {/* Quick Stats Grid */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Active Associations"
-          value={stats?.active_associations ?? '-'}
+          value={activeAssociationsDisplay}
           description="Current DICOM connections"
           icon={Activity}
-          loading={statsLoading}
+          loading={associationsLoading}
+          valueTestId="stat-active-associations"
         />
         <StatCard
           title="Total Patients"
-          value={stats?.total_patients?.toLocaleString() ?? '-'}
-          description="In database"
+          value={totalPatientsDisplay}
+          description={countsAvailable ? 'Authorized in database' : 'Count unavailable'}
           icon={Users}
-          loading={statsLoading}
+          loading={countsLoading}
+          valueTestId="stat-total-patients"
         />
         <StatCard
           title="Total Studies"
-          value={stats?.total_studies?.toLocaleString() ?? '-'}
-          description="Stored in system"
+          value={totalStudiesDisplay}
+          description={countsAvailable ? 'Authorized in system' : 'Count unavailable'}
           icon={Database}
-          loading={statsLoading}
+          loading={countsLoading}
+          valueTestId="stat-total-studies"
         />
         <StatCard
           title="Storage Used"
           value={status?.storage ? formatBytes(status.storage.used_bytes) : '-'}
-          description={status?.storage ? `of ${formatBytes(status.storage.total_bytes)}` : 'Not reported'}
+          description={
+            status?.storage ? `of ${formatBytes(status.storage.total_bytes)}` : 'Not reported'
+          }
           icon={HardDrive}
           loading={statusLoading}
         />
@@ -364,8 +439,8 @@ export function DashboardPage() {
                 <HealthIndicator
                   key={name}
                   name={name}
-                  status={(health as { status: 'healthy' | 'degraded' | 'unhealthy' | 'unknown' }).status}
-                  latency={(health as { latency_ms?: number }).latency_ms}
+                  status={health.status}
+                  latency={health.latency_ms}
                 />
               ))}
               {Object.keys(componentHealth).length === 0 && (
@@ -376,7 +451,6 @@ export function DashboardPage() {
             </div>
           </CardContent>
         </Card>
-
       </div>
 
       {/* Recent Activity */}
@@ -397,8 +471,8 @@ export function DashboardPage() {
       {/* Footer Info */}
       <div className="text-center text-xs text-muted-foreground">
         <p>
-          Dashboard auto-refreshes every {FAST_POLL_INTERVAL / 1000} seconds •{' '}
-          Last updated: {new Date().toLocaleTimeString()}
+          Dashboard auto-refreshes every {Math.round(fastPollInterval / 1000)} seconds • Last
+          updated: {new Date().toLocaleTimeString()}
         </p>
       </div>
     </div>

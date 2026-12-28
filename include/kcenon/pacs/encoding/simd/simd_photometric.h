@@ -263,7 +263,7 @@ inline void rgb_to_ycbcr_8bit_avx2(const uint8_t* src, uint8_t* dst,
     for (; i < simd_count; i += 8) {
         // Load 24 bytes (8 RGB pixels)
         // Note: We need to handle the scattered RGB data
-        alignas(32) int16_t r[8], g[8], b[8];
+        alignas(32) int16_t r[16]{}, g[16]{}, b[16]{};
         for (int j = 0; j < 8; ++j) {
             r[j] = src[(i + j) * 3];
             g[j] = src[(i + j) * 3 + 1];
@@ -301,7 +301,7 @@ inline void rgb_to_ycbcr_8bit_avx2(const uint8_t* src, uint8_t* dst,
         cr = _mm256_add_epi16(cr, offset_128);
 
         // Store results
-        alignas(32) int16_t y_out[8], cb_out[8], cr_out[8];
+        alignas(32) int16_t y_out[16], cb_out[16], cr_out[16];
         _mm256_store_si256(reinterpret_cast<__m256i*>(y_out), y);
         _mm256_store_si256(reinterpret_cast<__m256i*>(cb_out), cb);
         _mm256_store_si256(reinterpret_cast<__m256i*>(cr_out), cr);
@@ -343,7 +343,7 @@ inline void ycbcr_to_rgb_8bit_avx2(const uint8_t* src, uint8_t* dst,
     size_t i = 0;
     for (; i < simd_count; i += 8) {
         // Load YCbCr values
-        alignas(32) int16_t y[8], cb[8], cr[8];
+        alignas(32) int16_t y[16]{}, cb[16]{}, cr[16]{};
         for (int j = 0; j < 8; ++j) {
             y[j] = src[(i + j) * 3];
             cb[j] = src[(i + j) * 3 + 1] - 128;
@@ -384,7 +384,7 @@ inline void ycbcr_to_rgb_8bit_avx2(const uint8_t* src, uint8_t* dst,
         b = _mm256_max_epi16(_mm256_min_epi16(b, max_255), zero);
 
         // Store results
-        alignas(32) int16_t r_out[8], g_out[8], b_out[8];
+        alignas(32) int16_t r_out[16], g_out[16], b_out[16];
         _mm256_store_si256(reinterpret_cast<__m256i*>(r_out), r);
         _mm256_store_si256(reinterpret_cast<__m256i*>(g_out), g);
         _mm256_store_si256(reinterpret_cast<__m256i*>(b_out), b);

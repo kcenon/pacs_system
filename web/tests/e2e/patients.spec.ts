@@ -12,7 +12,7 @@ test('lists every stored patient with the values that were stored', { tag: '@pos
     await expect(row).toContainText(shownDate(declared.birth_date));
     await expect(row).toContainText(declared.sex);
   }
-  const server = await serverJson(request, '/api/v1/patients?limit=100');
+  const server = await serverJson(request, '/api/v1/patients?limit=100', tokens.reader);
   expect(server.body.pagination.total).toBe(expected.patients.length);
   await expect(page.getByText(`Total: ${expected.patients.length} patients`)).toBeVisible();
 });
@@ -67,7 +67,7 @@ test('walks from a patient to studies, series and instances', { tag: '@positive'
   await expect(instances).toHaveCount(series.sop_instance_uids.length);
   await instances.first().click();
   await expect(page.getByText(series.sop_instance_uids[0]).first()).toBeVisible();
-  const server = await serverJson(request, `/api/v1/series/${series.series_uid}/instances`);
+  const server = await serverJson(request, `/api/v1/series/${series.series_uid}/instances`, tokens.reader);
   expect(server.body.data.map((row: { sop_instance_uid: string }) => row.sop_instance_uid).sort())
     .toEqual([...series.sop_instance_uids].sort());
 });

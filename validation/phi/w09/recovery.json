@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "work_item": "W09",
+  "verification_id": "V27",
+  "issue_ref": "kcenon/pacs_system#1395",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "6721356214aac637801fab113d2845a4892e4090",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "web_tests",
+    "catch2_tag": "[phi][w09][v27]"
+  },
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W09 V27: interrupts distinguish not_sent, partial, sent, and unknown and HTTP 200 alone cannot prove delivery",
+      "time_s": 0.08,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "interruption_points_tested": [
+      "before_approval",
+      "after_approval_before_first_byte",
+      "after_first_bytes_t056_partial",
+      "connection_lost_before_final_record_t057_unknown",
+      "before_outcome_persistence_recovered_unknown",
+      "complete_transfer_sent"
+    ],
+    "delivery_states_distinguished": [
+      "not_sent",
+      "partial",
+      "sent",
+      "unknown"
+    ],
+    "http_200_alone_establishes_delivery": false,
+    "missing_outcome_recovered_to_unknown": true
+  },
+  "sensitive_marker_leaks": 0
+}

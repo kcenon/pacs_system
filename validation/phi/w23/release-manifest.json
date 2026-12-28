@@ -1,0 +1,268 @@
+{
+  "schema_version": 1,
+  "work_item": "W23",
+  "verification_id": "V85",
+  "issue_ref": "kcenon/pacs_system#1405",
+  "labels": [
+    "type:task",
+    "needs-manual-review"
+  ],
+  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
+  "captured_at_utc": "2026-12-27T23:42:05Z",
+  "status": "blocked",
+  "release_hold": true,
+  "manual_review_required": true,
+  "automatic_signoff": false,
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "target_version": "2.0.0-rc.1",
+  "default_runtime_configuration": {
+    "protected_patient_read_enabled": false,
+    "default_protected_implementation_profile": "baseline_b",
+    "candidate_c_available_opt_in": true
+  },
+  "distinct_unit_counts_do_not_sum": {
+    "phi_verification_groups": 86,
+    "w03_synthetic_expectations": 64,
+    "w22_baseline_coverage_declarations": 39,
+    "note": "Per kcenon/pacs_system#1405, these describe different units and must not be added together."
+  },
+  "merged_milestone_prs": [
+    {
+      "milestone": "M0",
+      "pr": "#1407",
+      "scope": "Unified 2.0.0 version alignment"
+    },
+    {
+      "milestone": "M1",
+      "pr": "#1412",
+      "scope": "W01, W02, W03 policy, redaction, v2 contract"
+    },
+    {
+      "milestone": "M2",
+      "pr": "#1413",
+      "scope": "W04, W05, W07 scoped storage, immutable context, FULL-sync approval DB"
+    },
+    {
+      "milestone": "M3",
+      "pr": "#1414",
+      "scope": "W08, W09 protected v2 release gate & Baseline B validation"
+    },
+    {
+      "milestone": "M4",
+      "pr": "#1415",
+      "scope": "W10, W11 Candidate C phi<std::string> & compile-time boundaries"
+    },
+    {
+      "milestone": "M5",
+      "pr": "#1416",
+      "scope": "W06, W12 web v2 contracts & session-generation isolation"
+    }
+  ],
+  "work_item_index": [
+    {
+      "id": "W01",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1387",
+      "checks": "V01-V02",
+      "status": "passed_synthetic",
+      "pr": "#1412"
+    },
+    {
+      "id": "W02",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1388",
+      "checks": "V03-V04",
+      "status": "passed_synthetic",
+      "pr": "#1412"
+    },
+    {
+      "id": "W03",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1389",
+      "checks": "V05-V07",
+      "status": "passed_synthetic",
+      "pr": "#1412"
+    },
+    {
+      "id": "W04",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1390",
+      "checks": "V08-V12",
+      "status": "passed_synthetic",
+      "pr": "#1413"
+    },
+    {
+      "id": "W05",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1391",
+      "checks": "V13-V15",
+      "status": "passed_synthetic",
+      "pr": "#1413"
+    },
+    {
+      "id": "W06",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1392",
+      "checks": "V16-V17",
+      "status": "passed_synthetic",
+      "pr": "#1416"
+    },
+    {
+      "id": "W07",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1393",
+      "checks": "V18-V21",
+      "status": "passed_synthetic",
+      "pr": "#1413"
+    },
+    {
+      "id": "W08",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1394",
+      "checks": "V22-V26",
+      "status": "passed_synthetic",
+      "pr": "#1414"
+    },
+    {
+      "id": "W09",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1395",
+      "checks": "V27-V30",
+      "status": "passed_synthetic",
+      "pr": "#1414"
+    },
+    {
+      "id": "W10",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1396",
+      "checks": "V31-V33",
+      "status": "passed_synthetic",
+      "pr": "#1415"
+    },
+    {
+      "id": "W11",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1397",
+      "checks": "V34-V36",
+      "status": "passed_synthetic",
+      "pr": "#1415"
+    },
+    {
+      "id": "W12",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1398",
+      "checks": "V37-V40",
+      "status": "passed_synthetic",
+      "pr": "#1416"
+    },
+    {
+      "id": "W13",
+      "repo": "salus-lang",
+      "issue": "kcenon/salus-lang#580",
+      "checks": "V41-V46",
+      "status": "blocked_external_repo",
+      "pr": null
+    },
+    {
+      "id": "W14",
+      "repo": "salus-lang",
+      "issue": "kcenon/salus-lang#581",
+      "checks": "V47-V49",
+      "status": "blocked_external_repo",
+      "pr": null
+    },
+    {
+      "id": "W15",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1399",
+      "checks": "V50-V53",
+      "status": "blocked",
+      "pr": "Milestone 6"
+    },
+    {
+      "id": "W16",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1400",
+      "checks": "V54-V59",
+      "status": "passed_synthetic",
+      "pr": "Milestone 6"
+    },
+    {
+      "id": "W17",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1401",
+      "checks": "V60-V63",
+      "status": "passed_synthetic",
+      "pr": "Milestone 6"
+    },
+    {
+      "id": "W18",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1402",
+      "checks": "V64-V66",
+      "status": "passed_synthetic_pilot_only",
+      "pr": "Milestone 6"
+    },
+    {
+      "id": "W19",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1403",
+      "checks": "V67-V72",
+      "status": "partial_matrix_blocked_external",
+      "pr": "Milestone 6"
+    },
+    {
+      "id": "W20",
+      "repo": "salus-lang",
+      "issue": "kcenon/salus-lang#582",
+      "checks": "V73-V76",
+      "status": "blocked_external_conditional",
+      "pr": null
+    },
+    {
+      "id": "W21",
+      "repo": "salus-lang",
+      "issue": "kcenon/salus-lang#583",
+      "checks": "V77-V78",
+      "status": "blocked_external_conditional",
+      "pr": null
+    },
+    {
+      "id": "W22",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1404",
+      "checks": "V79-V84",
+      "status": "blocked",
+      "pr": "Milestone 6"
+    },
+    {
+      "id": "W23",
+      "repo": "pacs_system",
+      "issue": "kcenon/pacs_system#1405",
+      "checks": "V85-V86",
+      "status": "blocked",
+      "pr": "Milestone 6"
+    }
+  ],
+  "blocking_external_and_manual_requirements": [
+    "kcenon/salus-lang#580 (W13)",
+    "kcenon/salus-lang#581 (W14)",
+    "kcenon/salus-lang#582 (W20 conditional)",
+    "kcenon/salus-lang#583 (W21 conditional)",
+    "kcenon/salus-lang#32 (external review requirements)",
+    "W15 cross-client PACS+browser+Salus round trips",
+    "W22 V81 86400s 24h endurance (D35)",
+    "W22 V82 hardware power/block-device loss (D36)",
+    "W22 V83 live external peers/providers/collectors",
+    "W23 #1405 independent human release review (needs-manual-review)"
+  ],
+  "operational_docs": [
+    "docs/API_REFERENCE_SECURITY.md",
+    "docs/SDS_WEB_API.md",
+    "docs/DURABILITY.md",
+    "validation/phi/w18/pilot-decision.md",
+    "validation/phi/w23/decision.md"
+  ],
+  "reviewer": "pending_authorized_human_review"
+}

@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "work_item": "W16",
+  "verification_id": "V57",
+  "issue_ref": "kcenon/pacs_system#1400",
+  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
+  "captured_at_utc": "2026-12-27T23:42:05Z",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W16 V57: fragmented requests, concurrency saturation, byte limits, and slow readers/Fragmented valid request, oversized bounds, and slow-reader drain",
+      "time_s": 0.244,
+      "status": "passed",
+      "failures": []
+    },
+    {
+      "classname": "web_tests.global",
+      "name": "W16 V57: fragmented requests, concurrency saturation, byte limits, and slow readers/max_concurrent_reads saturation keeps unrelated status healthy and recovers",
+      "time_s": 0.091,
+      "status": "passed",
+      "failures": []
+    },
+    {
+      "classname": "web_tests.global",
+      "name": "W16 V57: fragmented requests, concurrency saturation, byte limits, and slow readers/Response body and aggregate in-flight byte budgets fail closed",
+      "time_s": 0.172,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "invariants": {
+    "fragmented_7byte_valid_request_passed": true,
+    "oversized_query_and_header_fail_closed": true,
+    "max_concurrent_reads_saturation_bounded": true,
+    "unrelated_system_status_unaffected_during_saturation": true,
+    "response_body_and_inflight_byte_budgets_enforced": true,
+    "slow_reader_drain_verified": true
+  },
+  "reviewer": "automated_m6_capture"
+}

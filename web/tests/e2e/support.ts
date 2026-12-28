@@ -73,7 +73,7 @@ export async function signedIn(page: Page, token: string) {
 }
 
 /** The server asked directly, with no page in between: what a page shows has to be there. */
-export async function serverJson(request: APIRequestContext, path: string, token: string = tokens.admin) {
+export async function serverJson(request: APIRequestContext, path: string, token: string) {
   const reply = await request.get(`${apiUrl}${path}`, { headers: { Authorization: `Bearer ${token}` } });
   return { status: reply.status(), body: reply.ok() ? await reply.json() : await reply.text() };
 }

@@ -214,6 +214,19 @@ namespace error_codes {
     constexpr int ups_invalid_action_type = service_base - 100;
     constexpr int ups_missing_transaction_uid = service_base - 101;
     constexpr int ups_context_not_accepted = service_base - 102;
+
+    // PHI protected read and approval errors (-910 to -929)
+    constexpr int phi_invalid_parameter = -910;
+    constexpr int phi_unauthorized = -911;
+    constexpr int phi_access_denied = -912;
+    constexpr int phi_not_found = -913;
+    constexpr int phi_conflict = -914;
+    constexpr int phi_policy_unavailable = -915;
+    constexpr int phi_approval_unavailable = -916;
+    constexpr int phi_approval_unconfirmed = -917;
+    constexpr int phi_protected_reads_stopped = -918;
+    constexpr int phi_disclosure_disabled = -919;
+    constexpr int phi_retention_expired = -920;
 } // namespace error_codes
 
 // Re-export common utility functions

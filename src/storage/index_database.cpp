@@ -868,6 +868,18 @@ auto index_database::schema_version() const -> int {
 
 auto index_database::is_open() const noexcept -> bool { return db_ != nullptr; }
 
+auto index_database::sqlite_read_context() const noexcept
+    -> const detail::sqlite_access_context* {
+#ifdef PACS_WITH_DATABASE_SYSTEM
+    if (db_adapter_ && db_adapter_->is_connected()) {
+        if (const auto* ctx = db_adapter_->sqlite_context()) {
+            return ctx;
+        }
+    }
+#endif
+    return pool_state_ ? &pool_state_->ctx : nullptr;
+}
+
 // ============================================================================
 // Private Helpers
 // ============================================================================

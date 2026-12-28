@@ -1,0 +1,40 @@
+declaration_id,feature,related_checks,category,owner,status,reviewer,evidence_or_blocking_reason
+D01,core,"V58,V67",unverified_support_declaration,pacs_core_owner,partial_local_corpus_verified,pending_independent_review,Structured DICOM corpus replayed in V58; full reachability audit pending W22 full lane
+D02,encoding,"V69,V84",unverified_support_declaration,pacs_encoding_owner,blocked,pending_independent_review,Signed and unsigned HTJ2K independent reference pixel comparison pending full codec lane
+D03,query,"V57,V69",unverified_support_declaration,pacs_query_owner,blocked,pending_independent_review,Large C-FIND slow-reader test on patched and distributed network builds pending W19/W22
+D04,move,"V28,V69",unverified_support_declaration,pacs_move_owner,blocked,pending_independent_review,"C-MOVE retries, stalled destination, and duplicate reconciliation pending peer lane"
+D05,mwl_mpps,"V70,V83",unverified_support_declaration,pacs_mwl_mpps_owner,blocked,pending_independent_review,Independent MPPS peer N-CREATE/N-SET verification blocked on external peer (V83)
+D06,normalized_services,V70,unverified_support_declaration,pacs_normalized_services_owner,blocked,pending_independent_review,Local-only patient reconciliation separated from network exchange claims
+D07,normalized_services,V70,unverified_support_declaration,pacs_normalized_services_owner,blocked,pending_independent_review,Generic N-GET host identified separately from service-specific SCPs
+D08,normalized_services,V70,unverified_support_declaration,pacs_normalized_services_owner,blocked,pending_independent_review,Filtered UPS subscription refusal and matching/non-matching checks pending peer lane
+D09,normalized_services,V70,unverified_support_declaration,pacs_normalized_services_owner,blocked,pending_independent_review,UPS Pull/Query client and hosted event receiver verification pending peer lane
+D10,normalized_services,"V27,V70",unverified_support_declaration,pacs_normalized_services_owner,blocked,pending_independent_review,Pending storage commitment retry across restart requires external peer reconciliation
+D11,normalized_services,"V70,V83",unverified_support_declaration,pacs_normalized_services_owner,blocked,pending_independent_review,Reverse delivery over TLS with rejection/recovery blocked on external peer (V83)
+D12,security,"V21,V83",unverified_support_declaration,pacs_security_owner,blocked,pending_independent_review,Native TLS auth failure and external audit receipt blocked on live peer/collector (V83)
+D13,storage_backend,"V50,V82",baseline_coverage_gap,pacs_storage_backend_owner,partial_process_kill_only,pending_independent_review,Process-kill archive/index recovery verified locally; power/device loss blocked (V82)
+D14,cloud,"V71,V83",unverified_support_declaration,pacs_cloud_owner,blocked,pending_independent_review,Live S3 and Azure authorized test-provider comparison blocked (V83)
+D15,web,"V41,V83",unverified_support_declaration,pacs_web_owner,blocked,pending_independent_review,Deployed HTTPS / reverse-proxy TLS termination backhaul verification blocked (V83)
+D16,web,"V43,V57,V69",baseline_coverage_gap,pacs_web_owner,partial_v2_bounds_verified,pending_independent_review,V2 patient response/in-flight byte bounds verified in V57; large study streaming pending W19
+D17,web,"V69,V72",unverified_support_declaration,pacs_web_owner,blocked,pending_independent_review,"Viewport, palette, and YBR_FULL_422 rendered pixel reference check pending W19"
+D18,workflow,"V68,V71",unverified_support_declaration,pacs_workflow_owner,blocked,pending_independent_review,"Routing delay, cancellation, and restart timing verification pending W19"
+D19,workflow,"V50,V69",unverified_support_declaration,pacs_workflow_owner,blocked,pending_independent_review,Sync and prefetch without C-MOVE plus C-GET persistence pending W19
+D20,workflow,"V68,V71",unverified_support_declaration,pacs_workflow_owner,blocked,pending_independent_review,Hosted sync and prefetch manager tests independent of job_manager pending W19
+D21,workflow,"V28,V69",baseline_coverage_gap,pacs_workflow_owner,blocked,pending_independent_review,"0x0111 duplicate response reconciliation across peer counts, storage, metrics, and audit pending"
+D22,ai,"V71,V83",unmapped_discovery_area,pacs_ai_owner,blocked,pending_independent_review,Controlled external AI provider execution blocked (cannot substitute mock per V83)
+D23,ai,V71,unmapped_discovery_area,pacs_ai_owner,blocked,pending_independent_review,"AI callback receiver delay, duplicate, and polling agreement pending external peer"
+D24,ai,V71,unmapped_discovery_area,pacs_ai_owner,blocked,pending_independent_review,AI SR and SEG series/instance reference lookup pending external workflow
+D25,ai,"V27,V71",unmapped_discovery_area,pacs_ai_owner,blocked,pending_independent_review,AI source/result persistence reconciliation across restart pending
+D26,ai,"V71,V83",baseline_coverage_gap,pacs_ai_owner,blocked,pending_independent_review,Hosted AI connector retrieval and persistence blocked on external provider (V83)
+D27,ihe,"V71,V83",baseline_coverage_gap,pacs_ihe_owner,blocked,pending_independent_review,Independent external XDS registry/repository and ATNA receiver blocked (V83)
+D28,monitoring_di,"V56,V68",baseline_coverage_gap,pacs_monitoring_di_owner,partial_local_concurrency,pending_independent_review,Concurrent protected reads verified in V56; hot DI service replacement pending
+D29,monitoring_di,"V21,V83",baseline_coverage_gap,pacs_monitoring_di_owner,blocked,pending_independent_review,External ATNA collector receipt comparison blocked on live collector (V83)
+D30,monitoring_di,"V29,V70",baseline_coverage_gap,pacs_monitoring_di_owner,partial_v2_metrics_sanitized,pending_independent_review,V2 HTTP metrics sanitized in V29; full DIMSE normalized-service label audit pending
+D31,frontend,"V37,V68",baseline_coverage_gap,pacs_frontend_owner,partial_pilot_routes_closed,pending_independent_review,Pilot blocks unverified transfer/node/routing routes (V68); full UI permission mapping pending
+D32,frontend,"V13,V38,V83",baseline_coverage_gap,pacs_frontend_owner,blocked,pending_independent_review,Ephemeral JWKS session isolation passed in V38; external test IdP blocked (V83)
+D33,frontend,"V39,V40",baseline_coverage_gap,pacs_frontend_owner,blocked,pending_independent_review,"Chromium Playwright + ARIA passed in V40; Firefox, WebKit, and manual AT review pending"
+D34,frontend,"V14,V64",baseline_coverage_gap,pacs_frontend_owner,partial_emergency_stop_verified,pending_independent_review,Emergency stop verified in V64; full admin UI runtime-config rollback audit pending
+D35,reliability,"V63,V81",baseline_coverage_gap,pacs_reliability_owner,blocked,pending_independent_review,Official 86400s 24h endurance blocked (V81); prior 426.39 MB RSS growth exceeds 64 MB limit
+D36,reliability,"V20,V82",baseline_coverage_gap,pacs_reliability_owner,blocked,pending_independent_review,Controlled power and block-device failure testing unexecuted (V82)
+D37,reliability,"V55,V58,V79",baseline_coverage_gap,pacs_reliability_owner,partial_local_verified,pending_independent_review,Local ASan/UBSan/TSan probes and corpus replay verified in V55/V58; full-lane link pending
+D38,reliability,"V69,V82",unverified_support_declaration,pacs_reliability_owner,blocked,pending_independent_review,Distinguishing 0xA7xx out-of-resources from 0xC001 encoding failures remains open per DURABILITY.md
+D39,packaging,"V54,V84",unverified_support_declaration,pacs_packaging_owner,partial_ci_verified,pending_independent_review,CI covers Linux/macOS/Windows/modules/source-install; full #1266 matrix lock pending W22

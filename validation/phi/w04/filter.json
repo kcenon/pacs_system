@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "work_item": "W04",
+  "verification_id": "V10",
+  "issue_ref": "kcenon/pacs_system#1390",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "59112848c2b75e57e9cddf990b752ade3c6cd783",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "storage_tests",
+    "catch2_tag": "[phi][w04][v10]"
+  },
+  "expected_case_count": 5,
+  "executed_case_count": 5,
+  "executed_cases": [
+    {
+      "classname": "storage_tests.global",
+      "name": "W04 V10: filters, date ranges, prefix searches, denied fields, and strict bounds",
+      "time_s": 0.006,
+      "status": "passed",
+      "failures": []
+    },
+    {
+      "classname": "storage_tests.global",
+      "name": "W04 V10: filters, date ranges, prefix searches, denied fields, and strict bounds/strict limit and offset parsers reject malformed and out-of-range inputs",
+      "time_s": 0.0,
+      "status": "passed",
+      "failures": []
+    },
+    {
+      "classname": "storage_tests.global",
+      "name": "W04 V10: filters, date ranges, prefix searches, denied fields, and strict bounds/invalid query limits 0 and 101 rejected by query_page",
+      "time_s": 0.0,
+      "status": "passed",
+      "failures": []
+    },
+    {
+      "classname": "storage_tests.global",
+      "name": "W04 V10: filters, date ranges, prefix searches, denied fields, and strict bounds/prefix search, date range, and field omission work deterministically",
+      "time_s": 0.0,
+      "status": "passed",
+      "failures": []
+    },
+    {
+      "classname": "storage_tests.global",
+      "name": "W04 V10: filters, date ranges, prefix searches, denied fields, and strict bounds/unpermitted filter or sort field returns phi_access_denied",
+      "time_s": 0.0,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "prefix_and_date_range_verified": true,
+    "denied_filter_and_sort_rejected": true,
+    "invalid_limits_rejected": [
+      0,
+      101,
+      -1,
+      "many"
+    ],
+    "invalid_offsets_rejected": [
+      -1,
+      "18446744073709551616"
+    ],
+    "unpermitted_fields_omitted": true
+  },
+  "sensitive_marker_leaks": 0
+}

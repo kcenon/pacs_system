@@ -21,7 +21,9 @@
 #include "rest_config.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <string>
 
 // Forward declarations for PACS monitoring
 namespace kcenon::pacs::monitoring {
@@ -42,6 +44,9 @@ class jwks_provider;
 namespace kcenon::pacs::storage {
 class index_database;
 class file_storage;
+class release_approval_store;
+struct release_approval_request;
+struct patient_access_scope;
 } // namespace kcenon::pacs::storage
 
 namespace kcenon::pacs::network {
@@ -59,6 +64,11 @@ class routing_manager;
 } // namespace kcenon::pacs::client
 
 namespace kcenon::pacs::web {
+
+class patient_disclosure_policy;
+class verified_request_context;
+class release_permit;
+enum class protected_transport_fault : uint8_t;
 
 /**
  * @class rest_server
@@ -199,6 +209,85 @@ public:
    */
   void set_oauth2_middleware(
       std::shared_ptr<auth::oauth2_middleware> middleware);
+
+  /**
+   * @brief Set disclosure policy evaluator for opt-in protected /api/v2 reads
+   * @param policy Disclosure policy evaluator (owned privately inside impl)
+   */
+  void set_patient_disclosure_policy(
+      std::shared_ptr<patient_disclosure_policy> policy);
+
+  /**
+   * @brief Set dedicated FULL-sync approval store for protected /api/v2 reads
+   * @param store Dedicated release_approvals.db store (owned privately inside impl)
+   */
+  void set_release_approval_store(
+      std::shared_ptr<storage::release_approval_store> store);
+
+  /**
+   * @brief Register an optional context observer for concurrent isolation tests
+   * @param observer Callback invoked with each verified per-request context
+   */
+  void set_protected_context_observer(
+      std::function<void(const verified_request_context &,
+                         const storage::patient_access_scope &)>
+          observer);
+
+  /**
+   * @brief Register an optional pre-approval barrier hook for ordering tests
+   * @param barrier Callback invoked right before durable approval commit
+   */
+  void set_protected_approval_barrier(
+      std::function<void(const storage::release_approval_request &)> barrier);
+
+  /**
+   * @brief Register an optional post-approval hook for binding/mutation tests
+   * @param hook Callback invoked after durable approval commit and before output
+   */
+  void set_protected_post_approval_hook(
+      std::function<void(const release_permit &)> hook);
+
+  /**
+   * @brief Arm a deterministic transport/serializer fault for protected reads
+   * @param fault Fault kind to inject
+   * @param one_shot Whether fault auto-clears after first hit
+   */
+  void arm_protected_transport_fault(protected_transport_fault fault,
+                                     bool one_shot = true);
+
+  /**
+   * @brief Clear any armed protected read transport fault
+   */
+  void clear_protected_transport_fault();
+
+  /**
+   * @brief Observe whether the protected read storage currently holds a read lock
+   * @return true if an active read snapshot lock is held
+   */
+  [[nodiscard]] bool has_active_protected_read_lock() const noexcept;
+
+  /**
+   * @brief Issue a session-bound patient_ref for deterministic detail tests
+   * @param ctx Verified request context for the target session
+   * @param patient_pk Internal patient primary key
+   * @param override_expires_at_epoch_s Optional expiry override (0 = ctx expiry)
+   * @return Session-bound opaque patient_ref token (empty if service inactive)
+   */
+  [[nodiscard]] std::string issue_protected_patient_ref(
+      const verified_request_context &ctx,
+      int64_t patient_pk,
+      int64_t override_expires_at_epoch_s = 0);
+
+  /**
+   * @brief Atomically halt all protected /api/v2 patient disclosures
+   */
+  void stop_protected_reads() noexcept;
+
+  /**
+   * @brief Check whether emergency stop for protected reads is active
+   * @return true if stop_protected_reads() has been triggered
+   */
+  [[nodiscard]] bool protected_reads_stopped() const noexcept;
 
   // =========================================================================
   // Lifecycle

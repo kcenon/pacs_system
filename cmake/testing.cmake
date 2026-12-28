@@ -330,6 +330,8 @@ if(PACS_BUILD_TESTS)
             tests/storage/ups_repository_test.cpp
             tests/storage/audit_repository_test.cpp
             tests/storage/repository_factory_test.cpp
+            tests/storage/scoped_patient_storage_test.cpp
+            tests/storage/release_approval_store_test.cpp
             # Annotation & Measurement API integration tests (Issue #545, #584)
             tests/integration/annotation_api_test.cpp
             tests/integration/measurement_api_test.cpp
@@ -407,6 +409,12 @@ if(PACS_BUILD_TESTS)
             tests/web/rest_server_test.cpp
             tests/web/rest_http_smoke_test.cpp
             tests/web/rest_gate_test.cpp
+            tests/web/protected_patient_context_test.cpp
+            tests/web/protected_patient_release_test.cpp
+            tests/web/protected_patient_baseline_b_test.cpp
+            tests/web/protected_patient_candidate_c_test.cpp
+            tests/web/protected_patient_runtime_limits_test.cpp
+            tests/web/protected_patient_rollback_rehearsal_test.cpp
             tests/web/system_endpoints_test.cpp
             tests/web/patient_study_endpoints_test.cpp
             tests/web/worklist_audit_endpoints_test.cpp
@@ -435,6 +443,43 @@ if(PACS_BUILD_TESTS)
         )
         # Link integrated_database and monitoring_system for database dependencies (Issue #642)
         pacs_link_database_deps(web_tests)
+
+        if(WIN32)
+            target_link_libraries(web_tests PRIVATE ws2_32)
+        endif()
+
+        # Standalone synthetic protected REST server for PHI W06/W12 real-browser tests
+        add_executable(phi_protected_web_server
+            tests/web/phi_protected_web_server.cpp
+        )
+        target_link_libraries(phi_protected_web_server
+            PRIVATE
+                pacs_web
+                pacs_services
+                pacs_client
+        )
+        if(TARGET pacs_monitoring)
+            target_link_libraries(phi_protected_web_server PRIVATE pacs_monitoring)
+        endif()
+        pacs_link_database_deps(phi_protected_web_server)
+
+        # Standalone paired A/B/C benchmark executable for PHI W17 (V60-V63)
+        add_executable(phi_abc_benchmark
+            tests/web/phi_abc_benchmark.cpp
+        )
+        target_link_libraries(phi_abc_benchmark
+            PRIVATE
+                pacs_web
+                pacs_services
+                pacs_client
+        )
+        if(TARGET pacs_monitoring)
+            target_link_libraries(phi_abc_benchmark PRIVATE pacs_monitoring)
+        endif()
+        if(WIN32)
+            target_link_libraries(phi_abc_benchmark PRIVATE ws2_32 psapi)
+        endif()
+        pacs_link_database_deps(phi_abc_benchmark)
     endif()
 
     # Integration tests

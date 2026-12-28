@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "work_item": "W04",
+  "verification_id": "V08",
+  "issue_ref": "kcenon/pacs_system#1390",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "59112848c2b75e57e9cddf990b752ade3c6cd783",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "storage_tests",
+    "catch2_tag": "[phi][w04][v08]"
+  },
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "storage_tests.global",
+      "name": "W04 V08: scoped counts return exact principal totals with zero patient materialization",
+      "time_s": 0.007,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "u1_totals": {
+      "patients": 2,
+      "studies": 3
+    },
+    "u2_totals": {
+      "patients": 2,
+      "studies": 1
+    },
+    "invisible_row_isolation": true,
+    "materialized_patient_objects_for_counts": 0,
+    "sql_count_query_plan_verified": true
+  },
+  "sensitive_marker_leaks": 0
+}

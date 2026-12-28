@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "work_item": "W07",
+  "verification_id": "V19",
+  "issue_ref": "kcenon/pacs_system#1393",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "59112848c2b75e57e9cddf990b752ade3c6cd783",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "storage_tests",
+    "catch2_tag": "[phi][w07][v19]"
+  },
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "storage_tests.global",
+      "name": "W07 V19: concurrent repeated event_key deduplicates identical scope and rejects conflicting scope",
+      "time_s": 0.002,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "concurrent_identical_scope_deduplicated": true,
+    "conflicting_scope_rejected_conflict": true,
+    "exact_target_scope_reconstructed": true
+  },
+  "sensitive_marker_leaks": 0
+}

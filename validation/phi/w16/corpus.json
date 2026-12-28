@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "work_item": "W16",
+  "verification_id": "V58",
+  "issue_ref": "kcenon/pacs_system#1400",
+  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
+  "captured_at_utc": "2026-12-27T23:42:05Z",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "corpus_identity": {
+    "corpus_path": "fuzz/seed_corpus",
+    "seed_file_count": 16,
+    "seed_total_bytes": 397,
+    "corpus_sha256": "855951370b7a658974d9f78584a8e1ee4bb875e7d4f9fc4ca4bcd0bdd662dafe"
+  },
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W16 V58: structured DICOM corpus, adversarial HTTP B/C parity, and audit recovery corpus",
+      "time_s": 0.143,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "invariants": {
+    "dicom_parser_unexpected_terminations": 0,
+    "per_input_budget_ms": 500,
+    "baseline_b_vs_candidate_c_disclosure_differences": 0,
+    "audit_recovery_foreign_key_integrity": true
+  },
+  "reviewer": "automated_m6_capture"
+}

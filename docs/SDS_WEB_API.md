@@ -45,6 +45,7 @@ category: "GUID"
   - [DES-WEB-020: routing_endpoints](#des-web-020-routing_endpoints)
   - [DES-WEB-021: thumbnail_endpoints](#des-web-021-thumbnail_endpoints)
   - [DES-WEB-022: viewer_state_endpoints](#des-web-022-viewer_state_endpoints)
+  - [DES-WEB-023: protected_patient_endpoints](#des-web-023-protected_patient_endpoints)
 - [4. API Endpoint Reference](#4-api-endpoint-reference)
 - [5. DICOMweb Standards Compliance](#5-dicomweb-standards-compliance)
 - [6. Error Handling](#6-error-handling)
@@ -374,9 +375,13 @@ RESTful endpoints for patient record management (CRUD operations).
 
 Query Parameters:
 - `limit`: Maximum results (default: 20, max: 100)
-- `offset`: Pagination offset
-- `name`: Patient name filter (wildcard supported)
-- `id`: Patient ID filter
+- `offset`: Pagination offset (default: 0)
+- `patient_name`: Patient name filter (wildcard `*` supported)
+- `patient_id`: Patient ID filter
+- `birth_date`: Exact birth date filter (`YYYYMMDD`)
+- `birth_date_from`: Birth date range start (`YYYYMMDD`)
+- `birth_date_to`: Birth date range end (`YYYYMMDD`)
+- `sex`: Patient sex filter (`M`, `F`, `O`)
 
 Response:
 ```json
@@ -384,11 +389,13 @@ Response:
   "data": [
     {
       "pk": 1,
-      "patient_id": "PAT001",
-      "patient_name": "DOE^JOHN",
-      "birth_date": "19800101",
-      "sex": "M",
-      "num_studies": 5
+      "patient_id": "TEST-001",
+      "patient_name": "SAMPLE^A",
+      "birth_date": "20000101",
+      "sex": "O",
+      "other_ids": "",
+      "ethnic_group": "",
+      "comments": ""
     }
   ],
   "pagination": {
@@ -397,6 +404,8 @@ Response:
   }
 }
 ```
+
+> **Protected Pilot Mode:** When `rest_server_config::protected_patient_read.enabled` is `true` with `close_legacy_patient_routes = true`, `/api/v1/patients*`, `/api/v1/studies*`, `/api/v1/series*`, `/api/v1/instances*`, and direct QIDO-RS/WADO GET routes return `403 ROUTE_CLOSED`. Use [DES-WEB-023: protected_patient_endpoints](#des-web-023-protected_patient_endpoints) (`/api/v2/*`) instead.
 
 #### 3.4.4 Implementation Files
 
@@ -1306,6 +1315,44 @@ Viewer state persistence API enabling save/restore of viewport state, window/lev
 
 ---
 
+### DES-WEB-023: protected_patient_endpoints
+
+**Traces to:** SRS-WEB-003 (Patient Management API), PHI W03/W05/W06/W08/W10/W12
+
+#### 3.23.1 Purpose
+
+Opt-in protected `/api/v2/*` patient read contract (`rest_server_config::protected_patient_read.enabled = false` by default). Enforces per-request OAuth 2.0 verification with mandatory `exp > 0`, immutable `verified_request_context`, single-snapshot SQL aggregation with RAII read-lock release, durable `FULL`-sync pre-transfer approval in isolated `release_approvals.db`, single-use `release_permit` consumption, session-bound opaque `patient_ref` tokens, and client capability pre-negotiation.
+
+#### 3.23.2 Routes
+
+| Method | Route | Description |
+|--------|-------|-------------|
+| `GET`, `HEAD` | `/api/v2/capabilities` | Contract version (`2.0`), supported endpoints, limits, sorts, filters, and route-closure flags (no approval row written) |
+| `GET` | `/api/v2/dashboard/counts` | Scoped `{ total_patients, total_studies }` from one `BEGIN DEFERRED` snapshot (zero patient or study rows transferred) |
+| `GET` | `/api/v2/patients` | Bounded paginated patient list (`limit` in `[1, 100]`, `offset >= 0`, `sort_by`, strict allowlisted filter keys) with session-bound `patient_ref` |
+| `GET` | `/api/v2/patients/{patient_ref}` | Separate reauthorized patient detail lookup bound to `(session_id, subject, policy_revision, patient_pk)`; uniform safe `404` on foreign, unissued, expired, revoked, or missing references |
+
+#### 3.23.3 Headers, Field Minimization, and Client Session Isolation
+
+- **Mandatory Response Headers**: Every `/api/v2/*` response carries `Cache-Control: no-store`, `Pragma: no-cache`, `X-PACS-Contract-Version: 2.0`, and `X-PACS-Request-Ref`. Every approved `200 OK` patient disclosure (`/dashboard/counts`, `/patients`, `/patients/{patient_ref}`) carries a single `X-PACS-Release-Ref`.
+- **Blocked and Omitted Keys**: `pk`, `other_ids`, `ethnic_group`, and `comments` are never serialized. Unpermitted fields (for example `patient_name` for principals without name scope) are omitted rather than returned as empty strings or `null`.
+- **Capability Pre-Negotiation**: Protected web clients query `GET /api/v2/capabilities` before sending counts, search filters, or detail requests. If unsupported (`404` or version mismatch), the client stops with zero patient requests and never falls back to `/api/v1/patients*`.
+- **Web Session Generation Isolation**: `web/src/lib/session.ts` tracks a monotonic `sessionGeneration` and active `AbortController`. Manual sign-out, current-generation `401`, and account replacement advance `sessionGeneration`, abort in-flight requests, cancel/clear React Query cache, and reset page selection/search state. Delayed responses or delayed `401`s from superseded generations are discarded so the new session survives intact; `403` clears only affected view data without signing out.
+- **Dashboard Unavailability**: Failed or denied dashboard counts render an unavailable state rather than numeric `0`; study/series child requests remain suppressed in protected mode until separately authorized.
+
+#### 3.23.4 Implementation Files
+
+| File | Description |
+|------|-------------|
+| `include/kcenon/pacs/web/protected_patient_read.h` | `verified_request_context`, `release_permit`, `restricted_release_writer`, `protected_patient_read_service` |
+| `src/web/protected_patient_read.cpp` | Baseline B and opt-in Candidate C (`phi<std::string>`) release pipeline |
+| `src/web/endpoints/protected_patient_endpoints.cpp` | Narrow `/api/v2/*` route registration |
+| `src/web/phi_patient_model.h` | Private move-only `phi<std::string>` Candidate C read model |
+| `web/src/lib/session.ts` | Monotonic `sessionGeneration`, `AbortController`, and unified session reset |
+| `web/src/api/client.ts` | `/api/v2` capability negotiation, correlation/release header checks, and generation interceptors |
+
+---
+
 ## 4. API Endpoint Reference
 
 ### 4.1 Complete Endpoint Summary
@@ -1322,6 +1369,14 @@ Viewer state persistence API enabling save/restore of viewport state, window/lev
 | Security | `/api/v1/security` | POST | DES-WEB-010 |
 | System | `/api/v1/system` | GET | DES-WEB-011 |
 | Associations | `/api/v1/associations` | GET, DELETE | DES-WEB-012 |
+
+#### Protected Patient Read API (`/api/v2/`, Opt-In)
+
+| Endpoint Group | Base Path | Methods | DES ID |
+|----------------|-----------|---------|--------|
+| Capabilities | `/api/v2/capabilities` | GET, HEAD, OPTIONS | DES-WEB-023 |
+| Scoped Counts | `/api/v2/dashboard/counts` | GET, OPTIONS | DES-WEB-023 |
+| Scoped Patients | `/api/v2/patients`, `/api/v2/patients/{patient_ref}` | GET, OPTIONS | DES-WEB-023 |
 
 #### DICOMweb API (`/dicomweb/`)
 
@@ -1506,6 +1561,7 @@ config.cors_allowed_headers = "Content-Type, Authorization";
 | DES-WEB-020 | `include/kcenon/pacs/web/endpoints/routing_endpoints.h` | `src/web/endpoints/routing_endpoints.cpp` | - |
 | DES-WEB-021 | `include/kcenon/pacs/web/endpoints/thumbnail_endpoints.h` | `src/web/endpoints/thumbnail_endpoints.cpp` | - |
 | DES-WEB-022 | `include/kcenon/pacs/web/endpoints/viewer_state_endpoints.h` | `src/web/endpoints/viewer_state_endpoints.cpp` | - |
+| DES-WEB-023 | `include/kcenon/pacs/web/protected_patient_read.h` | `src/web/endpoints/protected_patient_endpoints.cpp` | `tests/web/protected_patient_release_test.cpp` |
 
 ---
 
@@ -1515,6 +1571,7 @@ config.cors_allowed_headers = "Content-Type, Authorization";
 |---------|------|--------|---------|
 | 1.0.0 | 2026-01-03 | kcenon@naver.com | Initial Web/REST API module SDS with DES-WEB-001 to DES-WEB-012 |
 | 2.0.0 | 2026-02-08 | kcenon@naver.com | Added DES-WEB-013 to DES-WEB-022: annotation, jobs, key image, measurement, metadata, metrics, remote nodes, routing, thumbnail, viewer state endpoints |
+| 2.0.1 | 2026-12-28 | kcenon@naver.com | Aligned DES-WEB-004 query/response examples and added DES-WEB-023 protected `/api/v2/*` patient read endpoints and web session-generation isolation |
 
 ---
 

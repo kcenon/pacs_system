@@ -1,0 +1,10 @@
+field_id,category,dicom_tag_or_field,pilot_status,remaining_raw_paths,next_action,default_if_unknown
+FLD-01,identifier,"(0010,0020) PatientID",protected_v2_scoped,"legacy /api/v1/patients (closed in pilot), DIMSE C-FIND",keep_scoped_v2,closed
+FLD-02,identifier,"(0010,1000) OtherPatientIDs / (0010,0021) IssuerOfPatientID",blocked_in_pilot,"patient_record struct, legacy /api/v1/patients",remain_closed_until_explicit_policy,closed
+FLD-03,identifier,"(0008,0050) AccessionNumber / StudyInstanceUID / SeriesInstanceUID / SOPInstanceUID",closed_in_pilot,"/api/v1/studies*, /api/v1/series*, /dicomweb/studies* (closed in pilot)",candidate_next_surface_v2_studies,closed
+FLD-04,birth_date_demographic,"(0010,0030) PatientBirthDate",protected_v2_detail_only_u1_ua,legacy /api/v1/patients (closed in pilot),candidate_next_phi_typed_field,closed
+FLD-05,birth_date_demographic,"(0010,0040) PatientSex / (0010,2160) EthnicGroup",sex_ua_only_ethnic_blocked,patient_record struct (ethnic_group never returned in v2),keep_ethnic_group_closed,closed
+FLD-06,free_text,"(0010,0010) PatientName",protected_v2_and_candidate_c_phi_type,"storage::patient_record, DICOM Part 10 files, DIMSE",retain_b_default_c_opt_in,closed
+FLD-07,free_text,"(0010,4000) PatientComments / (0008,1030) StudyDescription / (0008,103E) SeriesDescription",closed_in_pilot,"/api/v1/studies*, /api/v1/annotations*, /api/v1/worklist*",require_free_text_deid_and_scope_review,closed
+FLD-08,dynamic_private_tags,"Odd-group private tags (gggg,eeee) and PrivateCreator",closed_in_pilot,DICOM Part 10 WADO/metadata endpoints (closed in pilot),strip_unless_allowlisted_in_v72,closed
+FLD-09,nested_sequences,OriginalAttributesSequence / RequestAttributesSequence / SR ContentSequence / PerFrameFunctionalGroupsSequence,closed_in_pilot,"DICOM dataset parser, WADO metadata, AI SR/SEG",recursive_sequence_policy_required,closed

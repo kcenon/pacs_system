@@ -52,9 +52,11 @@ namespace kcenon::pacs::storage {
 
 namespace detail {
 struct sqlite_pool_state;
+struct sqlite_access_context;
 }
 
 class patient_repository;
+class scoped_patient_storage;
 class study_repository;
 class series_repository;
 class instance_repository;
@@ -1375,6 +1377,14 @@ private:
      * @brief Initialize extracted repositories for facade delegation
      */
     [[nodiscard]] auto initialize_repositories() -> VoidResult;
+
+    friend class scoped_patient_storage;
+
+    /**
+     * @brief Access internal SQLite read context for scoped snapshot queries
+     */
+    [[nodiscard]] auto sqlite_read_context() const noexcept
+        -> const detail::sqlite_access_context*;
 
     /// SQLite database handle (used for migrations and fallback)
     sqlite3* db_{nullptr};

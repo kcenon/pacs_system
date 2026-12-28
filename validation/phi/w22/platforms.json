@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "work_item": "W22",
+  "verification_id": "V84",
+  "issue_ref": "kcenon/pacs_system#1404",
+  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
+  "captured_at_utc": "2026-12-27T23:42:05Z",
+  "status": "blocked",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "pr_ci_verified_platforms": {
+    "linux_ubuntu_24_04_gcc": "passed_on_pr_ci",
+    "linux_ubuntu_24_04_clang": "passed_on_pr_ci",
+    "macos_15_appleclang": "passed_on_pr_ci",
+    "windows_2022_msvc": "passed_on_pr_ci",
+    "cpp20_modules": "passed_on_pr_ci",
+    "source_install": "passed_on_pr_ci",
+    "chromium_playwright_w06_w12": "passed_local_and_e2e_ci"
+  },
+  "blocking_items": [
+    "Full cross-platform packaging lock tracked in #1266 (D39)",
+    "Cross-browser Firefox/WebKit and manual assistive-technology verification (D33)",
+    "Signed release-candidate full-lane run across all platforms on final promoted main SHA"
+  ],
+  "reviewer": "pending_independent_review"
+}

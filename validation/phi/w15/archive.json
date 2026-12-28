@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "work_item": "W15",
+  "verification_id": "V50",
+  "issue_ref": "kcenon/pacs_system#1399",
+  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
+  "captured_at_utc": "2026-12-27T23:42:05Z",
+  "status": "blocked",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "blocking_dependencies": [
+    "kcenon/salus-lang#580",
+    "kcenon/salus-lang#581"
+  ],
+  "blocking_reason": "W15 requires external W14 (kcenon/salus-lang#581) and per-client isolated archives across three Salus client configurations.",
+  "pacs_local_subcheck_status": "passed",
+  "pacs_local_separate_process_verification": {
+    "patients": 3,
+    "studies": 4,
+    "instances": 8,
+    "pixel_and_preamble_match": true
+  },
+  "expected_cases": [
+    "V50-pacs-separate-process-archive",
+    "V50-salus-client-archive-roundtrip"
+  ],
+  "executed_cases": [
+    "V50-pacs-separate-process-archive"
+  ],
+  "blocked_cases": [
+    "V50-salus-client-archive-roundtrip"
+  ],
+  "reviewer": "pending_independent_review"
+}

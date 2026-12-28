@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "work_item": "W09",
+  "verification_id": "V30",
+  "issue_ref": "kcenon/pacs_system#1395",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "6721356214aac637801fab113d2845a4892e4090",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "web_tests",
+    "catch2_tag": "[phi][w09][v30]"
+  },
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W09 V30: zero read locks during audit sync/send and C-STORE + STOW-RS survive read failures",
+      "time_s": 0.078,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "baseline_b_frozen": true,
+    "baseline_b_source_revision": "6721356214aac637801fab113d2845a4892e4090",
+    "read_locks_held_during_audit_sync": 0,
+    "read_locks_held_during_transmission": 0,
+    "stow_rs_ingestion_survived_read_and_approval_failures": true,
+    "c_store_ingestion_survived_read_and_approval_failures": true,
+    "lost_ingested_objects_count": 0,
+    "unresolved_work_isolated_and_recoverable": true,
+    "baseline_b_configuration": {
+      "enabled": true,
+      "allow_external_disclosure": true,
+      "close_legacy_patient_routes": true,
+      "index_db_journal_mode": "wal",
+      "index_db_synchronous": "NORMAL",
+      "release_approvals_db_journal_mode": "wal",
+      "release_approvals_db_synchronous": "FULL (2)",
+      "max_limit": 100,
+      "default_limit": 20,
+      "max_header_bytes": 8192,
+      "max_query_bytes": 2048,
+      "max_response_body_bytes": 1048576,
+      "max_concurrent_reads": 64,
+      "max_inflight_response_bytes": 16777216
+    },
+    "allowed_routes": [
+      "GET /api/v2/capabilities",
+      "GET /api/v2/dashboard/counts",
+      "GET /api/v2/patients",
+      "GET /api/v2/patients/{patient_ref}",
+      "POST /dicomweb/studies",
+      "POST /dicomweb/studies/{study}",
+      "C-STORE SCP",
+      "GET /api/v1/audit/*",
+      "GET /api/v1/system/*",
+      "GET /api/health/*",
+      "GET /metrics"
+    ],
+    "closed_routes": [
+      "/api/v1/patients*",
+      "/api/v1/studies*",
+      "/api/v1/series*",
+      "/api/v1/worklist*",
+      "/api/v1/thumbnails*",
+      "/api/v1/metadata*",
+      "GET/HEAD /dicomweb/studies*",
+      "GET/HEAD /dicomweb/series*",
+      "GET/HEAD /dicomweb/instances*",
+      "GET/HEAD /wado*"
+    ]
+  },
+  "sensitive_marker_leaks": 0
+}

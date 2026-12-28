@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "work_item": "W05",
+  "verification_id": "V14",
+  "issue_ref": "kcenon/pacs_system#1391",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "59112848c2b75e57e9cddf990b752ade3c6cd783",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "web_tests",
+    "catch2_tag": "[phi][w05][v14]"
+  },
+  "expected_case_count": 5,
+  "executed_case_count": 5,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W05 V14: route registration matrix across sync/async starts, REST on/off, and fail-closed hosts",
+      "time_s": 0.176,
+      "status": "passed",
+      "failures": []
+    },
+    {
+      "classname": "web_tests.global",
+      "name": "W05 V14: route registration matrix across sync/async starts, REST on/off, and fail-closed hosts/default config leaves /api/v2/* unregistered (404)",
+      "time_s": 0.053,
+      "status": "passed",
+      "failures": []
+    },
+    {
+      "classname": "web_tests.global",
+      "name": "W05 V14: route registration matrix across sync/async starts, REST on/off, and fail-closed hosts/synchronous start() never registers /api/v2/* even when protected_patient_read.enabled is true",
+      "time_s": 0.155,
+      "status": "passed",
+      "failures": []
+    },
+    {
+      "classname": "web_tests.global",
+      "name": "W05 V14: route registration matrix across sync/async starts, REST on/off, and fail-closed hosts/start_async() with enable_rest_api=false never registers /api/v2/*",
+      "time_s": 0.053,
+      "status": "passed",
+      "failures": []
+    },
+    {
+      "classname": "web_tests.global",
+      "name": "W05 V14: route registration matrix across sync/async starts, REST on/off, and fail-closed hosts/start_async() protected mode fails closed on missing OAuth2, missing exp, missing policy, and closes legacy patient/QIDO routes while preserving STOW-RS POST",
+      "time_s": 0.105,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "default_v2_unregistered_404": true,
+    "sync_start_v2_unregistered_404": true,
+    "rest_disabled_v2_unregistered_404": true,
+    "missing_oauth2_fails_closed_401": true,
+    "external_disclosure_disabled_in_w05_503": true,
+    "legacy_patient_and_qido_get_closed_403": true,
+    "stow_rs_post_preserved": true
+  },
+  "sensitive_marker_leaks": 0
+}

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "work_item": "W09",
+  "verification_id": "V29",
+  "issue_ref": "kcenon/pacs_system#1395",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "6721356214aac637801fab113d2845a4892e4090",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "web_tests",
+    "catch2_tag": "[phi][w09][v29]"
+  },
+  "expected_case_count": 1,
+  "executed_case_count": 1,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W09 V29: positive marker detector works and zero unauthorized markers escape into sinks",
+      "time_s": 0.1,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "positive_control_markers_tested": 4,
+    "positive_control_markers_detected": 4,
+    "commands_jsonl_leaks": 0,
+    "browser_seed_log_leaks": 0,
+    "sinks_verified": [
+      "urls",
+      "response_headers",
+      "error_bodies",
+      "proxy_and_access_logs",
+      "observer_traces",
+      "metrics_endpoint",
+      "audit_logs_isolated",
+      "sanitized_approval_summaries",
+      "archive_and_temp_filenames",
+      "commands_jsonl_and_browser_seed_log"
+    ]
+  },
+  "sensitive_marker_leaks": 0
+}

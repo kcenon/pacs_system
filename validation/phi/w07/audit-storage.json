@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "work_item": "W07",
+  "verification_id": "V20",
+  "issue_ref": "kcenon/pacs_system#1393",
+  "status": "passed",
+  "synthetic_only": true,
+  "source_revision": "59112848c2b75e57e9cddf990b752ade3c6cd783",
+  "environment": {
+    "os": "Darwin",
+    "machine": "arm64",
+    "runner": "storage_tests",
+    "catch2_tag": "[phi][w07][v20]"
+  },
+  "expected_case_count": 2,
+  "executed_case_count": 2,
+  "executed_cases": [
+    {
+      "classname": "storage_tests.global",
+      "name": "W07 V20: configuration, open, write, full, commit, sync, ack-loss, and collector faults fail closed/missing configuration, memory path, shared index.db path, and missing parent dir fail closed",
+      "time_s": 0.0,
+      "status": "passed",
+      "failures": []
+    },
+    {
+      "classname": "storage_tests.global",
+      "name": "W07 V20: configuration, open, write, full, commit, sync, ack-loss, and collector faults fail closed/open_failure, short_write, storage_full, commit_failure, sync_failure, ack_lost, and collector_delay",
+      "time_s": 0.002,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "summary": {
+    "faults_proven_reached": [
+      "missing_config",
+      "shared_index_db_path",
+      "open_failure",
+      "short_write",
+      "storage_full",
+      "commit_failure",
+      "sync_failure",
+      "ack_lost_after_commit",
+      "collector_delay",
+      "collector_rejected"
+    ],
+    "unacknowledged_approvals_returned": 0,
+    "uncertain_commit_reconciled_by_event_key": true
+  },
+  "sensitive_marker_leaks": 0
+}

@@ -301,18 +301,17 @@ std::string frame_info_to_json(const frame_info& info) {
     return oss.str();
 }
 
-/// Shared metadata service instance
-std::shared_ptr<metadata_service> g_metadata_service;
-
 }  // namespace
 
 // Internal implementation function called from rest_server.cpp
 void register_metadata_endpoints_impl(rest_app& app,
                                        std::shared_ptr<rest_server_context> ctx) {
-    // Initialize metadata service if database is available
-    if (ctx->database != nullptr && g_metadata_service == nullptr) {
-        g_metadata_service = std::make_shared<metadata_service>(ctx->database);
-    }
+    // Scope metadata service lifetime to this rest_app so ctx->database is
+    // released promptly when rest_server::stop() tears down the app.
+    std::shared_ptr<metadata_service> service =
+        ctx->database != nullptr
+            ? std::make_shared<metadata_service>(ctx->database)
+            : nullptr;
 
     // =========================================================================
     // Selective Metadata
@@ -321,12 +320,12 @@ void register_metadata_endpoints_impl(rest_app& app,
     // GET /api/v1/instances/{sopInstanceUid}/metadata
     CROW_ROUTE(app, "/api/v1/instances/<string>/metadata")
         .methods(crow::HTTPMethod::GET)(
-            [ctx](const crow::request& req, const std::string& sop_uid) {
+            [ctx, service](const crow::request& req, const std::string& sop_uid) {
                 crow::response res;
                 res.add_header("Content-Type", "application/json");
                 add_cors_headers(res, *ctx);
 
-                if (g_metadata_service == nullptr) {
+                if (service == nullptr) {
                     res.code = 503;
                     res.body = make_error_json("SERVICE_UNAVAILABLE",
                                                "Metadata service not configured");
@@ -334,7 +333,7 @@ void register_metadata_endpoints_impl(rest_app& app,
                 }
 
                 auto request = parse_metadata_request(req);
-                auto result = g_metadata_service->get_metadata(sop_uid, request);
+                auto result = service->get_metadata(sop_uid, request);
 
                 if (!result.success) {
                     res.code = 404;
@@ -354,12 +353,12 @@ void register_metadata_endpoints_impl(rest_app& app,
     // GET /api/v1/series/{seriesUid}/instances/sorted
     CROW_ROUTE(app, "/api/v1/series/<string>/instances/sorted")
         .methods(crow::HTTPMethod::GET)(
-            [ctx](const crow::request& req, const std::string& series_uid) {
+            [ctx, service](const crow::request& req, const std::string& series_uid) {
                 crow::response res;
                 res.add_header("Content-Type", "application/json");
                 add_cors_headers(res, *ctx);
 
-                if (g_metadata_service == nullptr) {
+                if (service == nullptr) {
                     res.code = 503;
                     res.body = make_error_json("SERVICE_UNAVAILABLE",
                                                "Metadata service not configured");
@@ -383,7 +382,7 @@ void register_metadata_endpoints_impl(rest_app& app,
                     ascending = (dir != "desc");
                 }
 
-                auto result = g_metadata_service->get_sorted_instances(
+                auto result = service->get_sorted_instances(
                     series_uid, order, ascending);
 
                 if (!result.success) {
@@ -400,19 +399,19 @@ void register_metadata_endpoints_impl(rest_app& app,
     // GET /api/v1/instances/{sopInstanceUid}/navigation
     CROW_ROUTE(app, "/api/v1/instances/<string>/navigation")
         .methods(crow::HTTPMethod::GET)(
-            [ctx](const crow::request& /*req*/, const std::string& sop_uid) {
+            [ctx, service](const crow::request& /*req*/, const std::string& sop_uid) {
                 crow::response res;
                 res.add_header("Content-Type", "application/json");
                 add_cors_headers(res, *ctx);
 
-                if (g_metadata_service == nullptr) {
+                if (service == nullptr) {
                     res.code = 503;
                     res.body = make_error_json("SERVICE_UNAVAILABLE",
                                                "Metadata service not configured");
                     return res;
                 }
 
-                auto result = g_metadata_service->get_navigation(sop_uid);
+                auto result = service->get_navigation(sop_uid);
 
                 if (!result.success) {
                     res.code = 404;
@@ -452,19 +451,19 @@ void register_metadata_endpoints_impl(rest_app& app,
     // GET /api/v1/instances/{sopInstanceUid}/voi-lut
     CROW_ROUTE(app, "/api/v1/instances/<string>/voi-lut")
         .methods(crow::HTTPMethod::GET)(
-            [ctx](const crow::request& /*req*/, const std::string& sop_uid) {
+            [ctx, service](const crow::request& /*req*/, const std::string& sop_uid) {
                 crow::response res;
                 res.add_header("Content-Type", "application/json");
                 add_cors_headers(res, *ctx);
 
-                if (g_metadata_service == nullptr) {
+                if (service == nullptr) {
                     res.code = 503;
                     res.body = make_error_json("SERVICE_UNAVAILABLE",
                                                "Metadata service not configured");
                     return res;
                 }
 
-                auto result = g_metadata_service->get_voi_lut(sop_uid);
+                auto result = service->get_voi_lut(sop_uid);
 
                 if (!result.success) {
                     res.code = 404;
@@ -484,19 +483,19 @@ void register_metadata_endpoints_impl(rest_app& app,
     // GET /api/v1/instances/{sopInstanceUid}/frame-info
     CROW_ROUTE(app, "/api/v1/instances/<string>/frame-info")
         .methods(crow::HTTPMethod::GET)(
-            [ctx](const crow::request& /*req*/, const std::string& sop_uid) {
+            [ctx, service](const crow::request& /*req*/, const std::string& sop_uid) {
                 crow::response res;
                 res.add_header("Content-Type", "application/json");
                 add_cors_headers(res, *ctx);
 
-                if (g_metadata_service == nullptr) {
+                if (service == nullptr) {
                     res.code = 503;
                     res.body = make_error_json("SERVICE_UNAVAILABLE",
                                                "Metadata service not configured");
                     return res;
                 }
 
-                auto result = g_metadata_service->get_frame_info(sop_uid);
+                auto result = service->get_frame_info(sop_uid);
 
                 if (!result.success) {
                     res.code = 404;

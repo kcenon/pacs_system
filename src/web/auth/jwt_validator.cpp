@@ -270,6 +270,13 @@ std::pair<jwt_token, jwt_error> jwt_validator::decode(
     token.claims.iat = json_int64(payload_rv, "iat");
     token.claims.nbf = json_int64(payload_rv, "nbf");
     token.claims.jti = json_string(payload_rv, "jti");
+    token.claims.org = json_string(payload_rv, "org");
+    token.claims.purpose = json_string(payload_rv, "purpose");
+    token.claims.recipient = json_string(payload_rv, "recipient");
+    token.claims.policy_revision = json_string(payload_rv, "policy_rev");
+    if (token.claims.policy_revision.empty()) {
+        token.claims.policy_revision = json_string(payload_rv, "policy_revision");
+    }
 
     // Parse scopes from "scope" claim (space-delimited string per RFC 6749)
     auto scope_str = json_string(payload_rv, "scope");

@@ -8,9 +8,9 @@ require_commands echoscu storescp || exit 2
 check_dcmtk_available || exit 2
 check_cli_contract echo_scp 1 '<port> <ae_title>' || exit 2
 check_cli_contract echo_scu 0 '-aec' '-aet' || exit 2
-PACS_PORT=$(find_available_port 41112) || exit 2
+PACS_PORT=$(find_available_port 21112) || exit 2
 start_server pacs-echo localhost "${PACS_PORT}" "${BINARY_DIR}/echo_scp" "${PACS_PORT}" PACS_ECHO || exit 1
-DCMTK_PORT=$(find_available_port 41116) || exit 2
+DCMTK_PORT=$(find_available_port 21116) || exit 2
 mkdir -p "${WORK_DIR}/dcmtk"
 # storescp implements C-ECHO and ships in DCMTK packages without echoscp.
 start_server dcmtk-echo localhost "${DCMTK_PORT}" storescp -aet DCMTK_ECHO -od "${WORK_DIR}/dcmtk" "${DCMTK_PORT}" || exit 1
@@ -22,7 +22,7 @@ multiple_echoes() {
 }
 connection_error() {
     local unused
-    unused=$(find_available_port 41120) || return 1
+    unused=$(find_available_port 21120) || return 1
     expect_exit 1 10 echoscu -aec NONEXISTENT localhost "${unused}" &&
         grep -Eiq 'refused|connect' "${LAST_COMMAND_LOG}"
 }

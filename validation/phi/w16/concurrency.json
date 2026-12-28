@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "work_item": "W16",
+  "verification_id": "V56",
+  "issue_ref": "kcenon/pacs_system#1400",
+  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
+  "captured_at_utc": "2026-12-27T23:42:05Z",
+  "status": "passed",
+  "synthetic_only": true,
+  "sensitive_marker_leaks": 0,
+  "executed_cases": [
+    {
+      "classname": "web_tests.global",
+      "name": "W16 V56: 16-thread mixed concurrency, writes, audit, revocation, and clean shutdown",
+      "time_s": 0.07,
+      "status": "passed",
+      "failures": []
+    }
+  ],
+  "invariants": {
+    "worker_threads": 16,
+    "cross_request_data_leaks": 0,
+    "deadlocks": 0,
+    "double_permit_completions": 0,
+    "active_read_locks_after_completion": 0,
+    "phi_active_instances_delta": 0,
+    "local_tsan_probe_status": "passed"
+  },
+  "reviewer": "automated_m6_capture"
+}
