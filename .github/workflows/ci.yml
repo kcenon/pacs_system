@@ -35,35 +35,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Ubuntu 24.04 provides GCC 13+ with std::format support
-          - os: ubuntu-24.04
-            compiler: gcc
-            cc: gcc
-            cxx: g++
-            triplet: x64-linux
-            # codecs: true installs OpenJPEG and CharLS, so the JPEG 2000 and
-            # JPEG-LS codecs and their tests are built (#1273). The entries
-            # without it, and the other workflows, build without the two
-            # libraries and run the "without OpenJPEG/CharLS" cases.
-            codecs: true
-          - os: ubuntu-24.04
-            compiler: clang
-            cc: clang
-            cxx: clang++
-            triplet: x64-linux
-          # macOS: use explicit /usr/bin paths to ensure Apple Clang (Xcode)
-          # is used instead of Homebrew LLVM Clang, which lacks std::format
-          - os: macos-15
-            compiler: clang
-            cc: /usr/bin/clang
-            cxx: /usr/bin/clang++
-            triplet: arm64-osx
-            codecs: true
-          # Windows 2022 with MSVC for cross-platform compatibility
-          - os: windows-2022
-            compiler: msvc
-            triplet: x64-windows
+        # Run macos-15 hosted builds only on main targets or manual dispatch
+        # (Ubuntu GCC/Clang and Windows MSVC continue to validate develop PRs).
+        include: ${{ fromJSON(((github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main') || github.event_name == 'workflow_dispatch') && '[{"os":"ubuntu-24.04","compiler":"gcc","cc":"gcc","cxx":"g++","triplet":"x64-linux","codecs":true},{"os":"ubuntu-24.04","compiler":"clang","cc":"clang","cxx":"clang++","triplet":"x64-linux"},{"os":"macos-15","compiler":"clang","cc":"/usr/bin/clang","cxx":"/usr/bin/clang++","triplet":"arm64-osx","codecs":true},{"os":"windows-2022","compiler":"msvc","triplet":"x64-windows"}]') || '[{"os":"ubuntu-24.04","compiler":"gcc","cc":"gcc","cxx":"g++","triplet":"x64-linux","codecs":true},{"os":"ubuntu-24.04","compiler":"clang","cc":"clang","cxx":"clang++","triplet":"x64-linux"},{"os":"windows-2022","compiler":"msvc","triplet":"x64-windows"}]') }}
 
     steps:
     - name: Checkout pacs_system
