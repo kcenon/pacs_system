@@ -10,12 +10,9 @@
 name: Release
 
 on:
-  workflow_dispatch:
-    inputs:
-      version:
-        description: 'Release version (semver, e.g., 0.2.0)'
-        required: true
-        type: string
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
 
 permissions:
   contents: write
@@ -27,10 +24,26 @@ jobs:
     timeout-minutes: 5
 
     steps:
+      - name: Resolve target version
+        id: target
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="${INPUT_VERSION#v}"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+
       - name: Validate semver format
         shell: bash
+        env:
+          VERSION: ${{ steps.target.outputs.version }}
         run: |
-          VERSION="${{ inputs.version }}"
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
             echo "ERROR: Invalid version format: $VERSION"
             echo "Expected: MAJOR.MINOR.PATCH[-PRERELEASE] (e.g., 2.0.0 or 2.0.0-rc.1)"
@@ -39,13 +52,16 @@ jobs:
           echo "Version format valid: $VERSION"
 
       - name: Check tag does not already exist
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
+        env:
+          TARGET_TAG: ${{ steps.target.outputs.tag }}
         run: |
-          if git ls-remote --tags "https://github.com/${{ github.repository }}" "v${{ inputs.version }}" | grep -q .; then
-            echo "ERROR: Tag v${{ inputs.version }} already exists"
+          if git ls-remote --tags "https://github.com/${{ github.repository }}" "${TARGET_TAG}" | grep -q .; then
+            echo "ERROR: Tag ${TARGET_TAG} already exists"
             exit 1
           fi
-          echo "Tag v${{ inputs.version }} is available"
+          echo "Tag ${TARGET_TAG} is available"
 
       - name: Checkout code
         uses: actions/checkout@v7
@@ -53,7 +69,7 @@ jobs:
       - name: Verify version consistency
         shell: bash
         env:
-          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_VERSION: ${{ steps.target.outputs.version }}
         run: |
           # Parses multi-line project(), vcpkg.json version-semver (as JSON),
           # Doxyfile PROJECT_NUMBER and the local overlay port manifest.
@@ -195,18 +211,39 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Resolve release target
+        id: target
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v${INPUT_VERSION#v}"
+          fi
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
       - name: Create and push annotated tag
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TARGET_TAG: ${{ steps.target.outputs.tag }}
         run: |
           git config user.name "${{ github.actor }}"
           git config user.email "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
-          git tag -a "v${{ inputs.version }}" -m "Release v${{ inputs.version }}"
-          git push origin "v${{ inputs.version }}"
+          git tag -a "${TARGET_TAG}" -m "Release ${TARGET_TAG}"
+          git push origin "${TARGET_TAG}"
 
       - name: Find previous tag
         id: previous_tag
         shell: bash
+        env:
+          TARGET_TAG: ${{ steps.target.outputs.tag }}
         run: |
-          previous_tag=$(git describe --tags --abbrev=0 "v${{ inputs.version }}^" 2>/dev/null || true)
+          previous_tag=$(git describe --tags --abbrev=0 "${TARGET_TAG}^" 2>/dev/null || true)
           echo "tag=$previous_tag" >> "$GITHUB_OUTPUT"
 
       - name: Generate changelog from conventional commits
@@ -215,7 +252,7 @@ jobs:
         uses: requarks/changelog-action@v1
         with:
           token: ${{ github.token }}
-          fromTag: "v${{ inputs.version }}"
+          fromTag: ${{ steps.target.outputs.tag }}
           toTag: ${{ steps.previous_tag.outputs.tag }}
           writeToFile: false
           useGitmojis: false
@@ -223,11 +260,13 @@ jobs:
       - name: Build release notes
         shell: bash
         env:
+          TARGET_TAG: ${{ steps.target.outputs.tag }}
+          TARGET_VERSION: ${{ steps.target.outputs.version }}
           PREVIOUS_TAG: ${{ steps.previous_tag.outputs.tag }}
           CHANGELOG: ${{ steps.changelog.outputs.changes }}
         run: |
           cat <<EOF > RELEASE_NOTES.md
-          ## pacs_system v${{ inputs.version }}
+          ## pacs_system ${TARGET_TAG}
 
           Modern C++20 PACS implementation for DICOM medical imaging.
 
@@ -235,7 +274,7 @@ jobs:
 
           **vcpkg overlay port** - reference this tag in your overlay:
           \`\`\`
-          "version-semver": "${{ inputs.version }}"
+          "version-semver": "${TARGET_VERSION}"
           \`\`\`
 
           **CMake FetchContent** - pin to this release:
@@ -243,7 +282,7 @@ jobs:
           FetchContent_Declare(
             pacs_system
             GIT_REPOSITORY https://github.com/kcenon/pacs_system.git
-            GIT_TAG        v${{ inputs.version }}
+            GIT_TAG        ${TARGET_TAG}
           )
           \`\`\`
 
@@ -251,7 +290,7 @@ jobs:
 
           This release was verified against the four PACS medical-domain
           release gates. See
-          [docs/RELEASE_GATES.md](https://github.com/kcenon/pacs_system/blob/v${{ inputs.version }}/docs/RELEASE_GATES.md)
+          [docs/RELEASE_GATES.md](https://github.com/kcenon/pacs_system/blob/${TARGET_TAG}/docs/RELEASE_GATES.md)
           for the full gate matrix, exact commands, and workflow names.
 
           | Gate | CI workflow |
@@ -276,8 +315,8 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: "v${{ inputs.version }}"
-          name: "pacs_system v${{ inputs.version }}"
+          tag_name: ${{ steps.target.outputs.tag }}
+          name: "pacs_system ${{ steps.target.outputs.tag }}"
           body_path: RELEASE_NOTES.md
           draft: false
-          prerelease: false
+          prerelease: ${{ contains(steps.target.outputs.tag, '-') }}

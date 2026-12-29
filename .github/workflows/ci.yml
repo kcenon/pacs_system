@@ -35,32 +35,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # macOS arm64 builds run via local-macos.yml (job name: macos-15 / clang) and scripts/ci/macos-arm64.yml.
         include:
-          # Ubuntu 24.04 provides GCC 13+ with std::format support
           - os: ubuntu-24.04
             compiler: gcc
             cc: gcc
             cxx: g++
             triplet: x64-linux
-            # codecs: true installs OpenJPEG and CharLS, so the JPEG 2000 and
-            # JPEG-LS codecs and their tests are built (#1273). The entries
-            # without it, and the other workflows, build without the two
-            # libraries and run the "without OpenJPEG/CharLS" cases.
             codecs: true
           - os: ubuntu-24.04
             compiler: clang
             cc: clang
             cxx: clang++
             triplet: x64-linux
-          # macOS: use explicit /usr/bin paths to ensure Apple Clang (Xcode)
-          # is used instead of Homebrew LLVM Clang, which lacks std::format
-          - os: macos-15
-            compiler: clang
-            cc: /usr/bin/clang
-            cxx: /usr/bin/clang++
-            triplet: arm64-osx
-            codecs: true
-          # Windows 2022 with MSVC for cross-platform compatibility
           - os: windows-2022
             compiler: msvc
             triplet: x64-windows
@@ -90,18 +77,6 @@ jobs:
         if [ "${{ matrix.codecs }}" = "true" ]; then
           sudo apt install -y libopenjp2-7-dev libcharls-dev
         fi
-
-    - name: Install dependencies (macOS)
-      if: runner.os == 'macOS'
-      run: |
-        brew install ninja pkg-config sqlite3 openssl@3 googletest fmt jpeg-turbo icu4c
-        if [ "${{ matrix.codecs }}" = "true" ]; then
-          brew install openjpeg charls
-        fi
-
-    - name: Link OpenSSL 3 (macOS)
-      if: runner.os == 'macOS'
-      uses: ./pacs_system/.github/actions/link-openssl-3
 
     - name: Setup MSVC (Windows)
       if: runner.os == 'Windows'

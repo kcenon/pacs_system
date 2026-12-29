@@ -63,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15]
+        os: [ubuntu-24.04]
 
     steps:
     - name: Checkout pacs_system
@@ -335,7 +335,7 @@ jobs:
         echo "| Platform | Status |" >> $GITHUB_STEP_SUMMARY
         echo "|----------|--------|" >> $GITHUB_STEP_SUMMARY
 
-        for os in ubuntu-24.04 macos-15; do
+        for os in ubuntu-24.04; do
           status="⏭️ Skipped"
           if [ -d "test-results/dcmtk-cpp-results-$os" ]; then
             status="✅ Completed"
@@ -349,7 +349,7 @@ jobs:
         echo "| Platform | Status |" >> $GITHUB_STEP_SUMMARY
         echo "|----------|--------|" >> $GITHUB_STEP_SUMMARY
 
-        for os in ubuntu-24.04 macos-15; do
+        for os in ubuntu-24.04; do
           status="⏭️ Skipped"
           if [ -d "test-results/dcmtk-shell-logs-$os" ]; then
             status="✅ Completed"
