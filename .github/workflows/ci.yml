@@ -101,9 +101,9 @@ jobs:
       id: vcpkg-installed
       with:
         path: ${{ github.workspace }}/pacs_system/vcpkg_installed
-        key: ${{ runner.os }}-${{ matrix.compiler }}-vcpkg-installed-${{ matrix.triplet }}-${{ hashFiles('pacs_system/vcpkg.json', 'pacs_system/vcpkg-configuration.json') }}
+        key: ${{ runner.os }}-${{ matrix.compiler }}-vcpkg-installed-${{ matrix.triplet }}${{ runner.os == 'Windows' && '-storage' || '' }}-${{ hashFiles('pacs_system/vcpkg.json', 'pacs_system/vcpkg-configuration.json') }}
         restore-keys: |
-          ${{ runner.os }}-${{ matrix.compiler }}-vcpkg-installed-${{ matrix.triplet }}-
+          ${{ runner.os }}-${{ matrix.compiler }}-vcpkg-installed-${{ matrix.triplet }}${{ runner.os == 'Windows' && '-storage' || '' }}-
 
     - name: Install dependencies with vcpkg (Unix)
       if: runner.os != 'Windows' && steps.vcpkg-installed.outputs.cache-hit != 'true'
@@ -117,7 +117,7 @@ jobs:
       id: vcpkg_install_windows
       shell: pwsh
       run: |
-        ${{ env.VCPKG_ROOT }}\vcpkg install --x-manifest-root=pacs_system --x-install-root=${{ github.workspace }}\pacs_system\vcpkg_installed --triplet ${{ matrix.triplet }}
+        ${{ env.VCPKG_ROOT }}\vcpkg install --x-manifest-root=pacs_system --x-install-root=${{ github.workspace }}\pacs_system\vcpkg_installed --triplet ${{ matrix.triplet }} --x-feature=storage
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     - name: Build application (vcpkg - Unix)
@@ -171,8 +171,7 @@ jobs:
           -DPACS_BUILD_STORAGE=ON `
           -DCMAKE_TOOLCHAIN_FILE="${{ env.CMAKE_TOOLCHAIN_FILE }}" `
           -DVCPKG_INSTALLED_DIR="${{ github.workspace }}/pacs_system/vcpkg_installed" `
-          -DCMAKE_CXX_FLAGS="/std:c++20 /permissive- /Zc:__cplusplus /EHsc" `
-          -DCMAKE_TRY_COMPILE_TARGET_TYPE="STATIC_LIBRARY"
+          -DVCPKG_MANIFEST_FEATURES=storage
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
         cmake --build . --config Release --parallel
