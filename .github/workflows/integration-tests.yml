@@ -67,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(((github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main') || github.event_name == 'workflow_dispatch') && '["ubuntu-24.04","macos-15","windows-2022"]') || '["ubuntu-24.04","windows-2022"]') }}
+        os: [ubuntu-24.04, windows-2022]
         build_type: [Release]
 
     steps:
@@ -796,14 +796,11 @@ jobs:
         # Check for test result files
         for suite in unit integration stability-smoke; do
           ubuntu_status="⏭️ Skipped"
-          macos_status="⏭️ Skipped"
+          macos_status="Local CI"
           windows_status="⏭️ Skipped"
 
           if [ -f "test-results/${suite}-test-results-ubuntu-24.04/${suite}-test-results.xml" ]; then
             ubuntu_status="✅ Passed"
-          fi
-          if [ -f "test-results/${suite}-test-results-macos-15/${suite}-test-results.xml" ]; then
-            macos_status="✅ Passed"
           fi
           if [ -f "test-results/${suite}-test-results-windows-2022/${suite}-test-results.xml" ]; then
             windows_status="✅ Passed"
