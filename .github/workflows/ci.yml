@@ -35,9 +35,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Run macos-15 hosted builds only on main targets or manual dispatch
-        # (Ubuntu GCC/Clang and Windows MSVC continue to validate develop PRs).
-        include: ${{ fromJSON(((github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.base_ref == 'main') || github.event_name == 'workflow_dispatch') && '[{"os":"ubuntu-24.04","compiler":"gcc","cc":"gcc","cxx":"g++","triplet":"x64-linux","codecs":true},{"os":"ubuntu-24.04","compiler":"clang","cc":"clang","cxx":"clang++","triplet":"x64-linux"},{"os":"macos-15","compiler":"clang","cc":"/usr/bin/clang","cxx":"/usr/bin/clang++","triplet":"arm64-osx","codecs":true},{"os":"windows-2022","compiler":"msvc","triplet":"x64-windows"}]') || '[{"os":"ubuntu-24.04","compiler":"gcc","cc":"gcc","cxx":"g++","triplet":"x64-linux","codecs":true},{"os":"ubuntu-24.04","compiler":"clang","cc":"clang","cxx":"clang++","triplet":"x64-linux"},{"os":"windows-2022","compiler":"msvc","triplet":"x64-windows"}]') }}
+        # macOS arm64 builds run via local-macos.yml (job name: macos-15 / clang) and scripts/ci/macos-arm64.yml.
+        include:
+          - os: ubuntu-24.04
+            compiler: gcc
+            cc: gcc
+            cxx: g++
+            triplet: x64-linux
+            codecs: true
+          - os: ubuntu-24.04
+            compiler: clang
+            cc: clang
+            cxx: clang++
+            triplet: x64-linux
+          - os: windows-2022
+            compiler: msvc
+            triplet: x64-windows
 
     steps:
     - name: Checkout pacs_system
@@ -64,18 +77,6 @@ jobs:
         if [ "${{ matrix.codecs }}" = "true" ]; then
           sudo apt install -y libopenjp2-7-dev libcharls-dev
         fi
-
-    - name: Install dependencies (macOS)
-      if: runner.os == 'macOS'
-      run: |
-        brew install ninja pkg-config sqlite3 openssl@3 googletest fmt jpeg-turbo icu4c
-        if [ "${{ matrix.codecs }}" = "true" ]; then
-          brew install openjpeg charls
-        fi
-
-    - name: Link OpenSSL 3 (macOS)
-      if: runner.os == 'macOS'
-      uses: ./pacs_system/.github/actions/link-openssl-3
 
     - name: Setup MSVC (Windows)
       if: runner.os == 'Windows'
