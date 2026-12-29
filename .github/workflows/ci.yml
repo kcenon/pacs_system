@@ -101,9 +101,9 @@ jobs:
       id: vcpkg-installed
       with:
         path: ${{ github.workspace }}/pacs_system/vcpkg_installed
-        key: ${{ runner.os }}-${{ matrix.compiler }}-vcpkg-installed-${{ matrix.triplet }}-${{ hashFiles('pacs_system/vcpkg.json', 'pacs_system/vcpkg-configuration.json') }}
+        key: ${{ runner.os }}-${{ matrix.compiler }}-vcpkg-installed-${{ matrix.triplet }}${{ runner.os == 'Windows' && '-storage' || '' }}-${{ hashFiles('pacs_system/vcpkg.json', 'pacs_system/vcpkg-configuration.json') }}
         restore-keys: |
-          ${{ runner.os }}-${{ matrix.compiler }}-vcpkg-installed-${{ matrix.triplet }}-
+          ${{ runner.os }}-${{ matrix.compiler }}-vcpkg-installed-${{ matrix.triplet }}${{ runner.os == 'Windows' && '-storage' || '' }}-
 
     - name: Install dependencies with vcpkg (Unix)
       if: runner.os != 'Windows' && steps.vcpkg-installed.outputs.cache-hit != 'true'
@@ -115,10 +115,10 @@ jobs:
     - name: Install dependencies with vcpkg (Windows)
       if: runner.os == 'Windows' && steps.vcpkg-installed.outputs.cache-hit != 'true'
       id: vcpkg_install_windows
-      continue-on-error: true
       shell: pwsh
       run: |
-        ${{ env.VCPKG_ROOT }}\vcpkg install --x-manifest-root=pacs_system --x-install-root=${{ github.workspace }}\pacs_system\vcpkg_installed --triplet ${{ matrix.triplet }}
+        ${{ env.VCPKG_ROOT }}\vcpkg install --x-manifest-root=pacs_system --x-install-root=${{ github.workspace }}\pacs_system\vcpkg_installed --triplet ${{ matrix.triplet }} --x-feature=storage
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     - name: Build application (vcpkg - Unix)
       if: runner.os != 'Windows' && steps.vcpkg_install_unix.outcome != 'failure'
@@ -140,6 +140,7 @@ jobs:
           -DPACS_BUILD_STORAGE=ON \
           -DPACS_REQUIRE_CODECS="$PACS_REQUIRE_CODECS" \
           -DCMAKE_TOOLCHAIN_FILE="${{ env.CMAKE_TOOLCHAIN_FILE }}" \
+          -DVCPKG_INSTALLED_DIR="${{ github.workspace }}/pacs_system/vcpkg_installed" \
           -DCMAKE_C_COMPILER=${{ matrix.cc }} \
           -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
 
@@ -149,13 +150,10 @@ jobs:
         CTEST_EXCLUDE: ${{ matrix.ctest_exclude }}
 
     # pwsh does not stop when a native command fails, and ctest exits 0 when it
-    # finds no tests: a failed configure or build used to end in "No tests were
-    # found!!!" and a passing step. Both Windows steps therefore check each exit
-    # code and pass --no-tests=error.
+    # finds no tests: check each exit code and pass --no-tests=error.
     - name: Build application (vcpkg - Windows)
-      if: runner.os == 'Windows' && steps.vcpkg_install_windows.outcome != 'failure'
+      if: runner.os == 'Windows'
       id: build_vcpkg_windows
-      continue-on-error: true
       working-directory: pacs_system
       shell: pwsh
       run: |
@@ -172,13 +170,14 @@ jobs:
           -DPACS_BUILD_EXAMPLES=OFF `
           -DPACS_BUILD_STORAGE=ON `
           -DCMAKE_TOOLCHAIN_FILE="${{ env.CMAKE_TOOLCHAIN_FILE }}" `
-          -DCMAKE_CXX_FLAGS="/std:c++20 /permissive- /Zc:__cplusplus /EHsc" `
-          -DCMAKE_TRY_COMPILE_TARGET_TYPE="STATIC_LIBRARY"
+          -DVCPKG_INSTALLED_DIR="${{ github.workspace }}/pacs_system/vcpkg_installed" `
+          -DVCPKG_MANIFEST_FEATURES=storage
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
         cmake --build . --config Release --parallel
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         ctest -C Release --output-on-failure --timeout 120 --no-tests=error
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     - name: Build application (fallback - Unix)
       if: runner.os != 'Windows' && (steps.vcpkg_install_unix.outcome == 'failure' || steps.build_vcpkg_unix.outcome != 'success')
@@ -210,54 +209,6 @@ jobs:
         ctest --output-on-failure --timeout 120 --no-tests=error ${CTEST_EXCLUDE:+--exclude-regex "$CTEST_EXCLUDE"}
       env:
         CTEST_EXCLUDE: ${{ matrix.ctest_exclude }}
-
-    - name: Build application (fallback - Windows)
-      if: runner.os == 'Windows' && (steps.vcpkg_install_windows.outcome == 'failure' || steps.build_vcpkg_windows.outcome != 'success')
-      id: build_fallback_windows
-      working-directory: pacs_system
-      shell: pwsh
-      # Known failing (#1266), so this step reports failure without failing the
-      # job: the vcpkg manifest build stops at kcenon-logger-system (link errors
-      # on x64-windows), and this fallback turns manifest mode off, so ICU and
-      # the other dependencies are missing. Windows unit tests run in
-      # integration-tests.yml (Build & Unit Tests (windows-2022)). Remove
-      # continue-on-error when #1266 is fixed.
-      continue-on-error: true
-      run: |
-        Write-Host "vcpkg build failed. Falling back to system libraries..."
-        if (Test-Path build) { Remove-Item -Recurse -Force build }
-        New-Item -ItemType Directory -Path build
-        cd build
-
-        cmake .. `
-          -G Ninja `
-          -DCMAKE_BUILD_TYPE=Release `
-          -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF `
-          -DPACS_WARNINGS_AS_ERRORS=OFF `
-          -DPACS_BUILD_TESTS=ON `
-          -DPACS_BUILD_EXAMPLES=OFF `
-          -DPACS_BUILD_STORAGE=ON `
-          -DVCPKG_MANIFEST_MODE=OFF `
-          -DCMAKE_CXX_FLAGS="/std:c++20 /permissive- /Zc:__cplusplus /EHsc" `
-          -DCMAKE_TRY_COMPILE_TARGET_TYPE="STATIC_LIBRARY"
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-        cmake --build . --config Release --parallel
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        ctest -C Release --output-on-failure --timeout 120 --no-tests=error
-
-    - name: Record Windows build outcome
-      if: always() && runner.os == 'Windows'
-      shell: bash
-      run: |
-        # continue-on-error above keeps the job green; record the real outcomes
-        # so the known failure (#1266) stays visible in the job summary
-        vcpkg_outcome='${{ steps.build_vcpkg_windows.outcome }}'
-        fallback_outcome='${{ steps.build_fallback_windows.outcome }}'
-        echo "Windows build and tests: vcpkg path ${vcpkg_outcome:-skipped}, fallback ${fallback_outcome:-skipped} (known failure, quarantined under #1266)" >> "$GITHUB_STEP_SUMMARY"
-        if [ "$fallback_outcome" = failure ]; then
-          echo "::warning title=Known failure (#1266)::The Windows build and tests did not run; continue-on-error keeps this job green until #1266 is fixed"
-        fi
 
     - name: Upload test results
       if: always()

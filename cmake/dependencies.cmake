@@ -44,6 +44,7 @@ if(PACS_BUILD_STORAGE)
     else()
         # Fallback to FetchContent
         message(STATUS "System SQLite3 not found, fetching from source...")
+        enable_language(C)
 
         FetchContent_Declare(
             sqlite3
