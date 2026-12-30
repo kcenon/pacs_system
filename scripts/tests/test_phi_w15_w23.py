@@ -177,14 +177,93 @@ class PhiMilestone6EvidenceTests(unittest.TestCase):
         self.assertIn("BLOCKED", deid_md)
         self.assertIn("burned-in pixels", deid_md.lower())
 
-    def test_honest_blocked_evidence_for_w15_w22_and_w23(self) -> None:
-        # W15 must stay blocked on external salus-lang#580-#581
-        for rel in ("w15/archive.json", "w15/roundtrip.json", "w15/correlated.json", "w15/qido.json"):
-            data = json.loads((PHI_DIR / rel).read_text(encoding="utf-8"))
-            self.assertEqual(data["status"], "blocked", f"{rel} must be recorded as blocked")
-            self.assertIn("kcenon/salus-lang#580", data["blocking_dependencies"])
-            self.assertIn("kcenon/salus-lang#581", data["blocking_dependencies"])
+    def test_w15_salus_and_browser_roundtrip_evidence(self) -> None:
+        w15_meta = (
+            ("w15/archive.json", "V50"),
+            ("w15/roundtrip.json", "V51"),
+            ("w15/correlated.json", "V52"),
+            ("w15/qido.json", "V53"),
+        )
+        loaded: dict[str, dict] = {}
+        for rel, vid in w15_meta:
+            raw = (PHI_DIR / rel).read_text(encoding="utf-8")
+            for pid in ("TEST-001", "TEST-002", "TEST-003", "TEST-DEL"):
+                self.assertNotIn(pid, raw, f"Raw synthetic PatientID leaked in {rel}")
+            data = json.loads(raw)
+            self.assertEqual(data["work_item"], "W15")
+            self.assertEqual(data["verification_id"], vid)
+            self.assertEqual(data["status"], "passed")
+            self.assertTrue(data["synthetic_only"])
+            self.assertEqual(data["sensitive_marker_leaks"], 0)
+            loaded[rel] = data
 
+        # V50: per-configuration empty isolated archives (3 patients, 4 studies, 8 instances)
+        arch = loaded["w15/archive.json"]
+        self.assertEqual(arch["pacs_local_separate_process_verification"]["patients"], 3)
+        self.assertEqual(arch["pacs_local_separate_process_verification"]["studies"], 4)
+        self.assertEqual(arch["pacs_local_separate_process_verification"]["instances"], 8)
+        self.assertTrue(arch["pacs_local_separate_process_verification"]["pixel_and_preamble_match"])
+        for cname in ("salus_http_client", "salus_stdlib_dicom", "salus_experimental_linked"):
+            carch = arch["client_archives"][cname]
+            self.assertEqual(carch["status"], "passed")
+            ver = carch["separate_process_verification"]
+            self.assertEqual((ver["patients"], ver["studies"], ver["instances"]), (3, 4, 8))
+            self.assertTrue(ver["all_match"])
+        self.assertEqual(arch["client_archives"]["salus_stdlib_dicom"]["separate_process_verification"]["salus_dicom_read_part10_count"], 8)
+        self.assertEqual(arch["client_archives"]["salus_experimental_linked"]["separate_process_verification"]["salus_dicom_read_part10_count"], 8)
+
+        # V51: browser + standard clients + separately reported experimental linked client
+        rt = loaded["w15/roundtrip.json"]
+        self.assertEqual(rt["client_matrix"]["browser_baseline_b"]["status"], "passed")
+        self.assertEqual(rt["client_matrix"]["browser_candidate_c"]["status"], "passed")
+        self.assertTrue(rt["browser_equivalence"]["w03_matrix_parity_verified"])
+        for cname in ("salus_http_client", "salus_stdlib_dicom"):
+            self.assertNotIn("salus_experimental_linked", rt["client_matrix"])
+            for prof in ("baseline_b", "candidate_c"):
+                p = rt["client_matrix"][cname]["profiles"][prof]
+                self.assertEqual(p["status"], "passed")
+                self.assertEqual(p["executed_count"], 50)
+                self.assertTrue(p["row_field_total_parity_with_w03"])
+        exp_rt = rt["experimental_linked_client"]["salus_experimental_linked"]
+        for prof in ("baseline_b", "candidate_c"):
+            self.assertEqual(exp_rt["profiles"][prof]["status"], "passed")
+            self.assertEqual(exp_rt["profiles"][prof]["executed_count"], 50)
+
+        # V52: T049-T064 correlated server vs Salus failure invariants
+        corr = loaded["w15/correlated.json"]
+        self.assertEqual(corr["pacs_and_browser_correlation"]["server_failure_protected_bytes"], 0)
+        self.assertEqual(corr["pacs_and_browser_correlation"]["browser_failure_final_disclosures"], 0)
+        self.assertEqual(corr["salus_local_reveal_correlation"]["server_failure_protected_bytes"], 0)
+        self.assertEqual(corr["salus_local_reveal_correlation"]["salus_failure_final_disclosures"], 0)
+        for container, cname in (
+            (corr["salus_local_reveal_correlation"]["standard_clients"], "salus_http_client"),
+            (corr["salus_local_reveal_correlation"]["standard_clients"], "salus_stdlib_dicom"),
+            (corr["experimental_linked_client"], "salus_experimental_linked"),
+        ):
+            for prof in ("baseline_b", "candidate_c"):
+                p = container[cname]["profiles"][prof]
+                self.assertEqual(p["status"], "passed")
+                self.assertEqual(p["executed_count"], 16)
+                self.assertEqual(p["server_failure_protected_bytes"], 0)
+                self.assertEqual(p["client_failure_final_disclosures"], 0)
+                self.assertTrue(p["server_approval_preserved_on_local_reveal_failure"])
+
+        # V53: QIDO-RS route closure verified end-to-end across all 3 Salus clients
+        qido = loaded["w15/qido.json"]
+        self.assertEqual(qido["pacs_direct_qido_pilot_closure"]["http_status"], 403)
+        self.assertEqual(qido["pacs_direct_qido_pilot_closure"]["error_code"], "ROUTE_CLOSED")
+        self.assertEqual(qido["pacs_direct_qido_pilot_closure"]["protected_bytes"], 0)
+        for container, cname in (
+            (qido["salus_client_qido_probes"], "salus_http_client"),
+            (qido["salus_client_qido_probes"], "salus_stdlib_dicom"),
+            (qido["experimental_linked_client"], "salus_experimental_linked"),
+        ):
+            for prof in ("baseline_b", "candidate_c"):
+                routes = container[cname]["profiles"][prof]["routes"]
+                self.assertEqual(len(routes), 5)
+                self.assertTrue(all(r["http_status"] == 403 and r["route_closed"] and r["protected_bytes"] == 0 for r in routes))
+
+    def test_honest_blocked_evidence_for_w22_and_w23(self) -> None:
         # W22 full readiness, 24h endurance, power loss, external peers, and full platforms must stay blocked
         for rel in ("w22/full.json", "w22/endurance.json", "w22/durability.json", "w22/peers.json", "w22/platforms.json"):
             data = json.loads((PHI_DIR / rel).read_text(encoding="utf-8"))

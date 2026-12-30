@@ -127,6 +127,11 @@ public:
         revision_ = std::move(rev);
     }
 
+    void set_fixture_ids(w03_fixture_ids ids) {
+        std::lock_guard<std::mutex> lk(mu_);
+        ids_ = ids;
+    }
+
     void revoke_session(const std::string& session_id) {
         std::lock_guard<std::mutex> lk(mu_);
         revoked_sessions_.insert(session_id);
