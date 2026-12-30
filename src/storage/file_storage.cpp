@@ -10,6 +10,7 @@
 #include <kcenon/pacs/storage/file_storage.h>
 
 #include <kcenon/pacs/core/dicom_tag_constants.h>
+#include <kcenon/pacs/core/result.h>
 #include <kcenon/pacs/encoding/transfer_syntax.h>
 #include <kcenon/pacs/encoding/vr_type.h>
 
@@ -19,6 +20,7 @@
 #include <random>
 #include <set>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace kcenon::pacs::storage {
@@ -32,10 +34,25 @@ namespace {
 constexpr int kMissingRequiredUid = -1;
 constexpr int kDuplicateInstance = -2;
 constexpr int kFileNotFound = -3;
-constexpr int kFileWriteError = -4;
 constexpr int kFileReadError = -5;
-constexpr int kDirectoryCreateError = -6;
 constexpr int kIntegrityError = -7;
+
+/// Check whether a filename is an interrupted store() temporary file:
+/// "<name><extension>.tmp.<digits>"
+[[nodiscard]] auto is_temporary_file(const std::filesystem::path& path,
+                                       const std::string& extension) -> bool {
+    const auto marker = extension + ".tmp.";
+    const auto name = path.filename().string();
+    const auto at = name.rfind(marker);
+    if (at == std::string::npos) {
+        return false;
+    }
+    const auto digits = name.substr(at + marker.size());
+    return !digits.empty() &&
+           std::all_of(digits.begin(), digits.end(), [](unsigned char c) {
+               return c >= '0' && c <= '9';
+           });
+}
 
 /// Generate a unique temporary filename
 ///
@@ -51,11 +68,9 @@ auto generate_temp_filename(const std::filesystem::path& base)
     return base.parent_path() / temp_name;
 }
 
-/// Removes the temporary files generate_temp_filename() names, "<file><extension>.tmp.<digits>". One is on
-/// disk only while store() writes it, so any found before this storage stores anything is left over from a
-/// process that died mid-write: nothing will rename it, and it held no acknowledged object.
-void remove_leftover_temporaries(const std::filesystem::path& root, const std::string& extension) {
-    const auto marker = extension + ".tmp.";
+/// Removes leftover temporary files written by interrupted store() calls.
+void remove_leftover_temporaries(const std::filesystem::path& root,
+                                 const std::string& extension) {
     std::vector<std::filesystem::path> leftovers;
     std::error_code ec;
     for (const auto& entry : std::filesystem::recursive_directory_iterator(root, ec)) {
@@ -63,14 +78,7 @@ void remove_leftover_temporaries(const std::filesystem::path& root, const std::s
         if (!entry.is_regular_file(entry_error)) {
             continue;
         }
-        const auto name = entry.path().filename().string();
-        const auto at = name.rfind(marker);
-        if (at == std::string::npos) {
-            continue;
-        }
-        const auto digits = name.substr(at + marker.size());
-        if (!digits.empty() && std::all_of(digits.begin(), digits.end(),
-                                           [](unsigned char c) { return c >= '0' && c <= '9'; })) {
+        if (is_temporary_file(entry.path(), extension)) {
             leftovers.push_back(entry.path());
         }
     }
@@ -78,6 +86,11 @@ void remove_leftover_temporaries(const std::filesystem::path& root, const std::s
         std::error_code ignored;
         std::filesystem::remove(path, ignored);
     }
+}
+
+/// Check if a UID consists only of dots or is empty (would escape root_path)
+[[nodiscard]] auto has_valid_path_uid(std::string_view uid) -> bool {
+    return !uid.empty() && uid.find_first_not_of('.') != std::string::npos;
 }
 
 }  // namespace
@@ -95,10 +108,11 @@ file_storage::file_storage(const file_storage_config& config)
         // Ignore error - will be caught during store operations
     }
 
-    // Rebuild index from existing files, after removing what an interrupted store() left behind
-    if (std::filesystem::exists(config_.root_path)) {
+    // Remove temporary files left by an interrupted store(), without loading
+    // every archived object path into memory at startup.
+    std::error_code exists_ec;
+    if (std::filesystem::exists(config_.root_path, exists_ec)) {
         remove_leftover_temporaries(config_.root_path, config_.file_extension);
-        (void)rebuild_index();
     }
 }
 
@@ -109,13 +123,14 @@ file_storage::file_storage(const file_storage_config& config)
 auto file_storage::store(const core::dicom_dataset& dataset) -> VoidResult {
     auto syntax = native_store_syntax(dataset);
     if (syntax.is_err()) return syntax.error();
-    return store(dataset,syntax.value());
+    return store(dataset, syntax.value());
 }
 
 auto file_storage::store(const core::dicom_dataset& dataset,
                          const encoding::transfer_syntax& syntax) -> VoidResult {
-    auto validation = core::dicom_file::validate_pixel_data_representation(dataset,syntax);
+    auto validation = core::dicom_file::validate_pixel_data_representation(dataset, syntax);
     if (validation.is_err()) return validation;
+
     // Extract required UIDs
     auto study_uid = dataset.get_string(core::tags::study_instance_uid);
     auto series_uid = dataset.get_string(core::tags::series_instance_uid);
@@ -137,55 +152,55 @@ auto file_storage::store(const core::dicom_dataset& dataset,
         }
     }
 
-    // Build file path based on naming scheme
-    std::filesystem::path file_path;
-    switch (config_.naming) {
-        case naming_scheme::uid_hierarchical:
-            file_path = build_path(study_uid, series_uid, sop_uid);
-            break;
-        case naming_scheme::date_hierarchical: {
-            auto study_date = dataset.get_string(core::tags::study_date);
-            if (study_date.empty()) {
-                // Use current date if study date not available
-                auto now = std::chrono::system_clock::now();
-                auto time = std::chrono::system_clock::to_time_t(now);
-                std::tm tm_buf{};
-#ifdef _WIN32
-                localtime_s(&tm_buf, &time);
-#else
-                localtime_r(&time, &tm_buf);
-#endif
-                char date_str[9];
-                std::strftime(date_str, sizeof(date_str), "%Y%m%d", &tm_buf);
-                study_date = date_str;
-            }
-            file_path = build_date_path(study_date, study_uid, sop_uid);
-            break;
+    const auto file_path = expected_file_path(dataset);
+
+    // Handle duplicate checking in O(1)/O(log N) without scanning the archive tree.
+    std::optional<std::filesystem::path> existing_path;
+    if (auto cached = cache_lookup(sop_uid)) {
+        std::error_code ec;
+        if (std::filesystem::is_regular_file(*cached, ec)) {
+            existing_path = *cached;
+        } else {
+            std::unique_lock lock(mutex_);
+            cache_erase_locked(sop_uid);
         }
-        case naming_scheme::flat:
-            file_path = config_.root_path /
-                        (sanitize_uid(sop_uid) + config_.file_extension);
-            break;
+    }
+    if (!existing_path) {
+        std::error_code ec;
+        if (std::filesystem::is_regular_file(file_path, ec)) {
+            existing_path = file_path;
+        }
+    }
+    if (!existing_path) {
+        std::function<std::optional<std::filesystem::path>(std::string_view)> resolver;
+        {
+            std::shared_lock lock(mutex_);
+            resolver = config_.path_resolver;
+        }
+        if (resolver) {
+            if (auto resolved = resolver(sop_uid)) {
+                std::error_code ec;
+                if (std::filesystem::is_regular_file(*resolved, ec)) {
+                    existing_path = *resolved;
+                }
+            }
+        }
     }
 
-    // Handle duplicate checking
     std::filesystem::path replaced_path;
-    {
-        std::shared_lock lock(mutex_);
-        if (index_.contains(sop_uid)) {
-            switch (config_.duplicate) {
-                case duplicate_policy::reject:
-                    return make_error<std::monostate>(
-                        kDuplicateInstance,
-                        "Instance already exists: " + sop_uid,
-                        "file_storage");
-                case duplicate_policy::ignore:
-                    return ok();
-                case duplicate_policy::replace:
-                    // Continue to overwrite. The new copy may belong to another study, and so another path.
-                    replaced_path = index_[sop_uid];
-                    break;
-            }
+    if (existing_path) {
+        switch (config_.duplicate) {
+            case duplicate_policy::reject:
+                return make_error<std::monostate>(
+                    kDuplicateInstance,
+                    "Instance already exists: " + sop_uid,
+                    "file_storage");
+            case duplicate_policy::ignore:
+                return ok();
+            case duplicate_policy::replace:
+                // Continue to overwrite. The new copy may belong to another study, and so another path.
+                replaced_path = *existing_path;
+                break;
         }
     }
 
@@ -195,7 +210,7 @@ auto file_storage::store(const core::dicom_dataset& dataset,
         std::filesystem::create_directories(file_path.parent_path(), ec);
         if (ec) {
             return make_error<std::monostate>(
-                kDirectoryCreateError,
+                error_codes::file_write_error,
                 "Failed to create directory: " + ec.message(),
                 "file_storage");
         }
@@ -206,9 +221,16 @@ auto file_storage::store(const core::dicom_dataset& dataset,
     auto save_result = core::dicom_file::save(temp_path, dataset, syntax);
 
     if (save_result.is_err()) {
-        std::filesystem::remove(temp_path);
+        std::error_code ignored;
+        std::filesystem::remove(temp_path, ignored);
+        const int err_code = save_result.error().code;
+        if (err_code == error_codes::encode_error ||
+            err_code == error_codes::unsupported_transfer_syntax ||
+            err_code == error_codes::invalid_sequence) {
+            return save_result.error();
+        }
         return make_error<std::monostate>(
-            kFileWriteError,
+            error_codes::file_write_error,
             "Failed to write DICOM file: " + save_result.error().message,
             "file_storage");
     }
@@ -217,21 +239,23 @@ auto file_storage::store(const core::dicom_dataset& dataset,
     std::error_code ec;
     std::filesystem::rename(temp_path, file_path, ec);
     if (ec) {
-        std::filesystem::remove(temp_path);
+        std::error_code ignored;
+        std::filesystem::remove(temp_path, ignored);
         return make_error<std::monostate>(
-            kFileWriteError,
+            error_codes::file_write_error,
             "Failed to rename temp file: " + ec.message(),
             "file_storage");
     }
 
-    // Update index
+    // Update bounded LRU path cache
     {
         std::unique_lock lock(mutex_);
-        index_[sop_uid] = file_path;
+        cache_insert_locked(sop_uid, file_path);
     }
 
     if (!replaced_path.empty() && replaced_path != file_path) {
-        std::filesystem::remove(replaced_path, ec);
+        std::error_code ignored;
+        std::filesystem::remove(replaced_path, ignored);
     }
 
     return ok();
@@ -245,22 +269,16 @@ auto file_storage::retrieve(std::string_view uid) -> Result<core::dicom_dataset>
 
 auto file_storage::retrieve_file(std::string_view sop_instance_uid)
     -> Result<core::dicom_file> {
-    std::filesystem::path file_path;
-
-    {
-        std::shared_lock lock(mutex_);
-        auto it = index_.find(std::string{sop_instance_uid});
-        if (it == index_.end()) {
-            return make_error<core::dicom_file>(
-                kFileNotFound,
-                "Instance not found: " + std::string{sop_instance_uid},
-                "file_storage");
-        }
-        file_path = it->second;
+    auto resolved = resolve_path(sop_instance_uid);
+    if (!resolved) {
+        return make_error<core::dicom_file>(
+            kFileNotFound,
+            "Instance not found: " + std::string{sop_instance_uid},
+            "file_storage");
     }
 
     // Read DICOM file
-    auto open_result = core::dicom_file::open(file_path);
+    auto open_result = core::dicom_file::open(*resolved);
     if (open_result.is_err()) {
         return make_error<core::dicom_file>(
             kFileReadError,
@@ -268,59 +286,75 @@ auto file_storage::retrieve_file(std::string_view sop_instance_uid)
             "file_storage");
     }
 
+    if (config_.max_index_entries > 0) {
+        std::unique_lock lock(mutex_);
+        cache_insert_locked(std::string{sop_instance_uid}, *resolved);
+    }
+
     return std::move(open_result.value());
 }
 
 auto file_storage::remove(std::string_view sop_instance_uid) -> VoidResult {
-    std::filesystem::path file_path;
+    std::optional<std::filesystem::path> file_path;
+    const std::string key{sop_instance_uid};
 
     {
         std::unique_lock lock(mutex_);
-        auto it = index_.find(std::string{sop_instance_uid});
-        if (it == index_.end()) {
-            // Not found is not an error for remove
-            return ok();
+        if (auto it = index_.find(key); it != index_.end()) {
+            file_path = it->second;
+            cache_erase_locked(key);
         }
-        file_path = it->second;
-        index_.erase(it);
+    }
+
+    if (!file_path) {
+        file_path = resolve_path(sop_instance_uid);
+    } else {
+        std::error_code ec;
+        if (!std::filesystem::is_regular_file(*file_path, ec)) {
+            file_path = resolve_path(sop_instance_uid);
+        }
+    }
+
+    if (!file_path) {
+        // Not found is not an error for remove
+        return ok();
     }
 
     // Delete the file
     std::error_code ec;
-    std::filesystem::remove(file_path, ec);
+    std::filesystem::remove(*file_path, ec);
     // Ignore errors - file might have been deleted externally
 
     // Try to clean up empty parent directories
-    auto parent = file_path.parent_path();
-    while (parent != config_.root_path) {
-        if (std::filesystem::is_empty(parent)) {
-            std::filesystem::remove(parent, ec);
+    auto parent = file_path->parent_path();
+    while (!parent.empty() && parent != config_.root_path) {
+        std::error_code dir_ec;
+        if (std::filesystem::is_empty(parent, dir_ec) && !dir_ec) {
+            if (!std::filesystem::remove(parent, dir_ec) || dir_ec) {
+                break;
+            }
             parent = parent.parent_path();
         } else {
             break;
         }
     }
 
+    if (config_.max_index_entries > 0) {
+        std::unique_lock lock(mutex_);
+        cache_erase_locked(key);
+    }
+
     return ok();
 }
 
 auto file_storage::exists(std::string_view sop_instance_uid) const -> bool {
-    std::shared_lock lock(mutex_);
-    return index_.contains(std::string{sop_instance_uid});
+    return resolve_path(sop_instance_uid).has_value();
 }
 
 auto file_storage::find(const core::dicom_dataset& query)
     -> Result<std::vector<core::dicom_dataset>> {
     std::vector<core::dicom_dataset> results;
-
-    std::vector<std::filesystem::path> paths_to_check;
-    {
-        std::shared_lock lock(mutex_);
-        paths_to_check.reserve(index_.size());
-        for (const auto& [uid, path] : index_) {
-            paths_to_check.push_back(path);
-        }
-    }
+    const auto paths_to_check = collect_all_dicom_files();
 
     for (const auto& path : paths_to_check) {
         auto open_result = core::dicom_file::open(path);
@@ -344,19 +378,15 @@ auto file_storage::get_statistics() const -> storage_statistics {
     std::set<std::string> series;
     std::set<std::string> patients;
 
-    std::vector<std::filesystem::path> paths;
-    {
-        std::shared_lock lock(mutex_);
-        stats.total_instances = index_.size();
-        paths.reserve(index_.size());
-        for (const auto& [uid, path] : index_) {
-            paths.push_back(path);
-        }
-    }
+    const auto paths = collect_all_dicom_files();
+    stats.total_instances = paths.size();
 
     for (const auto& path : paths) {
         std::error_code ec;
-        stats.total_bytes += std::filesystem::file_size(path, ec);
+        const auto size = std::filesystem::file_size(path, ec);
+        if (!ec) {
+            stats.total_bytes += size;
+        }
 
         // Read file to get study/series/patient info
         auto open_result = core::dicom_file::open(path);
@@ -386,19 +416,23 @@ auto file_storage::get_statistics() const -> storage_statistics {
 }
 
 auto file_storage::verify_integrity() -> VoidResult {
-    std::vector<std::pair<std::string, std::filesystem::path>> entries;
+    std::vector<std::pair<std::string, std::filesystem::path>> cached_entries;
     {
         std::shared_lock lock(mutex_);
-        entries.reserve(index_.size());
+        cached_entries.reserve(index_.size());
         for (const auto& [uid, path] : index_) {
-            entries.emplace_back(uid, path);
+            cached_entries.emplace_back(uid, path);
         }
     }
 
     std::vector<std::string> invalid_entries;
+    std::unordered_set<std::string> verified_paths;
+    verified_paths.reserve(cached_entries.size());
 
-    for (const auto& [uid, path] : entries) {
-        if (!std::filesystem::exists(path)) {
+    for (const auto& [uid, path] : cached_entries) {
+        verified_paths.insert(path.string());
+        std::error_code ec;
+        if (!std::filesystem::exists(path, ec) || ec) {
             invalid_entries.push_back(uid + " (file missing)");
             continue;
         }
@@ -409,11 +443,28 @@ auto file_storage::verify_integrity() -> VoidResult {
             continue;
         }
 
-        // Verify UID matches
         auto file_uid =
             open_result.value().dataset().get_string(core::tags::sop_instance_uid);
         if (file_uid != uid) {
             invalid_entries.push_back(uid + " (UID mismatch)");
+        }
+    }
+
+    for (const auto& path : collect_all_dicom_files()) {
+        if (verified_paths.contains(path.string())) {
+            continue;
+        }
+
+        auto open_result = core::dicom_file::open(path);
+        if (open_result.is_err()) {
+            invalid_entries.push_back(path.filename().string() + " (invalid DICOM)");
+            continue;
+        }
+
+        auto file_uid =
+            open_result.value().dataset().get_string(core::tags::sop_instance_uid);
+        if (file_uid.empty()) {
+            invalid_entries.push_back(path.filename().string() + " (missing SOP UID)");
         }
     }
 
@@ -434,17 +485,13 @@ auto file_storage::verify_integrity() -> VoidResult {
 
 auto file_storage::get_file_path(std::string_view sop_instance_uid) const
     -> std::filesystem::path {
-    std::shared_lock lock(mutex_);
-    auto it = index_.find(std::string{sop_instance_uid});
-    if (it != index_.end()) {
-        return it->second;
-    }
-    return {};
+    return resolve_path(sop_instance_uid).value_or(std::filesystem::path{});
 }
 
 auto file_storage::import_directory(const std::filesystem::path& source)
     -> VoidResult {
-    if (!std::filesystem::exists(source)) {
+    std::error_code exists_ec;
+    if (!std::filesystem::exists(source, exists_ec)) {
         return make_error<std::monostate>(
             kFileNotFound,
             "Source directory does not exist: " + source.string(),
@@ -454,7 +501,8 @@ auto file_storage::import_directory(const std::filesystem::path& source)
     std::error_code ec;
     for (const auto& entry :
          std::filesystem::recursive_directory_iterator(source, ec)) {
-        if (!entry.is_regular_file()) {
+        std::error_code entry_ec;
+        if (!entry.is_regular_file(entry_ec)) {
             continue;
         }
 
@@ -481,27 +529,23 @@ auto file_storage::root_path() const -> const std::filesystem::path& {
 
 auto file_storage::rebuild_index() -> VoidResult {
     std::unique_lock lock(mutex_);
-    index_.clear();
+    cache_clear_locked();
 
-    if (!std::filesystem::exists(config_.root_path)) {
+    if (config_.max_index_entries == 0) {
         return ok();
     }
 
-    std::error_code ec;
-    for (const auto& entry :
-         std::filesystem::recursive_directory_iterator(config_.root_path, ec)) {
-        if (!entry.is_regular_file()) {
-            continue;
+    std::error_code exists_ec;
+    if (!std::filesystem::exists(config_.root_path, exists_ec)) {
+        return ok();
+    }
+
+    for (const auto& path : collect_all_dicom_files()) {
+        if (index_.size() >= config_.max_index_entries) {
+            break;
         }
 
-        // Check file extension
-        if (!config_.file_extension.empty() &&
-            entry.path().extension() != config_.file_extension) {
-            continue;
-        }
-
-        // Try to read as DICOM file
-        auto open_result = core::dicom_file::open(entry.path());
+        auto open_result = core::dicom_file::open(path);
         if (open_result.is_err()) {
             continue;
         }
@@ -509,11 +553,61 @@ auto file_storage::rebuild_index() -> VoidResult {
         auto sop_uid =
             open_result.value().dataset().get_string(core::tags::sop_instance_uid);
         if (!sop_uid.empty()) {
-            index_[sop_uid] = entry.path();
+            cache_insert_locked(sop_uid, path);
         }
     }
 
     return ok();
+}
+
+void file_storage::set_path_resolver(
+    std::function<std::optional<std::filesystem::path>(std::string_view)> resolver) {
+    std::unique_lock lock(mutex_);
+    config_.path_resolver = std::move(resolver);
+}
+
+auto file_storage::expected_file_path(const core::dicom_dataset& dataset) const
+    -> std::filesystem::path {
+    auto study_uid = dataset.get_string(core::tags::study_instance_uid);
+    auto series_uid = dataset.get_string(core::tags::series_instance_uid);
+    auto sop_uid = dataset.get_string(core::tags::sop_instance_uid);
+
+    if (!has_valid_path_uid(study_uid) || !has_valid_path_uid(series_uid) ||
+        !has_valid_path_uid(sop_uid)) {
+        return {};
+    }
+
+    switch (config_.naming) {
+        case naming_scheme::uid_hierarchical:
+            return build_path(study_uid, series_uid, sop_uid);
+        case naming_scheme::date_hierarchical: {
+            auto study_date = dataset.get_string(core::tags::study_date);
+            if (study_date.empty()) {
+                auto now = std::chrono::system_clock::now();
+                auto time = std::chrono::system_clock::to_time_t(now);
+                std::tm tm_buf{};
+#ifdef _WIN32
+                localtime_s(&tm_buf, &time);
+#else
+                localtime_r(&time, &tm_buf);
+#endif
+                char date_str[9];
+                std::strftime(date_str, sizeof(date_str), "%Y%m%d", &tm_buf);
+                study_date = date_str;
+            }
+            return build_date_path(study_date, study_uid, sop_uid);
+        }
+        case naming_scheme::flat:
+            return config_.root_path /
+                   (sanitize_uid(sop_uid) + config_.file_extension);
+    }
+
+    return {};
+}
+
+auto file_storage::index_cache_size() const -> std::size_t {
+    std::shared_lock lock(mutex_);
+    return index_.size();
 }
 
 // ============================================================================
@@ -548,15 +642,174 @@ auto file_storage::build_date_path(std::string_view study_date,
            (sanitize_uid(sop_uid) + config_.file_extension);
 }
 
+auto file_storage::cache_lookup(std::string_view sop_uid) const
+    -> std::optional<std::filesystem::path> {
+    if (config_.max_index_entries == 0) {
+        return std::nullopt;
+    }
+
+    const std::string key{sop_uid};
+    std::shared_lock lock(mutex_);
+    auto it = index_.find(key);
+    if (it == index_.end()) {
+        return std::nullopt;
+    }
+
+    auto result = it->second;
+    {
+        std::lock_guard lru_lock(lru_mutex_);
+        if (auto pos_it = lru_pos_.find(key); pos_it != lru_pos_.end()) {
+            lru_order_.splice(lru_order_.begin(), lru_order_, pos_it->second);
+        }
+    }
+    return result;
+}
+
+void file_storage::cache_insert_locked(const std::string& sop_uid,
+                                       const std::filesystem::path& path) {
+    if (config_.max_index_entries == 0) {
+        return;
+    }
+
+    std::lock_guard lru_lock(lru_mutex_);
+    if (auto it = index_.find(sop_uid); it != index_.end()) {
+        it->second = path;
+        if (auto pos_it = lru_pos_.find(sop_uid); pos_it != lru_pos_.end()) {
+            lru_order_.splice(lru_order_.begin(), lru_order_, pos_it->second);
+        } else {
+            lru_order_.push_front(sop_uid);
+            lru_pos_[sop_uid] = lru_order_.begin();
+        }
+    } else {
+        index_.emplace(sop_uid, path);
+        lru_order_.push_front(sop_uid);
+        lru_pos_[sop_uid] = lru_order_.begin();
+    }
+
+    while (index_.size() > config_.max_index_entries && !lru_order_.empty()) {
+        const std::string evicted = std::move(lru_order_.back());
+        lru_order_.pop_back();
+        lru_pos_.erase(evicted);
+        index_.erase(evicted);
+    }
+}
+
+void file_storage::cache_erase_locked(const std::string& sop_uid) {
+    std::lock_guard lru_lock(lru_mutex_);
+    if (auto pos_it = lru_pos_.find(sop_uid); pos_it != lru_pos_.end()) {
+        lru_order_.erase(pos_it->second);
+        lru_pos_.erase(pos_it);
+    }
+    index_.erase(sop_uid);
+}
+
+void file_storage::cache_clear_locked() {
+    std::lock_guard lru_lock(lru_mutex_);
+    lru_order_.clear();
+    lru_pos_.clear();
+    index_.clear();
+}
+
+auto file_storage::resolve_path(std::string_view sop_uid) const
+    -> std::optional<std::filesystem::path> {
+    if (!has_valid_path_uid(sop_uid)) {
+        return std::nullopt;
+    }
+
+    if (auto cached = cache_lookup(sop_uid)) {
+        std::error_code ec;
+        if (std::filesystem::is_regular_file(*cached, ec)) {
+            return cached;
+        }
+    }
+
+    if (config_.naming == naming_scheme::flat) {
+        const auto flat_path = config_.root_path /
+                               (sanitize_uid(sop_uid) + config_.file_extension);
+        std::error_code ec;
+        if (std::filesystem::is_regular_file(flat_path, ec)) {
+            return flat_path;
+        }
+        return std::nullopt;
+    }
+
+    std::function<std::optional<std::filesystem::path>(std::string_view)> resolver;
+    {
+        std::shared_lock lock(mutex_);
+        resolver = config_.path_resolver;
+    }
+    if (resolver) {
+        if (auto resolved = resolver(sop_uid)) {
+            std::error_code ec;
+            if (std::filesystem::is_regular_file(*resolved, ec)) {
+                return resolved;
+            }
+        }
+    }
+
+    return find_on_disk(sop_uid);
+}
+
+auto file_storage::find_on_disk(std::string_view sop_uid) const
+    -> std::optional<std::filesystem::path> {
+    std::error_code exists_ec;
+    if (!std::filesystem::exists(config_.root_path, exists_ec)) {
+        return std::nullopt;
+    }
+
+    const auto expected_filename = sanitize_uid(sop_uid) + config_.file_extension;
+    std::error_code ec;
+    for (const auto& entry :
+         std::filesystem::recursive_directory_iterator(config_.root_path, ec)) {
+        std::error_code entry_ec;
+        if (!entry.is_regular_file(entry_ec)) {
+            continue;
+        }
+        if (entry.path().filename() == expected_filename) {
+            return entry.path();
+        }
+    }
+
+    return std::nullopt;
+}
+
+auto file_storage::collect_all_dicom_files() const
+    -> std::vector<std::filesystem::path> {
+    std::vector<std::filesystem::path> paths;
+    std::error_code exists_ec;
+    if (!std::filesystem::exists(config_.root_path, exists_ec)) {
+        return paths;
+    }
+
+    std::error_code ec;
+    for (const auto& entry :
+         std::filesystem::recursive_directory_iterator(config_.root_path, ec)) {
+        std::error_code entry_ec;
+        if (!entry.is_regular_file(entry_ec)) {
+            continue;
+        }
+        if (is_temporary_file(entry.path(), config_.file_extension)) {
+            continue;
+        }
+        if (!config_.file_extension.empty() &&
+            entry.path().extension() != config_.file_extension) {
+            continue;
+        }
+        paths.push_back(entry.path());
+    }
+
+    return paths;
+}
+
 void file_storage::update_index(const std::string& sop_uid,
                                 const std::filesystem::path& path) {
     std::unique_lock lock(mutex_);
-    index_[sop_uid] = path;
+    cache_insert_locked(sop_uid, path);
 }
 
 void file_storage::remove_from_index(const std::string& sop_uid) {
     std::unique_lock lock(mutex_);
-    index_.erase(sop_uid);
+    cache_erase_locked(sop_uid);
 }
 
 auto file_storage::matches_query(const core::dicom_dataset& dataset,

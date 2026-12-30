@@ -2974,8 +2974,11 @@ void store_part(const std::shared_ptr<rest_server_context>& ctx, const dicomweb:
         case storage::archive_status::rejected:
             failed("MISSING_ATTRIBUTE", archived.message);
             return;
-        case storage::archive_status::failed:
+        case storage::archive_status::out_of_resources:
             failed("STORAGE_ERROR", archived.message);
+            return;
+        case storage::archive_status::failed:
+            failed("PROCESSING_FAILURE", archived.message);
             return;
     }
     result.success = true;

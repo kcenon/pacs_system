@@ -22,11 +22,17 @@
 #include <kcenon/pacs/core/dicom_dataset.h>
 #include <kcenon/pacs/core/dicom_file.h>
 
+#include <cstddef>
 #include <filesystem>
+#include <functional>
+#include <list>
 #include <mutex>
+#include <optional>
 #include <shared_mutex>
 #include <string>
+#include <string_view>
 #include <unordered_map>
+#include <vector>
 
 namespace kcenon::pacs::storage {
 
@@ -78,6 +84,14 @@ struct file_storage_config {
 
     /// File extension for DICOM files
     std::string file_extension = ".dcm";
+
+    /// Maximum number of SOP Instance UID to file path entries retained in memory.
+    /// Set to 0 to disable in-memory caching and resolve paths on demand.
+    std::size_t max_index_entries = 4096;
+
+    /// Optional external path lookup callback (e.g., backed by index_database)
+    /// consulted on cache miss before falling back to a directory scan.
+    std::function<std::optional<std::filesystem::path>(std::string_view)> path_resolver;
 };
 
 /**
@@ -265,11 +279,45 @@ public:
     /**
      * @brief Rebuild the internal index from filesystem
      *
-     * Scans the storage directory and rebuilds the SOP UID to path mapping.
+     * Scans the storage directory and refreshes up to max_index_entries
+     * entries in the bounded in-memory path cache.
      *
      * @return VoidResult Success or error information
      */
     [[nodiscard]] auto rebuild_index() -> VoidResult;
+
+    /**
+     * @brief Set an external path resolver for cache misses
+     *
+     * @param resolver Callback returning the filesystem path for a SOP Instance UID
+     */
+    void set_path_resolver(
+        std::function<std::optional<std::filesystem::path>(std::string_view)> resolver);
+
+    /**
+     * @brief Compute the expected destination path for a dataset without writing it
+     *
+     * @param dataset The DICOM dataset whose UIDs and date determine the path
+     * @return Expected filesystem path, or an empty path if required UIDs are invalid
+     */
+    [[nodiscard]] auto expected_file_path(const core::dicom_dataset& dataset) const
+        -> std::filesystem::path;
+
+    /**
+     * @brief Get the number of entries currently held in the in-memory path cache
+     *
+     * @return Current number of cached SOP Instance UID to path mappings
+     */
+    [[nodiscard]] auto index_cache_size() const -> std::size_t;
+
+    /**
+     * @brief Get the configured maximum number of cached index entries
+     *
+     * @return Maximum cache capacity (0 means pure on-demand path resolution)
+     */
+    [[nodiscard]] auto max_index_entries() const noexcept -> std::size_t {
+        return config_.max_index_entries;
+    }
 
 private:
     // =========================================================================
@@ -299,6 +347,56 @@ private:
                                        std::string_view study_uid,
                                        std::string_view sop_uid) const
         -> std::filesystem::path;
+
+    /**
+     * @brief Look up a path in the bounded LRU cache and mark it recently used
+     * @param sop_uid SOP Instance UID
+     * @return Cached path if present, otherwise std::nullopt
+     */
+    [[nodiscard]] auto cache_lookup(std::string_view sop_uid) const
+        -> std::optional<std::filesystem::path>;
+
+    /**
+     * @brief Insert or update an entry in the bounded LRU cache (caller holds unique lock on mutex_)
+     * @param sop_uid SOP Instance UID
+     * @param path File path
+     */
+    void cache_insert_locked(const std::string& sop_uid,
+                             const std::filesystem::path& path);
+
+    /**
+     * @brief Erase an entry from the bounded LRU cache (caller holds unique lock on mutex_)
+     * @param sop_uid SOP Instance UID
+     */
+    void cache_erase_locked(const std::string& sop_uid);
+
+    /**
+     * @brief Clear all entries from the bounded LRU cache (caller holds unique lock on mutex_)
+     */
+    void cache_clear_locked();
+
+    /**
+     * @brief Resolve the on-disk path for a SOP Instance UID via cache, flat path, external resolver, or scan
+     * @param sop_uid SOP Instance UID
+     * @return Resolved existing file path, or std::nullopt if not found
+     */
+    [[nodiscard]] auto resolve_path(std::string_view sop_uid) const
+        -> std::optional<std::filesystem::path>;
+
+    /**
+     * @brief Locate a DICOM file by scanning root_path for its sanitized filename
+     * @param sop_uid SOP Instance UID
+     * @return Matching file path if found on disk
+     */
+    [[nodiscard]] auto find_on_disk(std::string_view sop_uid) const
+        -> std::optional<std::filesystem::path>;
+
+    /**
+     * @brief Collect all stored DICOM files under root_path (excluding temporary files)
+     * @return Vector of filesystem paths to stored DICOM files
+     */
+    [[nodiscard]] auto collect_all_dicom_files() const
+        -> std::vector<std::filesystem::path>;
 
     /**
      * @brief Update internal index with new mapping
@@ -338,11 +436,21 @@ private:
     /// Storage configuration
     file_storage_config config_;
 
-    /// Mapping from SOP Instance UID to file path
+    /// Bounded LRU cache mapping SOP Instance UID to file path
     std::unordered_map<std::string, std::filesystem::path> index_;
 
     /// Mutex for thread-safe access
     mutable std::shared_mutex mutex_;
+
+    /// Mutex protecting LRU order updates during shared-lock cache reads.
+    /// Lock order invariant: always acquire mutex_ before lru_mutex_.
+    mutable std::mutex lru_mutex_;
+
+    /// LRU eviction order (front = most recently used, back = least recently used)
+    mutable std::list<std::string> lru_order_;
+
+    /// Mapping from SOP Instance UID to its position in lru_order_
+    mutable std::unordered_map<std::string, std::list<std::string>::iterator> lru_pos_;
 };
 
 }  // namespace kcenon::pacs::storage

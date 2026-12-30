@@ -8,6 +8,7 @@
 #include <kcenon/pacs/storage/file_storage.h>
 
 #include <kcenon/pacs/core/dicom_tag_constants.h>
+#include <kcenon/pacs/core/result.h>
 #include <kcenon/pacs/encoding/vr_type.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -15,7 +16,9 @@
 
 #include <atomic>
 #include <filesystem>
+#include <fstream>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 using namespace kcenon::pacs::storage;
@@ -695,4 +698,175 @@ TEST_CASE("file_storage: transfer syntax and encapsulation survive persistence",
     file_storage storage{config};
     storage_syntax_test::check_representation(storage,
         create_test_dataset("1.2.3.1292", "1.2.3.1292.1", "1.2.3.1292.1.1"));
+}
+
+TEST_CASE("file_storage: bounded LRU cache caps memory while preserving access",
+          "[storage][file_storage][lru]") {
+    temp_directory temp_dir;
+
+    file_storage_config config;
+    config.root_path = temp_dir.path();
+    config.max_index_entries = 3;
+
+    {
+        file_storage storage{config};
+        CHECK(storage.max_index_entries() == 3);
+
+        for (int i = 0; i < 12; ++i) {
+            const auto study_uid = "1.2.840.1326." + std::to_string(i);
+            const auto series_uid = study_uid + ".1";
+            const auto sop_uid = series_uid + ".1";
+            auto ds = create_test_dataset(study_uid, series_uid, sop_uid,
+                                          "PAT" + std::to_string(i),
+                                          "PATIENT^" + std::to_string(i));
+            REQUIRE(storage.store(ds).is_ok());
+            CHECK(storage.index_cache_size() <= 3);
+        }
+
+        CHECK(storage.index_cache_size() == 3);
+
+        // Evicted entries remain accessible on demand and re-enter the bounded cache.
+        for (int i = 0; i < 12; ++i) {
+            const auto sop_uid =
+                "1.2.840.1326." + std::to_string(i) + ".1.1";
+            CHECK(storage.exists(sop_uid));
+            auto path = storage.get_file_path(sop_uid);
+            CHECK(std::filesystem::exists(path));
+            auto retrieved = storage.retrieve(sop_uid);
+            REQUIRE(retrieved.is_ok());
+            CHECK(retrieved.value().get_string(tags::patient_id) ==
+                  "PAT" + std::to_string(i));
+            CHECK(storage.index_cache_size() <= 3);
+        }
+
+        auto stats = storage.get_statistics();
+        CHECK(stats.total_instances == 12);
+        CHECK(stats.studies_count == 12);
+
+        auto found = storage.find(dicom_dataset{});
+        REQUIRE(found.is_ok());
+        CHECK(found.value().size() == 12);
+
+        CHECK(storage.verify_integrity().is_ok());
+
+        // Remove an evicted entry (0 was displaced by 9, 10, 11 above).
+        REQUIRE(storage.remove("1.2.840.1326.0.1.1").is_ok());
+        CHECK_FALSE(storage.exists("1.2.840.1326.0.1.1"));
+        CHECK(storage.get_statistics().total_instances == 11);
+    }
+
+    // Reopening an existing archive does not eagerly populate index_ into memory.
+    file_storage reopened{config};
+    CHECK(reopened.index_cache_size() == 0);
+    CHECK(reopened.exists("1.2.840.1326.1.1.1"));
+    CHECK(reopened.get_statistics().total_instances == 11);
+    REQUIRE(reopened.rebuild_index().is_ok());
+    CHECK(reopened.index_cache_size() == 3);
+}
+
+TEST_CASE("file_storage: pure on-demand mode keeps index cache empty",
+          "[storage][file_storage][ondemand]") {
+    for (auto scheme : {naming_scheme::uid_hierarchical,
+                        naming_scheme::date_hierarchical,
+                        naming_scheme::flat}) {
+        temp_directory temp_dir;
+        file_storage_config config;
+        config.root_path = temp_dir.path();
+        config.naming = scheme;
+        config.max_index_entries = 0;
+
+        file_storage storage{config};
+        CHECK(storage.max_index_entries() == 0);
+
+        for (int i = 0; i < 4; ++i) {
+            const auto study_uid = "1.2.840.13260." + std::to_string(i);
+            const auto series_uid = study_uid + ".1";
+            const auto sop_uid = series_uid + ".1";
+            auto ds = create_test_dataset(study_uid, series_uid, sop_uid);
+            ds.set_string(tags::study_date, vr_type::DA, "20260501");
+            REQUIRE(storage.store(ds).is_ok());
+            CHECK(storage.index_cache_size() == 0);
+        }
+
+        CHECK(storage.exists("1.2.840.13260.0.1.1"));
+        CHECK(storage.retrieve("1.2.840.13260.0.1.1").is_ok());
+        CHECK(storage.index_cache_size() == 0);
+        CHECK(storage.get_statistics().total_instances == 4);
+        CHECK(storage.verify_integrity().is_ok());
+        REQUIRE(storage.rebuild_index().is_ok());
+        CHECK(storage.index_cache_size() == 0);
+        REQUIRE(storage.remove("1.2.840.13260.0.1.1").is_ok());
+        CHECK_FALSE(storage.exists("1.2.840.13260.0.1.1"));
+    }
+}
+
+TEST_CASE("file_storage: external path_resolver resolves cache misses and duplicates",
+          "[storage][file_storage][resolver]") {
+    temp_directory temp_dir;
+
+    std::unordered_map<std::string, std::filesystem::path> external_index;
+    std::atomic<int> resolver_hits{0};
+
+    file_storage_config config;
+    config.root_path = temp_dir.path();
+    config.max_index_entries = 2;
+    config.duplicate = duplicate_policy::reject;
+    file_storage storage{config};
+
+    for (int i = 0; i < 5; ++i) {
+        const auto study_uid = "1.2.840.13261." + std::to_string(i);
+        const auto series_uid = study_uid + ".1";
+        const auto sop_uid = series_uid + ".1";
+        auto ds = create_test_dataset(study_uid, series_uid, sop_uid);
+        REQUIRE(storage.store(ds).is_ok());
+        external_index[sop_uid] = storage.expected_file_path(ds);
+    }
+
+    storage.set_path_resolver(
+        [&](std::string_view sop_uid) -> std::optional<std::filesystem::path> {
+            resolver_hits.fetch_add(1);
+            auto it = external_index.find(std::string{sop_uid});
+            if (it == external_index.end()) {
+                return std::nullopt;
+            }
+            return it->second;
+        });
+
+    // Entry 0 was evicted; resolver should satisfy exists/get_file_path/duplicate check.
+    CHECK(storage.exists("1.2.840.13261.0.1.1"));
+    CHECK(resolver_hits.load() >= 1);
+
+    // Duplicate offered under a different study UID is caught via path_resolver.
+    auto dup_other_study = create_test_dataset(
+        "1.2.840.99999", "1.2.840.99999.1", "1.2.840.13261.0.1.1");
+    auto dup_result = storage.store(dup_other_study);
+    CHECK(dup_result.is_err());
+}
+
+TEST_CASE("file_storage: distinguishes write failures from encoding errors",
+          "[storage][file_storage][errors]") {
+    temp_directory temp_dir;
+    file_storage_config config;
+    config.root_path = temp_dir.path();
+    file_storage storage{config};
+
+    auto valid = create_test_dataset("1.2.3.404", "1.2.3.404.1", "1.2.3.404.1.1");
+    CHECK_FALSE(storage.expected_file_path(valid).empty());
+    CHECK(storage.expected_file_path(create_test_dataset("..", "1.2.3", "1.2.3.4")).empty());
+
+    // Place a regular file where the study directory must be created so create_directories fails.
+    {
+        std::ofstream blocker(temp_dir.path() / "1.2.3.404");
+        blocker << "not a directory";
+    }
+    auto write_fail = storage.store(valid);
+    REQUIRE(write_fail.is_err());
+    CHECK(write_fail.error().code == kcenon::pacs::error_codes::file_write_error);
+
+    // Invalid encapsulated pixel data returns an encoding/sequence error, not file_write_error.
+    auto bad_pixel = create_test_dataset("1.2.3.405", "1.2.3.405.1", "1.2.3.405.1.1");
+    bad_pixel.insert(dicom_element(tags::pixel_data, vr_type::OW, std::vector<uint8_t>{0x01, 0x02}));
+    auto encode_fail = storage.store(bad_pixel, transfer_syntax::jpeg_lossless);
+    REQUIRE(encode_fail.is_err());
+    CHECK(encode_fail.error().code != kcenon::pacs::error_codes::file_write_error);
 }

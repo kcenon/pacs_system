@@ -149,6 +149,7 @@ if(PACS_BUILD_TESTS)
         tests/network/dicom_server_test.cpp
         tests/network/in_memory_peer_test.cpp
         tests/network/scp_transfer_syntaxes_test.cpp
+        tests/network/fuzz_corpus_replay_test.cpp
         tests/network/dimse/dimse_message_test.cpp
         tests/network/dimse/n_service_test.cpp
         tests/network/detail/accept_worker_test.cpp
@@ -174,8 +175,10 @@ if(PACS_BUILD_TESTS)
             Catch2::Catch2WithMain
     )
     # Read by tests/network/scp_transfer_syntaxes_test.cpp (Issue #1275)
+    # and tests/network/fuzz_corpus_replay_test.cpp (Issue #1326)
     target_compile_definitions(network_tests PRIVATE
         PACS_CONFORMANCE_STATEMENT_PATH="${CMAKE_SOURCE_DIR}/docs/DICOM_CONFORMANCE_STATEMENT.md"
+        PACS_FUZZ_SEED_CORPUS_DIR="${CMAKE_SOURCE_DIR}/fuzz/seed_corpus"
     )
     # Link pacs_integration for thread_pool_adapter (used by dicom_server)
     if(TARGET pacs_integration)

@@ -12,11 +12,13 @@
 #include <kcenon/pacs/core/dicom_element.h>
 #include <kcenon/pacs/core/dicom_file.h>
 #include <kcenon/pacs/core/dicom_tag_constants.h>
+#include <kcenon/pacs/core/result.h>
 #include <kcenon/pacs/encoding/vr_type.h>
 #include <kcenon/pacs/storage/file_storage.h>
 #include <kcenon/pacs/storage/index_database.h>
 
 #include <catch2/catch_test_macros.hpp>
+#include <sqlite3.h>
 
 #include <algorithm>
 #include <atomic>
@@ -330,4 +332,141 @@ TEST_CASE("archive_instance joins caller batch transaction for multi-instance in
     auto count = archive.database().instance_count();
     REQUIRE(count.is_ok());
     CHECK(count.value() == 5);
+}
+
+TEST_CASE("archive_instance distinguishes out_of_resources from non-resource failures",
+          "[storage][archive][resources]") {
+    SECTION("file write failure reports out_of_resources") {
+        const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+        const auto root = std::filesystem::temp_directory_path() /
+                          ("archive_write_fail_" + std::to_string(stamp));
+        std::filesystem::create_directories(root / "files");
+        {
+            std::ofstream blocker(root / "files" / "1.2.3.999");
+            blocker << "blocking directory creation";
+        }
+
+        file_storage_config config;
+        config.root_path = root / "files";
+        file_storage files(config);
+        auto db_res = index_database::open(":memory:");
+        REQUIRE(db_res.is_ok());
+        auto db = std::move(db_res.value());
+
+        const auto result = archive_instance(
+            files, *db,
+            an_object("1.2.3.999", "1.2.3.999.1", "1.2.3.999.1.1"),
+            transfer_syntax::explicit_vr_little_endian);
+        CHECK(result.status == archive_status::out_of_resources);
+        CHECK_FALSE(db->find_instance("1.2.3.999.1.1").has_value());
+
+        db.reset();
+        std::error_code ignored;
+        std::filesystem::remove_all(root, ignored);
+    }
+
+    SECTION("SQLite lock reports out_of_resources and rolls back written file") {
+        const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+        const auto root = std::filesystem::temp_directory_path() /
+                          ("archive_db_lock_" + std::to_string(stamp));
+        std::filesystem::create_directories(root / "files");
+
+        file_storage_config config;
+        config.root_path = root / "files";
+        file_storage files(config);
+
+        index_config db_cfg;
+        db_cfg.busy_timeout_ms = 50;
+        auto db_res = index_database::open((root / "index.db").string(), db_cfg);
+        REQUIRE(db_res.is_ok());
+        auto db = std::move(db_res.value());
+
+        sqlite3* ext_db = nullptr;
+        REQUIRE(sqlite3_open_v2(std::string(db->path()).c_str(), &ext_db,
+                                SQLITE_OPEN_READWRITE | SQLITE_OPEN_URI,
+                                nullptr) == SQLITE_OK);
+        char* err_msg = nullptr;
+        REQUIRE(sqlite3_exec(ext_db, "BEGIN EXCLUSIVE;", nullptr, nullptr, &err_msg) ==
+                SQLITE_OK);
+
+        const auto ds = an_object("1.2.3.888", "1.2.3.888.1", "1.2.3.888.1.1");
+        const auto locked = archive_instance(
+            files, *db, ds, transfer_syntax::explicit_vr_little_endian);
+        CHECK(locked.status == archive_status::out_of_resources);
+
+        std::size_t files_on_disk = 0;
+        for (const auto& entry :
+             std::filesystem::recursive_directory_iterator(root / "files")) {
+            files_on_disk += entry.is_regular_file() ? 1 : 0;
+        }
+        CHECK(files_on_disk == 0);
+        CHECK_FALSE(files.exists("1.2.3.888.1.1"));
+
+        REQUIRE(sqlite3_exec(ext_db, "ROLLBACK;", nullptr, nullptr, &err_msg) ==
+                SQLITE_OK);
+        REQUIRE(sqlite3_close(ext_db) == SQLITE_OK);
+
+        const auto retried = archive_instance(
+            files, *db, ds, transfer_syntax::explicit_vr_little_endian);
+        CHECK(retried.status == archive_status::stored);
+        CHECK(db->find_instance("1.2.3.888.1.1").has_value());
+
+        db.reset();
+        std::error_code ignored;
+        std::filesystem::remove_all(root, ignored);
+    }
+
+    SECTION("non-resource constraint error stays failed") {
+        test_archive archive;
+        auto ds = an_object("1.2.3.777", "1.2.3.777.1", "1.2.3.777.1.1");
+        ds.set_string(tags::patient_id, vr_type::LO, std::string(65, 'P'));
+        const auto result = archive.offer(ds);
+        CHECK(result.status == archive_status::failed);
+        CHECK(archive.file_count() == 0);
+    }
+}
+
+TEST_CASE("archive_instance handles bounded LRU and zero-cache file_storage",
+          "[storage][archive][lru]") {
+    for (std::size_t capacity : {std::size_t{2}, std::size_t{0}}) {
+        const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+        const auto root = std::filesystem::temp_directory_path() /
+                          ("archive_cap_" + std::to_string(capacity) + "_" +
+                           std::to_string(stamp));
+        std::filesystem::create_directories(root);
+
+        file_storage_config config;
+        config.root_path = root / "files";
+        config.max_index_entries = capacity;
+        config.duplicate = duplicate_policy::replace;
+        file_storage files(config);
+
+        auto db_res = index_database::open(":memory:");
+        REQUIRE(db_res.is_ok());
+        auto db = std::move(db_res.value());
+
+        for (int i = 0; i < 6; ++i) {
+            const auto sop = "1.2.3.500.1." + std::to_string(i);
+            const auto res = archive_instance(
+                files, *db, an_object("1.2.3.500", "1.2.3.500.1", sop),
+                transfer_syntax::explicit_vr_little_endian);
+            REQUIRE(res.status == archive_status::stored);
+            CHECK(files.index_cache_size() <= capacity);
+        }
+
+        // Replace an evicted instance into a different study and ensure old file is removed.
+        const auto old_record = db->find_instance("1.2.3.500.1.0");
+        REQUIRE(old_record.has_value());
+        const auto moved = archive_instance(
+            files, *db, an_object("1.2.3.501", "1.2.3.501.1", "1.2.3.500.1.0"),
+            transfer_syntax::explicit_vr_little_endian);
+        REQUIRE(moved.status == archive_status::stored);
+        CHECK_FALSE(std::filesystem::exists(old_record->file_path));
+        CHECK(std::filesystem::exists(moved.file_path));
+        CHECK(db->find_instance("1.2.3.500.1.0")->file_path == moved.file_path.string());
+
+        db.reset();
+        std::error_code ignored;
+        std::filesystem::remove_all(root, ignored);
+    }
 }
