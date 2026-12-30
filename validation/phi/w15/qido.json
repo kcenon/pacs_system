@@ -1,18 +1,14 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "work_item": "W15",
   "verification_id": "V53",
   "issue_ref": "kcenon/pacs_system#1399",
-  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
-  "captured_at_utc": "2026-12-27T23:42:05Z",
-  "status": "blocked",
+  "base_revision": "a6fc4f031b3f63b04318afc734b93091f4e25985",
+  "salus_revision": "e4d5174c7970e900c3624098e2aaa095fc56612c",
+  "captured_at_utc": "2026-12-30T16:17:44Z",
+  "status": "passed",
   "synthetic_only": true,
   "sensitive_marker_leaks": 0,
-  "blocking_dependencies": [
-    "kcenon/salus-lang#580",
-    "kcenon/salus-lang#581"
-  ],
-  "blocking_reason": "Direct QIDO-RS GET routes are closed (403 ROUTE_CLOSED, zero protected bytes) in PACS pilot B and C; W15 end-to-end Salus QIDO closure verification remains blocked on kcenon/salus-lang#580-#581.",
   "pacs_direct_qido_pilot_closure": {
     "status": "passed",
     "http_status": 403,
@@ -20,5 +16,237 @@
     "protected_bytes": 0,
     "future_enabled_qido_requires": "V69"
   },
-  "reviewer": "pending_independent_review"
+  "salus_client_qido_probes": {
+    "salus_http_client": {
+      "status": "passed",
+      "backend_identity": "TLS=standalone-openssl",
+      "profiles": {
+        "baseline_b": {
+          "status": "passed",
+          "routes": [
+            {
+              "route": "/dicomweb/studies",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/series",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/instances",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/studies/1.2.826.0.1.3680043.8.498.1/series",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/studies/1.2.826.0.1.3680043.8.498.1/metadata",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            }
+          ]
+        },
+        "candidate_c": {
+          "status": "passed",
+          "routes": [
+            {
+              "route": "/dicomweb/studies",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/series",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/instances",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/studies/1.2.826.0.1.3680043.8.498.1/series",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/studies/1.2.826.0.1.3680043.8.498.1/metadata",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            }
+          ]
+        }
+      }
+    },
+    "salus_stdlib_dicom": {
+      "status": "passed",
+      "backend_identity": "TLS=standalone-openssl DICOM=standalone-dicom",
+      "profiles": {
+        "baseline_b": {
+          "status": "passed",
+          "routes": [
+            {
+              "route": "/dicomweb/studies",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/series",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/instances",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/studies/1.2.826.0.1.3680043.8.498.1/series",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/studies/1.2.826.0.1.3680043.8.498.1/metadata",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            }
+          ]
+        },
+        "candidate_c": {
+          "status": "passed",
+          "routes": [
+            {
+              "route": "/dicomweb/studies",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/series",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/instances",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/studies/1.2.826.0.1.3680043.8.498.1/series",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/studies/1.2.826.0.1.3680043.8.498.1/metadata",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            }
+          ]
+        }
+      }
+    }
+  },
+  "experimental_linked_client": {
+    "salus_experimental_linked": {
+      "status": "passed",
+      "backend_identity": "TLS=kcenon::network DICOM=kcenon::pacs+pacs_bridge",
+      "profiles": {
+        "baseline_b": {
+          "status": "passed",
+          "routes": [
+            {
+              "route": "/dicomweb/studies",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/series",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/instances",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/studies/1.2.826.0.1.3680043.8.498.1/series",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/studies/1.2.826.0.1.3680043.8.498.1/metadata",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            }
+          ]
+        },
+        "candidate_c": {
+          "status": "passed",
+          "routes": [
+            {
+              "route": "/dicomweb/studies",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/series",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/instances",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/studies/1.2.826.0.1.3680043.8.498.1/series",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            },
+            {
+              "route": "/dicomweb/studies/1.2.826.0.1.3680043.8.498.1/metadata",
+              "http_status": 403,
+              "route_closed": true,
+              "protected_bytes": 0
+            }
+          ]
+        }
+      }
+    }
+  },
+  "reviewer": "automated_w15_capture"
 }

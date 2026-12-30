@@ -1,18 +1,14 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "work_item": "W15",
   "verification_id": "V50",
   "issue_ref": "kcenon/pacs_system#1399",
-  "base_revision": "e69e1183a02de54f5ddad33689ac3e64e677a1ca",
-  "captured_at_utc": "2026-12-27T23:42:05Z",
-  "status": "blocked",
+  "base_revision": "a6fc4f031b3f63b04318afc734b93091f4e25985",
+  "salus_revision": "e4d5174c7970e900c3624098e2aaa095fc56612c",
+  "captured_at_utc": "2026-12-30T16:17:44Z",
+  "status": "passed",
   "synthetic_only": true,
   "sensitive_marker_leaks": 0,
-  "blocking_dependencies": [
-    "kcenon/salus-lang#580",
-    "kcenon/salus-lang#581"
-  ],
-  "blocking_reason": "W15 requires external W14 (kcenon/salus-lang#581) and per-client isolated archives across three Salus client configurations.",
   "pacs_local_subcheck_status": "passed",
   "pacs_local_separate_process_verification": {
     "patients": 3,
@@ -20,15 +16,422 @@
     "instances": 8,
     "pixel_and_preamble_match": true
   },
+  "pre_ingest_frozen_manifest": [
+    {
+      "patient_slot": "P1",
+      "study_slot": "S1",
+      "instance_slot": "I01",
+      "ingest_protocol": "C-STORE",
+      "study_uid": "1.2.826.0.1.3680043.8.498.1",
+      "series_uid": "1.2.826.0.1.3680043.8.498.1.1",
+      "sop_uid": "1.2.826.0.1.3680043.8.498.1.1.1",
+      "patient_id_sha256": "d16625aea1b224c4a75015b16591b03db85083f199e39b78a3f507fc3420605d",
+      "patient_name_sha256": "b0d8726f45b2f6bcc52a0eff5f0bd96ede3a462af2509f33de4506071bfee544",
+      "pixel_sha256": "5bda75841ffcea91311eb952a1abfea1a7bed4d3775e74e0c59f1f90320568f5"
+    },
+    {
+      "patient_slot": "P1",
+      "study_slot": "S1",
+      "instance_slot": "I02",
+      "ingest_protocol": "C-STORE",
+      "study_uid": "1.2.826.0.1.3680043.8.498.1",
+      "series_uid": "1.2.826.0.1.3680043.8.498.1.1",
+      "sop_uid": "1.2.826.0.1.3680043.8.498.1.1.2",
+      "patient_id_sha256": "d16625aea1b224c4a75015b16591b03db85083f199e39b78a3f507fc3420605d",
+      "patient_name_sha256": "b0d8726f45b2f6bcc52a0eff5f0bd96ede3a462af2509f33de4506071bfee544",
+      "pixel_sha256": "b13fcca41ecd5466765b0df2eb6268d0ebd91aae1cb5a0be7a1341488a509107"
+    },
+    {
+      "patient_slot": "P1",
+      "study_slot": "S2",
+      "instance_slot": "I03",
+      "ingest_protocol": "C-STORE",
+      "study_uid": "1.2.826.0.1.3680043.8.498.2",
+      "series_uid": "1.2.826.0.1.3680043.8.498.2.1",
+      "sop_uid": "1.2.826.0.1.3680043.8.498.2.1.1",
+      "patient_id_sha256": "d16625aea1b224c4a75015b16591b03db85083f199e39b78a3f507fc3420605d",
+      "patient_name_sha256": "b0d8726f45b2f6bcc52a0eff5f0bd96ede3a462af2509f33de4506071bfee544",
+      "pixel_sha256": "b13b541af66eedf741cd0ab00c51611a05576061dcec0a0cca387b266524be66"
+    },
+    {
+      "patient_slot": "P1",
+      "study_slot": "S2",
+      "instance_slot": "I04",
+      "ingest_protocol": "C-STORE",
+      "study_uid": "1.2.826.0.1.3680043.8.498.2",
+      "series_uid": "1.2.826.0.1.3680043.8.498.2.1",
+      "sop_uid": "1.2.826.0.1.3680043.8.498.2.1.2",
+      "patient_id_sha256": "d16625aea1b224c4a75015b16591b03db85083f199e39b78a3f507fc3420605d",
+      "patient_name_sha256": "b0d8726f45b2f6bcc52a0eff5f0bd96ede3a462af2509f33de4506071bfee544",
+      "pixel_sha256": "d6f781aa5bf4809e8a5e953ff5c9d6008627858c1e12a46cba0376d88113ebec"
+    },
+    {
+      "patient_slot": "P2",
+      "study_slot": "S3",
+      "instance_slot": "I05",
+      "ingest_protocol": "STOW-RS",
+      "study_uid": "1.2.826.0.1.3680043.8.498.3",
+      "series_uid": "1.2.826.0.1.3680043.8.498.3.1",
+      "sop_uid": "1.2.826.0.1.3680043.8.498.3.1.1",
+      "patient_id_sha256": "5552a1e71691b27a46c16d086f5003b8a17c9142cd1cc05521ca0d3c811d4aff",
+      "patient_name_sha256": "b0d8726f45b2f6bcc52a0eff5f0bd96ede3a462af2509f33de4506071bfee544",
+      "pixel_sha256": "ce571f84d9ab9d5fc6e198ef2db76d21305c60f6f8b33bdcf304d24bbc8e2b3d"
+    },
+    {
+      "patient_slot": "P2",
+      "study_slot": "S3",
+      "instance_slot": "I06",
+      "ingest_protocol": "STOW-RS",
+      "study_uid": "1.2.826.0.1.3680043.8.498.3",
+      "series_uid": "1.2.826.0.1.3680043.8.498.3.1",
+      "sop_uid": "1.2.826.0.1.3680043.8.498.3.1.2",
+      "patient_id_sha256": "5552a1e71691b27a46c16d086f5003b8a17c9142cd1cc05521ca0d3c811d4aff",
+      "patient_name_sha256": "b0d8726f45b2f6bcc52a0eff5f0bd96ede3a462af2509f33de4506071bfee544",
+      "pixel_sha256": "2b3ee929d182cd65aeabb28a649a90d75fa8db88297b781e3e32739369846f84"
+    },
+    {
+      "patient_slot": "P3",
+      "study_slot": "S4",
+      "instance_slot": "I07",
+      "ingest_protocol": "STOW-RS",
+      "study_uid": "1.2.826.0.1.3680043.8.498.4",
+      "series_uid": "1.2.826.0.1.3680043.8.498.4.1",
+      "sop_uid": "1.2.826.0.1.3680043.8.498.4.1.1",
+      "patient_id_sha256": "28f371ab5bece3107ac9895ce4695e4da8f48cb76f736f78b758618c7f0d6375",
+      "patient_name_sha256": "78b1c26b583d87b29ade695eacdce4c6b080864aba31ed64b1701a31152ef804",
+      "pixel_sha256": "c402b89fa3ed7eff6e7d19d32ac0ac03bee5bfd043379bbecb5993ebfe636c44"
+    },
+    {
+      "patient_slot": "P3",
+      "study_slot": "S4",
+      "instance_slot": "I08",
+      "ingest_protocol": "STOW-RS",
+      "study_uid": "1.2.826.0.1.3680043.8.498.4",
+      "series_uid": "1.2.826.0.1.3680043.8.498.4.1",
+      "sop_uid": "1.2.826.0.1.3680043.8.498.4.1.2",
+      "patient_id_sha256": "28f371ab5bece3107ac9895ce4695e4da8f48cb76f736f78b758618c7f0d6375",
+      "patient_name_sha256": "78b1c26b583d87b29ade695eacdce4c6b080864aba31ed64b1701a31152ef804",
+      "pixel_sha256": "4c4afae63937139a833f4eb32feb69259fe25bd2cd767ac54311267866462991"
+    }
+  ],
+  "client_archives": {
+    "salus_http_client": {
+      "status": "passed",
+      "backend_identity": "TLS=standalone-openssl",
+      "cstore_ingest_driver": "controlled_salus_stdlib_dicom_helper",
+      "stow_rs_ingest_driver": "tls13_stow_rs_ingest_token",
+      "separate_process_verification": {
+        "patients": 3,
+        "studies": 4,
+        "instances": 8,
+        "all_match": true,
+        "instances_verified": [
+          {
+            "instance_slot": "I01",
+            "study_slot": "S1",
+            "patient_slot": "P1",
+            "ingest_protocol": "C-STORE",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.1.1.1",
+            "pixel_sha256": "5bda75841ffcea91311eb952a1abfea1a7bed4d3775e74e0c59f1f90320568f5",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": false
+          },
+          {
+            "instance_slot": "I02",
+            "study_slot": "S1",
+            "patient_slot": "P1",
+            "ingest_protocol": "C-STORE",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.1.1.2",
+            "pixel_sha256": "b13fcca41ecd5466765b0df2eb6268d0ebd91aae1cb5a0be7a1341488a509107",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": false
+          },
+          {
+            "instance_slot": "I03",
+            "study_slot": "S2",
+            "patient_slot": "P1",
+            "ingest_protocol": "C-STORE",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.2.1.1",
+            "pixel_sha256": "b13b541af66eedf741cd0ab00c51611a05576061dcec0a0cca387b266524be66",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": false
+          },
+          {
+            "instance_slot": "I04",
+            "study_slot": "S2",
+            "patient_slot": "P1",
+            "ingest_protocol": "C-STORE",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.2.1.2",
+            "pixel_sha256": "d6f781aa5bf4809e8a5e953ff5c9d6008627858c1e12a46cba0376d88113ebec",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": false
+          },
+          {
+            "instance_slot": "I05",
+            "study_slot": "S3",
+            "patient_slot": "P2",
+            "ingest_protocol": "STOW-RS",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.3.1.1",
+            "pixel_sha256": "ce571f84d9ab9d5fc6e198ef2db76d21305c60f6f8b33bdcf304d24bbc8e2b3d",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": false
+          },
+          {
+            "instance_slot": "I06",
+            "study_slot": "S3",
+            "patient_slot": "P2",
+            "ingest_protocol": "STOW-RS",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.3.1.2",
+            "pixel_sha256": "2b3ee929d182cd65aeabb28a649a90d75fa8db88297b781e3e32739369846f84",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": false
+          },
+          {
+            "instance_slot": "I07",
+            "study_slot": "S4",
+            "patient_slot": "P3",
+            "ingest_protocol": "STOW-RS",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.4.1.1",
+            "pixel_sha256": "c402b89fa3ed7eff6e7d19d32ac0ac03bee5bfd043379bbecb5993ebfe636c44",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": false
+          },
+          {
+            "instance_slot": "I08",
+            "study_slot": "S4",
+            "patient_slot": "P3",
+            "ingest_protocol": "STOW-RS",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.4.1.2",
+            "pixel_sha256": "4c4afae63937139a833f4eb32feb69259fe25bd2cd767ac54311267866462991",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": false
+          }
+        ],
+        "salus_dicom_read_part10_count": 0
+      }
+    },
+    "salus_stdlib_dicom": {
+      "status": "passed",
+      "backend_identity": "TLS=standalone-openssl DICOM=standalone-dicom",
+      "cstore_ingest_driver": "salus_stdlib_dicom",
+      "stow_rs_ingest_driver": "tls13_stow_rs_ingest_token",
+      "separate_process_verification": {
+        "patients": 3,
+        "studies": 4,
+        "instances": 8,
+        "all_match": true,
+        "instances_verified": [
+          {
+            "instance_slot": "I01",
+            "study_slot": "S1",
+            "patient_slot": "P1",
+            "ingest_protocol": "C-STORE",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.1.1.1",
+            "pixel_sha256": "5bda75841ffcea91311eb952a1abfea1a7bed4d3775e74e0c59f1f90320568f5",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": true
+          },
+          {
+            "instance_slot": "I02",
+            "study_slot": "S1",
+            "patient_slot": "P1",
+            "ingest_protocol": "C-STORE",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.1.1.2",
+            "pixel_sha256": "b13fcca41ecd5466765b0df2eb6268d0ebd91aae1cb5a0be7a1341488a509107",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": true
+          },
+          {
+            "instance_slot": "I03",
+            "study_slot": "S2",
+            "patient_slot": "P1",
+            "ingest_protocol": "C-STORE",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.2.1.1",
+            "pixel_sha256": "b13b541af66eedf741cd0ab00c51611a05576061dcec0a0cca387b266524be66",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": true
+          },
+          {
+            "instance_slot": "I04",
+            "study_slot": "S2",
+            "patient_slot": "P1",
+            "ingest_protocol": "C-STORE",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.2.1.2",
+            "pixel_sha256": "d6f781aa5bf4809e8a5e953ff5c9d6008627858c1e12a46cba0376d88113ebec",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": true
+          },
+          {
+            "instance_slot": "I05",
+            "study_slot": "S3",
+            "patient_slot": "P2",
+            "ingest_protocol": "STOW-RS",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.3.1.1",
+            "pixel_sha256": "ce571f84d9ab9d5fc6e198ef2db76d21305c60f6f8b33bdcf304d24bbc8e2b3d",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": true
+          },
+          {
+            "instance_slot": "I06",
+            "study_slot": "S3",
+            "patient_slot": "P2",
+            "ingest_protocol": "STOW-RS",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.3.1.2",
+            "pixel_sha256": "2b3ee929d182cd65aeabb28a649a90d75fa8db88297b781e3e32739369846f84",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": true
+          },
+          {
+            "instance_slot": "I07",
+            "study_slot": "S4",
+            "patient_slot": "P3",
+            "ingest_protocol": "STOW-RS",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.4.1.1",
+            "pixel_sha256": "c402b89fa3ed7eff6e7d19d32ac0ac03bee5bfd043379bbecb5993ebfe636c44",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": true
+          },
+          {
+            "instance_slot": "I08",
+            "study_slot": "S4",
+            "patient_slot": "P3",
+            "ingest_protocol": "STOW-RS",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.4.1.2",
+            "pixel_sha256": "4c4afae63937139a833f4eb32feb69259fe25bd2cd767ac54311267866462991",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": true
+          }
+        ],
+        "salus_dicom_read_part10_count": 8
+      }
+    },
+    "salus_experimental_linked": {
+      "status": "passed",
+      "backend_identity": "TLS=kcenon::network DICOM=kcenon::pacs+pacs_bridge",
+      "cstore_ingest_driver": "salus_experimental_linked",
+      "stow_rs_ingest_driver": "tls13_stow_rs_ingest_token",
+      "separate_process_verification": {
+        "patients": 3,
+        "studies": 4,
+        "instances": 8,
+        "all_match": true,
+        "instances_verified": [
+          {
+            "instance_slot": "I01",
+            "study_slot": "S1",
+            "patient_slot": "P1",
+            "ingest_protocol": "C-STORE",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.1.1.1",
+            "pixel_sha256": "5bda75841ffcea91311eb952a1abfea1a7bed4d3775e74e0c59f1f90320568f5",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": true
+          },
+          {
+            "instance_slot": "I02",
+            "study_slot": "S1",
+            "patient_slot": "P1",
+            "ingest_protocol": "C-STORE",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.1.1.2",
+            "pixel_sha256": "b13fcca41ecd5466765b0df2eb6268d0ebd91aae1cb5a0be7a1341488a509107",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": true
+          },
+          {
+            "instance_slot": "I03",
+            "study_slot": "S2",
+            "patient_slot": "P1",
+            "ingest_protocol": "C-STORE",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.2.1.1",
+            "pixel_sha256": "b13b541af66eedf741cd0ab00c51611a05576061dcec0a0cca387b266524be66",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": true
+          },
+          {
+            "instance_slot": "I04",
+            "study_slot": "S2",
+            "patient_slot": "P1",
+            "ingest_protocol": "C-STORE",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.2.1.2",
+            "pixel_sha256": "d6f781aa5bf4809e8a5e953ff5c9d6008627858c1e12a46cba0376d88113ebec",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": true
+          },
+          {
+            "instance_slot": "I05",
+            "study_slot": "S3",
+            "patient_slot": "P2",
+            "ingest_protocol": "STOW-RS",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.3.1.1",
+            "pixel_sha256": "ce571f84d9ab9d5fc6e198ef2db76d21305c60f6f8b33bdcf304d24bbc8e2b3d",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": true
+          },
+          {
+            "instance_slot": "I06",
+            "study_slot": "S3",
+            "patient_slot": "P2",
+            "ingest_protocol": "STOW-RS",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.3.1.2",
+            "pixel_sha256": "2b3ee929d182cd65aeabb28a649a90d75fa8db88297b781e3e32739369846f84",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": true
+          },
+          {
+            "instance_slot": "I07",
+            "study_slot": "S4",
+            "patient_slot": "P3",
+            "ingest_protocol": "STOW-RS",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.4.1.1",
+            "pixel_sha256": "c402b89fa3ed7eff6e7d19d32ac0ac03bee5bfd043379bbecb5993ebfe636c44",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": true
+          },
+          {
+            "instance_slot": "I08",
+            "study_slot": "S4",
+            "patient_slot": "P3",
+            "ingest_protocol": "STOW-RS",
+            "sop_uid": "1.2.826.0.1.3680043.8.498.4.1.2",
+            "pixel_sha256": "4c4afae63937139a833f4eb32feb69259fe25bd2cd767ac54311267866462991",
+            "index_match": true,
+            "file_and_pixel_match": true,
+            "salus_dicom_read_part10_verified": true
+          }
+        ],
+        "salus_dicom_read_part10_count": 8
+      }
+    }
+  },
   "expected_cases": [
     "V50-pacs-separate-process-archive",
     "V50-salus-client-archive-roundtrip"
   ],
   "executed_cases": [
-    "V50-pacs-separate-process-archive"
-  ],
-  "blocked_cases": [
+    "V50-pacs-separate-process-archive",
     "V50-salus-client-archive-roundtrip"
   ],
-  "reviewer": "pending_independent_review"
+  "reviewer": "automated_w15_capture"
 }

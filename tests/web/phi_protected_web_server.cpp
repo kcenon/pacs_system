@@ -29,10 +29,17 @@ int main() {
 
 #include "protected_patient_test_harness.h"
 
+#include <kcenon/pacs/network/server_config.h>
+#include <kcenon/pacs/network/v2/dicom_server_v2.h>
+#include <kcenon/pacs/services/storage_scp.h>
+#include <kcenon/pacs/services/verification_scp.h>
+#include <kcenon/pacs/storage/file_storage.h>
 #include <kcenon/pacs/storage/index_database.h>
+#include <kcenon/pacs/storage/instance_archive.h>
 #include <kcenon/pacs/storage/release_approval_store.h>
 #include <kcenon/pacs/web/auth/jwks_provider.h>
 #include <kcenon/pacs/web/auth/oauth2_middleware.h>
+#include <kcenon/pacs/web/protected_patient_read.h>
 #include <kcenon/pacs/web/rest_config.h>
 #include <kcenon/pacs/web/rest_server.h>
 
@@ -51,6 +58,7 @@ int main() {
 #include <optional>
 #include <sstream>
 #include <string_view>
+#include <variant>
 
 namespace {
 
@@ -178,6 +186,9 @@ int main(int argc, char* argv[]) {
     std::filesystem::path work_dir;
     std::string profile_name = "baseline_b";
     uint16_t http_port = 0;
+    uint16_t dicom_port = 0;
+    bool enable_dicom_scp = false;
+    bool empty_archive = false;
     std::string cors_origin;
 
     for (int i = 1; i < argc; ++i) {
@@ -188,12 +199,18 @@ int main(int argc, char* argv[]) {
             profile_name = argv[++i];
         } else if (arg == "--http-port" && i + 1 < argc) {
             http_port = static_cast<uint16_t>(std::stoi(argv[++i]));
+        } else if (arg == "--dicom-port" && i + 1 < argc) {
+            dicom_port = static_cast<uint16_t>(std::stoi(argv[++i]));
+            enable_dicom_scp = true;
+        } else if (arg == "--empty-archive") {
+            empty_archive = true;
         } else if (arg == "--cors-origin" && i + 1 < argc) {
             cors_origin = argv[++i];
         } else if (arg == "--help") {
             std::cout << "Usage: phi_protected_web_server --work-dir <dir> "
                          "[--profile baseline_b|candidate_c|legacy_v1] "
-                         "[--http-port <port>] [--cors-origin <url>]\n";
+                         "[--http-port <port>] [--dicom-port <port>] "
+                         "[--empty-archive] [--cors-origin <url>]\n";
             return 0;
         }
     }
@@ -224,7 +241,16 @@ int main(int argc, char* argv[]) {
         return 1;
     }
     auto db = std::shared_ptr<index_database>(std::move(db_res.value()));
-    const w03_fixture_ids ids = seed_w03_fixture(*db);
+    w03_fixture_ids ids = empty_archive ? w03_fixture_ids{} : seed_w03_fixture(*db);
+
+    std::shared_ptr<file_storage> files;
+    const auto archive_dir = work_dir / "dicom_archive";
+    if (empty_archive || enable_dicom_scp) {
+        file_storage_config fcfg;
+        fcfg.root_path = archive_dir;
+        fcfg.create_directories = true;
+        files = std::make_shared<file_storage>(fcfg);
+    }
 
     auto faults = std::make_shared<release_store_fault_injector>();
     release_approval_store_config scfg;
@@ -279,6 +305,9 @@ int main(int argc, char* argv[]) {
 
     auto server = std::make_unique<rest_server>(rcfg);
     server->set_database(db);
+    if (files) {
+        server->set_file_storage(files);
+    }
     server->set_oauth2_middleware(oauth);
     if (!is_legacy_v1) {
         server->set_patient_disclosure_policy(policy);
@@ -293,6 +322,45 @@ int main(int argc, char* argv[]) {
     health->set_database(db.get());
     server->set_health_checker(health);
 #endif
+
+    std::unique_ptr<kcenon::pacs::network::v2::dicom_server_v2> dicom_server;
+    if (enable_dicom_scp) {
+        if (dicom_port == 0) {
+            dicom_port = reserve_port();
+        }
+        kcenon::pacs::network::server_config dcfg;
+        dcfg.ae_title = "PACS_W15";
+        dcfg.port = dicom_port;
+        dcfg.max_associations = 16;
+        dcfg.idle_timeout = std::chrono::seconds{60};
+        dicom_server = std::make_unique<kcenon::pacs::network::v2::dicom_server_v2>(dcfg);
+        dicom_server->register_service(std::make_shared<kcenon::pacs::services::verification_scp>());
+        auto scp = std::make_shared<kcenon::pacs::services::storage_scp>();
+        scp->set_context_handler(
+            [files, db](const kcenon::pacs::services::storage_context& context) {
+                const auto archived = archive_instance(
+                    *files, *db, context.dataset, context.transfer_syntax);
+                switch (archived.status) {
+                    case archive_status::stored:
+                    case archive_status::duplicate_ignored:
+                        return kcenon::pacs::services::storage_status::success;
+                    case archive_status::duplicate_refused:
+                        return kcenon::pacs::services::storage_status::duplicate_sop_instance;
+                    case archive_status::rejected:
+                        return kcenon::pacs::services::storage_status::data_set_does_not_match_sop_class;
+                    case archive_status::failed:
+                        break;
+                }
+                return kcenon::pacs::services::storage_status::storage_error;
+            });
+        dicom_server->register_service(scp);
+        auto dstart = dicom_server->start();
+        if (dstart.is_err()) {
+            std::cerr << "Failed to start dicom_server_v2 on port "
+                      << dicom_port << ": " << dstart.error().message << "\n";
+            return 1;
+        }
+    }
 
     server->start_async();
     if (!server->is_running()) {
@@ -335,6 +403,14 @@ int main(int argc, char* argv[]) {
            << "  \"wrong_purpose\": \""
            << signer.make_token("U1", "sess-badpurpose", now + 3600,
                                 "pacs.read", "export")
+           << "\",\n"
+           << "  \"wrong_recipient\": \""
+           << signer.make_token("U1", "sess-badrecipient", now + 3600,
+                                "pacs.read", "test_read", "unapproved_client")
+           << "\",\n"
+           << "  \"ingest\": \""
+           << signer.make_token("INGEST", "sess-ingest", now + 3600,
+                                "dicomweb.write pacs.write")
            << "\"\n"
            << "}\n";
     }
@@ -344,7 +420,9 @@ int main(int argc, char* argv[]) {
         std::ofstream inf(info_path);
         inf << "{\n"
             << "  \"http_port\": " << http_port << ",\n"
+            << "  \"dicom_port\": " << dicom_port << ",\n"
             << "  \"profile\": \"" << profile_name << "\",\n"
+            << "  \"archive_dir\": \"" << archive_dir.generic_string() << "\",\n"
             << "  \"index_db_path\": \"" << index_db_path.generic_string()
             << "\",\n"
             << "  \"approval_db_path\": \""
@@ -358,6 +436,7 @@ int main(int argc, char* argv[]) {
 
     // Emit readiness handshake on stdout for the parent test harness
     std::cout << "{\"ready\":true,\"http_port\":" << http_port
+              << ",\"dicom_port\":" << dicom_port
               << ",\"profile\":\"" << profile_name << "\"}" << std::endl;
 
     std::string line;
@@ -402,11 +481,134 @@ int main(int argc, char* argv[]) {
             const std::string fault = extract_json_str(line, "fault");
             if (fault == "commit_failure") {
                 faults->arm(release_store_fault::commit_failure, false);
+            } else if (fault == "ack_lost_after_commit" ||
+                       fault == "post_commit_ack_loss") {
+                faults->arm(release_store_fault::ack_lost_after_commit, true);
+            } else if (fault == "storage_full") {
+                faults->arm(release_store_fault::storage_full, false);
+            } else if (fault == "sync_failure") {
+                faults->arm(release_store_fault::sync_failure, false);
             } else {
                 faults->clear();
             }
             std::cout << "{\"ok\":true,\"cmd\":\"arm_approval_fault\"}"
                       << std::endl;
+        } else if (cmd == "arm_transport_fault") {
+            const std::string fault = extract_json_str(line, "fault");
+            if (fault.empty() || fault == "none" || fault == "clear") {
+                server->clear_protected_transport_fault();
+            } else {
+                protected_transport_fault tf =
+                    protected_transport_fault::none;
+                if (fault == "interrupt_before_approval") {
+                    tf = protected_transport_fault::interrupt_before_approval;
+                } else if (fault ==
+                           "interrupt_after_approval_before_first_byte") {
+                    tf = protected_transport_fault::
+                        interrupt_after_approval_before_first_byte;
+                } else if (fault == "serializer_failed_after_approval") {
+                    tf = protected_transport_fault::
+                        serializer_failed_after_approval;
+                } else if (fault == "interrupt_after_first_bytes") {
+                    tf = protected_transport_fault::interrupt_after_first_bytes;
+                } else if (fault == "connection_lost_before_final_record") {
+                    tf = protected_transport_fault::
+                        connection_lost_before_final_record;
+                } else if (fault == "interrupt_before_outcome_persistence") {
+                    tf = protected_transport_fault::
+                        interrupt_before_outcome_persistence;
+                }
+                if (tf == protected_transport_fault::none) {
+                    std::cout << "{\"ok\":false,\"error\":\"unknown_transport_fault\"}"
+                              << std::endl;
+                    continue;
+                }
+                server->arm_protected_transport_fault(tf, true);
+            }
+            std::cout << "{\"ok\":true,\"cmd\":\"arm_transport_fault\"}"
+                      << std::endl;
+        } else if (cmd == "refresh_fixture_ids") {
+            const auto p1 = db->find_patient("TEST-001");
+            const auto p2 = db->find_patient("TEST-002");
+            const auto p3 = db->find_patient("TEST-003");
+            const auto s1 = db->find_study("1.2.826.0.1.3680043.8.498.1");
+            const auto s2 = db->find_study("1.2.826.0.1.3680043.8.498.2");
+            const auto s3 = db->find_study("1.2.826.0.1.3680043.8.498.3");
+            const auto s4 = db->find_study("1.2.826.0.1.3680043.8.498.4");
+            if (!p1 || !p2 || !p3 || !s1 || !s2 || !s3 || !s4) {
+                std::cout << "{\"ok\":false,\"cmd\":\"refresh_fixture_ids\","
+                             "\"error\":\"incomplete_fixture\"}"
+                          << std::endl;
+                continue;
+            }
+            ids.p1 = p1->pk;
+            ids.p2 = p2->pk;
+            ids.p3 = p3->pk;
+            ids.s1 = s1->pk;
+            ids.s2 = s2->pk;
+            ids.s3 = s3->pk;
+            ids.s4 = s4->pk;
+            policy->set_fixture_ids(ids);
+            std::cout << "{\"ok\":true,\"cmd\":\"refresh_fixture_ids\","
+                         "\"pks\":{\"p1\":" << ids.p1
+                      << ",\"p2\":" << ids.p2 << ",\"p3\":" << ids.p3 << "}}"
+                      << std::endl;
+        } else if (cmd == "issue_ref") {
+            const std::string sub = extract_json_str(line, "subject");
+            const std::string sid = extract_json_str(line, "session_id");
+            const std::string pkey = extract_json_str(line, "patient_key");
+            const bool expired = extract_json_bool(line, "expired");
+            const int64_t ref_now = current_epoch_s();
+
+            verified_request_verifier verifier(rcfg.protected_patient_read,
+                                               policy);
+            request_verification_input vin;
+            jwt_claims claims;
+            claims.sub = sub;
+            claims.jti = sid;
+            claims.exp = ref_now + 3600;
+            claims.org = "org-pilot";
+            claims.purpose = "test_read";
+            claims.recipient = "test_client";
+            claims.policy_revision = "synthetic_1";
+            claims.scopes = {"pacs.read"};
+            vin.authenticated_claims = claims;
+            auto ver = verifier.verify(vin);
+            if (!std::holds_alternative<verified_request_bundle>(ver)) {
+                std::cout << "{\"ok\":false,\"cmd\":\"issue_ref\","
+                             "\"error\":\"verify_failed\"}"
+                          << std::endl;
+                continue;
+            }
+            const auto& vctx = std::get<verified_request_bundle>(ver).context;
+
+            int64_t target_pk = ids.p1;
+            bool delete_after = false;
+            if (pkey == "p2") {
+                target_pk = ids.p2;
+            } else if (pkey == "p3") {
+                target_pk = ids.p3;
+            } else if (pkey == "deleted") {
+                auto tmp_p = db->upsert_patient("TEST-DEL", "SAMPLE^DEL",
+                                                "19990101", "O");
+                if (tmp_p.is_err()) {
+                    std::cout << "{\"ok\":false,\"cmd\":\"issue_ref\","
+                                 "\"error\":\"upsert_deleted_failed\"}"
+                              << std::endl;
+                    continue;
+                }
+                target_pk = tmp_p.value();
+                delete_after = true;
+            }
+
+            const std::string ref_tok = server->issue_protected_patient_ref(
+                vctx, target_pk, expired ? (ref_now - 60) : 0);
+            if (delete_after) {
+                (void)db->delete_patient("TEST-DEL");
+            }
+            std::cout << "{\"ok\":" << (!ref_tok.empty() ? "true" : "false")
+                      << ",\"cmd\":\"issue_ref\",\"patient_ref\":\""
+                      << ref_tok << "\"}" << std::endl;
         } else if (cmd == "hold_next_subject_request") {
             const std::string sub = extract_json_str(line, "subject");
             barrier->arm(sub);
@@ -437,6 +639,7 @@ int main(int argc, char* argv[]) {
         } else if (cmd == "reset_state") {
             barrier->release_all();
             faults->clear();
+            server->clear_protected_transport_fault();
             policy->set_unavailable(false);
             policy->restore_patient_permissions("U1");
             policy->restore_patient_permissions("U2");
@@ -449,9 +652,14 @@ int main(int argc, char* argv[]) {
     }
 
     barrier->release_all();
+    if (dicom_server) {
+        dicom_server->stop();
+        dicom_server.reset();
+    }
     server->stop();
     server.reset();
     store.reset();
+    files.reset();
     db.reset();
     return 0;
 }
