@@ -140,6 +140,13 @@ struct pacs_server_config {
     std::string oauth2_audience;
     std::filesystem::path oauth2_jwks_file;
 
+    /// Unit duration per routing_action::delay minute (default: 60000 ms).
+    std::chrono::milliseconds routing_delay_unit{std::chrono::minutes{1}};
+
+    /// External AI inference service base URL and bearer token (empty leaves AI connector disabled).
+    std::string ai_service_url;
+    std::string ai_service_token;
+
     /**
      * @brief Parse configuration from command line arguments
      *

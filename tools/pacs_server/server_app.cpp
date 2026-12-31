@@ -17,9 +17,21 @@
 #ifdef PACS_WITH_MONITORING
 #include "kcenon/pacs/monitoring/health_checker.h"
 #endif
+#include "kcenon/pacs/services/query_scu.h"
+#include "kcenon/pacs/services/worklist_scu.h"
 #include "kcenon/pacs/storage/job_repository.h"
 #include "kcenon/pacs/storage/node_repository.h"
 #include "kcenon/pacs/storage/routing_repository.h"
+#ifdef PACS_WITH_DATABASE_SYSTEM
+#include "kcenon/pacs/storage/prefetch_history_repository.h"
+#include "kcenon/pacs/storage/prefetch_rule_repository.h"
+#include "kcenon/pacs/storage/sync_config_repository.h"
+#include "kcenon/pacs/storage/sync_conflict_repository.h"
+#include "kcenon/pacs/storage/sync_history_repository.h"
+#else
+#include "kcenon/pacs/storage/prefetch_repository.h"
+#include "kcenon/pacs/storage/sync_repository.h"
+#endif
 #include "kcenon/pacs/web/auth/jwks_provider.h"
 #include "kcenon/pacs/web/auth/oauth2_middleware.h"
 #include "kcenon/pacs/web/rest_config.h"
@@ -172,14 +184,28 @@ void pacs_server_app::stop() {
     if (http_server_) {
         http_server_->stop();
     }
+    if (sync_manager_) {
+        sync_manager_->stop_scheduler();
+    }
+    if (prefetch_manager_) {
+        prefetch_manager_->stop_scheduler();
+        prefetch_manager_->stop_worklist_monitor();
+    }
     if (routing_manager_) {
         routing_manager_->detach_from_storage_scp();
     }
     if (job_manager_) {
+        job_manager_->set_instance_archiver(nullptr);
         job_manager_->stop_workers();
     }
     if (node_manager_) {
         node_manager_->stop_health_check();
+    }
+#endif
+#ifdef PACS_SERVER_WITH_AI
+    if (ai_connector_initialized_) {
+        ai::ai_service_connector::shutdown();
+        ai_connector_initialized_ = false;
     }
 #endif
     if (server_ && server_->is_running()) {
@@ -427,7 +453,13 @@ bool pacs_server_app::setup_server() {
             }
             return std::nullopt;
         });
-    events_->set_observer([](const services::event_report& report, std::optional<uint16_t> status, int attempts) {
+    events_->set_observer([this](const services::event_report& report, std::optional<uint16_t> status, int attempts) {
+#ifdef PACS_WITH_MONITORING
+        metrics_->record_operation(
+            monitoring::dimse_operation::n_event,
+            status.has_value() && *status == 0x0000,
+            std::chrono::microseconds{0});
+#endif
         if (status) {
             std::cout << log_prefix() << "N-EVENT-REPORT type " << report.event_type_id << " to " << report.receiving_ae
                       << " answered with status " << *status << " after " << attempts << " attempt(s)\n";
@@ -488,6 +520,46 @@ bool pacs_server_app::setup_server() {
     server_->on_error([](const std::string& error) {
         std::cerr << log_prefix() << "Server error: " << error << "\n";
     });
+
+#ifdef PACS_WITH_MONITORING
+    server_->on_dimse_handled(
+        [this](network::dimse::command_field cmd, bool success, std::chrono::microseconds elapsed) {
+            using cf = network::dimse::command_field;
+            using op = monitoring::dimse_operation;
+            switch (cmd) {
+                case cf::c_echo_rq:
+                    metrics_->record_echo(success, elapsed);
+                    break;
+                case cf::c_move_rq:
+                    metrics_->record_move(success, elapsed);
+                    break;
+                case cf::c_get_rq:
+                    metrics_->record_get(success, elapsed);
+                    break;
+                case cf::n_create_rq:
+                    metrics_->record_operation(op::n_create, success, elapsed);
+                    break;
+                case cf::n_set_rq:
+                    metrics_->record_operation(op::n_set, success, elapsed);
+                    break;
+                case cf::n_get_rq:
+                    metrics_->record_operation(op::n_get, success, elapsed);
+                    break;
+                case cf::n_action_rq:
+                    metrics_->record_operation(op::n_action, success, elapsed);
+                    break;
+                case cf::n_event_report_rq:
+                    metrics_->record_operation(op::n_event, success, elapsed);
+                    break;
+                case cf::n_delete_rq:
+                    metrics_->record_operation(op::n_delete, success, elapsed);
+                    break;
+                default:
+                    // C-STORE and C-FIND already record storage/match details in their SCP handlers.
+                    break;
+            }
+        });
+#endif
 
     std::cout << log_prefix() << "DICOM server configured\n";
     return true;
@@ -594,17 +666,80 @@ void pacs_server_app::setup_jobs() {
         }
         return std::filesystem::path(*found.value());
     });
-    job_manager_->set_study_presence([database = database_](std::string_view study_instance_uid) {
+    auto presence = [database = database_](std::string_view study_instance_uid) {
         return database->find_study(study_instance_uid).has_value();
-    });
-    job_manager_->start_workers();
+    };
+    job_manager_->set_study_presence(presence);
 
     routing_manager_ = std::make_shared<client::routing_manager>(rules, job_manager_);
+    routing_manager_->set_delay_unit(config_.routing_delay_unit);
     routing_manager_->attach_to_storage_scp(*storage_scp_);
+
+    std::weak_ptr<client::routing_manager> weak_router = routing_manager_;
+    job_manager_->set_instance_archiver(
+        [this, weak_router](const core::dicom_dataset& dataset,
+                            const encoding::transfer_syntax& syntax) -> uint16_t {
+            bool stored_now = false;
+            const auto st = archive_and_record(
+                dataset, config_.server.ae_title, syntax, &stored_now);
+            if (stored_now) {
+                if (auto router = weak_router.lock()) {
+                    router->route(dataset);
+                }
+            }
+            return static_cast<uint16_t>(st);
+        });
+    job_manager_->start_workers();
+
+#ifdef PACS_WITH_DATABASE_SYSTEM
+    client::sync_repositories sync_repos{
+        std::make_shared<storage::sync_config_repository>(handle),
+        std::make_shared<storage::sync_conflict_repository>(handle),
+        std::make_shared<storage::sync_history_repository>(handle)};
+    client::prefetch_repositories prefetch_repos{
+        std::make_shared<storage::prefetch_rule_repository>(handle),
+        std::make_shared<storage::prefetch_history_repository>(handle)};
+    sync_manager_ = std::make_shared<client::sync_manager>(
+        sync_repos, node_manager_, job_manager_, std::make_shared<services::query_scu>());
+    prefetch_manager_ = std::make_shared<client::prefetch_manager>(
+        prefetch_repos, node_manager_, job_manager_, std::make_shared<services::worklist_scu>());
+#else
+    auto sync_repo = std::make_shared<storage::sync_repository>(handle);
+    auto prefetch_repo = std::make_shared<storage::prefetch_repository>(handle);
+    sync_manager_ = std::make_shared<client::sync_manager>(
+        sync_repo, node_manager_, job_manager_, std::make_shared<services::query_scu>());
+    prefetch_manager_ = std::make_shared<client::prefetch_manager>(
+        prefetch_repo, node_manager_, job_manager_, std::make_shared<services::worklist_scu>());
+#endif
+    sync_manager_->set_study_presence(presence);
+    prefetch_manager_->set_study_presence(presence);
 
     http_server_->set_node_manager(node_manager_);
     http_server_->set_job_manager(job_manager_);
     http_server_->set_routing_manager(routing_manager_);
+    http_server_->set_sync_manager(sync_manager_);
+    http_server_->set_prefetch_manager(prefetch_manager_);
+
+#ifdef PACS_SERVER_WITH_AI
+    ai_result_handler_ = ai::ai_result_handler::create(file_storage_, database_);
+    http_server_->set_ai_result_handler(ai_result_handler_);
+    if (!config_.ai_service_url.empty()) {
+        ai::ai_service_config ai_cfg;
+        ai_cfg.base_url = config_.ai_service_url;
+        ai_cfg.service_name = "pacs_server";
+        ai_cfg.polling_interval = std::chrono::milliseconds{200};
+        if (!config_.ai_service_token.empty()) {
+            ai_cfg.auth_type = ai::authentication_type::bearer_token;
+            ai_cfg.bearer_token = config_.ai_service_token;
+        }
+        if (auto init_res = ai::ai_service_connector::initialize(ai_cfg); init_res.is_ok()) {
+            ai_connector_initialized_ = true;
+        } else {
+            std::cerr << log_prefix() << "Warning: AI service connector initialization failed: "
+                      << init_res.error().message << "\n";
+        }
+    }
+#endif
 }
 #endif
 
@@ -664,8 +799,21 @@ services::storage_status pacs_server_app::handle_store(
               << ": " << sop_instance_uid << "\n";
 
     (void)sop_class_uid;
+    return archive_and_record(dataset, calling_ae, syntax);
+}
+
+services::storage_status pacs_server_app::archive_and_record(
+    const core::dicom_dataset& dataset,
+    std::string_view source_ae,
+    const encoding::transfer_syntax& syntax,
+    bool* stored_now) {
+
+    const auto sop_instance_uid = dataset.get_string(core::tags::sop_instance_uid);
     [[maybe_unused]] const auto started = std::chrono::steady_clock::now();
     auto archived = storage::archive_instance(*file_storage_, *database_, dataset, syntax);
+    if (stored_now != nullptr) {
+        *stored_now = (archived.status == storage::archive_status::stored);
+    }
     const bool kept = archived.status == storage::archive_status::stored ||
                       archived.status == storage::archive_status::duplicate_ignored;
 #ifdef PACS_WITH_MONITORING
@@ -675,7 +823,7 @@ services::storage_status pacs_server_app::handle_store(
         ? std::filesystem::file_size(archived.file_path, size_error) : 0;
     metrics_->record_store(kept, elapsed_since(started), size_error ? 0 : written);
 #endif
-    record_audit(storage::audit_event_type::c_store, kept, calling_ae, config_.server.ae_title,
+    record_audit(storage::audit_event_type::c_store, kept, source_ae, config_.server.ae_title,
                  dataset.get_string(core::tags::patient_id), dataset.get_string(core::tags::study_instance_uid),
                  kept ? "Stored " + sop_instance_uid : archived.message);
     switch (archived.status) {
@@ -899,6 +1047,7 @@ std::vector<core::dicom_dataset> pacs_server_app::handle_worklist_query(
 
     std::cout << log_prefix() << "MWL query from " << calling_ae << "\n";
 
+    [[maybe_unused]] const auto started = std::chrono::steady_clock::now();
     std::vector<core::dicom_dataset> results;
 
     auto items_result = database_->query_worklist(storage::worklist_query{});
@@ -910,6 +1059,11 @@ std::vector<core::dicom_dataset> pacs_server_app::handle_worklist_query(
             }
         }
     }
+
+#ifdef PACS_WITH_MONITORING
+    metrics_->record_query(items_result.is_ok(), elapsed_since(started),
+                           static_cast<std::uint32_t>(results.size()));
+#endif
 
     std::cout << log_prefix() << "  Found " << results.size() << " worklist items\n";
     return results;

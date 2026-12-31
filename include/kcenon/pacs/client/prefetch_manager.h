@@ -413,6 +413,19 @@ public:
     [[nodiscard]] auto get_rule_statistics(std::string_view rule_id) const
         -> prefetch_rule_statistics;
 
+    /// Predicate returning true if a study UID is already held in the local archive.
+    using study_presence = std::function<bool(std::string_view)>;
+
+    /**
+     * @brief Set callback used to determine whether a study already exists locally
+     *
+     * Allows prefetch_priors() and prefetch_study() to skip studies already stored
+     * in the local index database instead of relying solely on prefetch history.
+     *
+     * @param presence Predicate returning true when a Study Instance UID exists locally
+     */
+    void set_study_presence(study_presence presence);
+
     // =========================================================================
     // Configuration
     // =========================================================================

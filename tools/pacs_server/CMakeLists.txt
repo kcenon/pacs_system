@@ -28,6 +28,10 @@ target_link_libraries(pacs_server
 if(TARGET pacs_web)
     target_link_libraries(pacs_server PRIVATE pacs_web pacs_client)
     target_compile_definitions(pacs_server PRIVATE PACS_SERVER_WITH_HTTP=1)
+    if(TARGET pacs_ai)
+        target_link_libraries(pacs_server PRIVATE pacs_ai)
+        target_compile_definitions(pacs_server PRIVATE PACS_SERVER_WITH_AI=1)
+    endif()
 endif()
 
 # Set C++20 standard

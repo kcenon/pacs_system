@@ -5,17 +5,23 @@ validation/peers/ai/ai_contract_service.py shares no code with PACS. This probe 
 starts the service, runs the hidden [ai-contract] cases of ai_tests against it, and then checks what the
 service itself recorded: the request bodies, the bearer token, the polls and the cancellation, and the
 UID references inside the result objects it wrote. Each Catch2 case counts only together with that
-record. With --provider it runs only the cases with an actual inference provider (component.ai_provider,
-full lane), and reports them blocked: no provider is declared, and no provider endpoint or account exists
-here; the contract service cannot stand in for one.
+record. It then starts pacs_server with --ai-service-url and verifies end-to-end webhook callback
+delivery (POST /api/v1/ai/callbacks), REST queries (cad_findings, segments, WADO-URI), and SQLite
+restart persistence. Under PAC-DEC-08, ai.actual-provider is outside repository scope.
 """
 import argparse
+import io
 import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import socket
 import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 import xml.etree.ElementTree as ET
 
 import pydicom
@@ -23,9 +29,12 @@ from pydicom.dataset import Dataset, FileMetaDataset
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT/'validation/dcmtk'))
+sys.path.insert(0, str(ROOT/'validation/peers/http'))
+from http_peer import TokenKit
 from run import Validation, require
 
 SERVICE = ROOT/'validation/peers/ai/ai_contract_service.py'
+HOSTED_ISSUER, HOSTED_AUDIENCE = 'https://issuer.ai.test', 'pacs-ai'
 CT_IMAGE = '1.2.840.10008.5.1.4.1.1.2'
 COMPREHENSIVE_SR = '1.2.840.10008.5.1.4.1.1.88.33'
 SEGMENTATION = '1.2.840.10008.5.1.4.1.1.66.4'
@@ -35,6 +44,7 @@ CASES = {
     "a failed inference reports the service's error and no result": 'ai.contract.failed',
     'an inference that never finishes times out and is cancelled at the service': 'ai.contract.timeout-cancel',
     'a result about a study the archive does not hold is refused and leaves nothing': 'ai.contract.foreign-study',
+    'a result referencing an unknown instance in an archived study is refused': 'ai.contract.bad-instance-reference',
     "a request without the service's token is refused": 'ai.contract.unauthorized',
 }
 
@@ -176,6 +186,22 @@ class AiContract(Validation):
         require(not archived, f'the refused result is in the archive: {archived}')
         return f'result {uid} names study {ds.StudyInstanceUID}; refused, and no file of it is in the archive'
 
+    def bad_instance_case(self):
+        self.catch2('a result referencing an unknown instance in an archived study is refused')
+        rows = self.submissions('bad-instance-reference')
+        require(len(rows) == 1, f'{len(rows)} bad-instance-reference submissions logged')
+        job = rows[0]['reply']['job_id']
+        last = [row for row in self.logged() if row['path'] == f'/v1/inference/{job}'][-1]
+        (uid,) = last['reply']['result_uids']
+        ds = pydicom.dcmread(self.work/'results'/f'{uid}.dcm')
+        study, series, instance = self.references(ds)
+        require(study == self.source_uids['study'] and series == self.source_uids['series'],
+                f'expected source study/series, got {(study, series)}')
+        require(instance != self.source_uids['instance'], 'expected unknown instance UID')
+        archived = [path.name for path in (self.work/'pacs'/'archive').rglob('*') if path.is_file() and uid in path.name]
+        require(not archived, f'the refused result is in the archive: {archived}')
+        return f'result {uid} names unknown instance {instance}; refused with nothing archived'
+
     def unauthorized_case(self):
         self.catch2("a request without the service's token is refused")
         refused = self.submissions('chest-cad', authorized=False)
@@ -184,12 +210,160 @@ class AiContract(Validation):
         require(without == refused, f'requests without the token: {[(row["method"], row["path"]) for row in without]}')
         return 'the one submission without the token was answered 401; every other request carried it'
 
-    def blocked(self, case_id, detail):
-        self.results.append(dict(id=case_id, status='blocked', tests=0, failed=0, skipped=0, phase='product', chain='end-to-end',
-                                 prerequisites=['an inference provider endpoint and account'], executed=False, detail=detail,
-                                 blocked_by=['an inference provider endpoint and account'], failure_category='prerequisite', seconds=0))
-        self.save()
-        print(f'{case_id}: blocked: {detail}', flush=True)
+    @staticmethod
+    def wait_port(port):
+        for _ in range(100):
+            try:
+                with socket.create_connection(('127.0.0.1', port), .1):
+                    return
+            except OSError:
+                time.sleep(.1)
+        raise ValueError(f'nothing listens on port {port}')
+
+    @staticmethod
+    def http(method, url, body=None, headers=None, timeout=30):
+        request = urllib.request.Request(url, method=method, data=body)
+        for key, value in (headers or {}).items():
+            request.add_header(key, value)
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as reply:
+                return reply.status, reply.read()
+        except urllib.error.HTTPError as error:
+            return error.code, error.read()
+
+    def hosted_api(self, port, token, method, path, document=None):
+        body = json.dumps(document).encode() if document is not None else None
+        headers = {'Authorization': f'Bearer {token}'}
+        if body is not None:
+            headers['Content-Type'] = 'application/json'
+        status, data = self.http(method, f'http://127.0.0.1:{port}/api/v1{path}', body, headers)
+        try:
+            return status, json.loads(data) if data else None
+        except ValueError:
+            return status, data.decode(errors='replace')
+
+    def run_hosted_cases(self):
+        hosted_work = self.work/'hosted'
+        (hosted_work/'results').mkdir(parents=True)
+        (hosted_work/'pacs').mkdir()
+        hosted_ai_port = free_port()
+        pacs_dimse = free_port()
+        pacs_http = free_port()
+        hosted_token = secrets.token_hex(16)
+        hosted_requests = self.output/'hosted-service-requests.jsonl'
+
+        kit = TokenKit(self.private/'keys')
+        jwks = self.private/'hosted-jwks.json'
+        jwks.write_text(json.dumps(kit.jwks()))
+        now = int(time.time())
+        api_token = kit.token(dict(iss=HOSTED_ISSUER, aud=HOSTED_AUDIENCE, sub='ai-host', iat=now, nbf=now-5,
+                                   exp=now+3600, scope='pacs.admin pacs.write pacs.read dicomweb.read dicomweb.search'))
+        cb_token = kit.token(dict(iss=HOSTED_ISSUER, aud=HOSTED_AUDIENCE, sub='ai-callback', iat=now, nbf=now-5,
+                                  exp=now+3600, scope='pacs.write'))
+
+        pacs_args = [
+            self.bin/'pacs_server', '--port', pacs_dimse, '--ae-title', 'PACS_AI_HOST',
+            '--storage-dir', hosted_work/'pacs'/'archive', '--db-path', hosted_work/'pacs'/'index.db',
+            '--http-port', pacs_http, '--http-rest-api',
+            '--oauth2-issuer', HOSTED_ISSUER, '--oauth2-audience', HOSTED_AUDIENCE, '--oauth2-jwks', jwks,
+            '--ai-service-url', f'http://127.0.0.1:{hosted_ai_port}/v1',
+            '--ai-service-token', hosted_token,
+        ]
+        ai_args = ['python3', SERVICE, '--port', hosted_ai_port, '--results-dir', hosted_work/'results',
+                   '--log', hosted_requests, '--token', hosted_token, '--callback-token', cb_token]
+        state = {}
+
+        def callback_and_ingest():
+            self.command(['storescu', '-aet', 'AI_SCU', '-aec', 'PACS_AI_HOST', '127.0.0.1', pacs_dimse, self.source],
+                         timeout=60)
+            st, ai_stat = self.hosted_api(pacs_http, api_token, 'GET', '/ai/status')
+            require(st == 200 and ai_stat.get('initialized') is True, f'/ai/status: {st} {ai_stat}')
+            st, models = self.hosted_api(pacs_http, api_token, 'GET', '/ai/models')
+            require(st == 200 and any(m.get('model_id') == 'chest-cad' for m in models.get('models', [])),
+                    f'/ai/models: {st} {models}')
+            st, created = self.hosted_api(pacs_http, api_token, 'POST', '/ai/inference', dict(
+                study_instance_uid=self.source_uids['study'],
+                series_instance_uid=self.source_uids['series'],
+                model_id='chest-cad'))
+            require(st == 201 and '/api/v1/ai/callbacks' in created.get('callback_url', ''),
+                    f'/ai/inference: {st} {created}')
+            job_id = created['job_id']
+
+            deadline = time.monotonic() + 30
+            cb_row = None
+            while time.monotonic() < deadline:
+                if hosted_requests.exists():
+                    rows = [json.loads(line) for line in hosted_requests.read_text().splitlines() if line]
+                    matches = [r for r in rows if r.get('method') == 'CALLBACK_POST'
+                               and isinstance(r.get('body'), dict) and r['body'].get('job_id') == job_id]
+                    if matches:
+                        cb_row = matches[-1]
+                        break
+                time.sleep(0.1)
+            require(cb_row is not None, f'no CALLBACK_POST logged for job {job_id}')
+            require(cb_row['status'] == 200 and cb_row['reply'].get('errors') == [],
+                    f'callback failed: {cb_row}')
+            require(sorted(cb_row['reply'].get('ingested_uids', [])) == sorted(cb_row['body'].get('result_uids', [])),
+                    f'ingested mismatch: {cb_row["reply"]}')
+
+            st, listed = self.hosted_api(
+                pacs_http, api_token, 'GET',
+                f'/ai/results?study_uid={urllib.parse.quote(self.source_uids["study"])}')
+            require(st == 200 and listed.get('total') == 2, f'/ai/results: {st} {listed}')
+            by_type = {item['type']: item for item in listed['results']}
+            require('SR' in by_type and 'SEG' in by_type, f'missing SR/SEG: {listed}')
+            sr_uid = by_type['SR']['sop_instance_uid']
+            seg_uid = by_type['SEG']['sop_instance_uid']
+
+            st, sr_detail = self.hosted_api(pacs_http, api_token, 'GET', f'/ai/results/{sr_uid}')
+            require(st == 200 and any('nodule, 6 mm' in (f.get('measurement') or '')
+                                      for f in sr_detail.get('cad_findings', [])),
+                    f'SR detail: {st} {sr_detail}')
+            st, seg_detail = self.hosted_api(pacs_http, api_token, 'GET', f'/ai/results/{seg_uid}')
+            require(st == 200 and any(s.get('segment_label') == 'nodule'
+                                      for s in seg_detail.get('segments', [])),
+                    f'SEG detail: {st} {seg_detail}')
+
+            for item in (sr_detail, seg_detail):
+                query = urllib.parse.urlencode(dict(
+                    requestType='WADO', studyUID=self.source_uids['study'],
+                    seriesUID=item['series_instance_uid'], objectUID=item['sop_instance_uid'],
+                    contentType='application/dicom'))
+                w_st, w_data = self.http(
+                    'GET', f'http://127.0.0.1:{pacs_http}/wado?{query}',
+                    headers={'Authorization': f'Bearer {api_token}', 'Accept': 'application/dicom'})
+                require(w_st == 200, f'WADO-URI {item["sop_instance_uid"]} answered {w_st}')
+                ds = pydicom.dcmread(io.BytesIO(w_data))
+                require(ds.SOPInstanceUID == item['sop_instance_uid'], 'WADO-URI UID mismatch')
+
+            state.update(sr_uid=sr_uid, seg_uid=seg_uid)
+            return f'job {job_id}: webhook callback ingested SR {sr_uid} and SEG {seg_uid} with WADO-URI retrieval'
+
+        def restart_persistence():
+            st, listed = self.hosted_api(
+                pacs_http, api_token, 'GET',
+                f'/ai/results?study_uid={urllib.parse.quote(self.source_uids["study"])}')
+            require(st == 200 and listed.get('total') == 2, f'after restart /ai/results: {st} {listed}')
+            st, sr_detail = self.hosted_api(pacs_http, api_token, 'GET', f'/ai/results/{state["sr_uid"]}')
+            require(st == 200 and sr_detail.get('source_reference', {}).get('study_instance_uid') == self.source_uids['study'],
+                    f'after restart SR detail: {st} {sr_detail}')
+            require(any('nodule, 6 mm' in (f.get('measurement') or '') for f in sr_detail.get('cad_findings', [])),
+                    f'after restart cad_findings missing: {sr_detail}')
+            st, seg_detail = self.hosted_api(pacs_http, api_token, 'GET', f'/ai/results/{state["seg_uid"]}')
+            require(st == 200 and seg_detail.get('source_reference', {}).get('study_instance_uid') == self.source_uids['study'],
+                    f'after restart SEG detail: {st} {seg_detail}')
+            require(any(s.get('segment_label') == 'nodule' for s in seg_detail.get('segments', [])),
+                    f'after restart segments missing: {seg_detail}')
+            return f'persisted SR {state["sr_uid"]} and SEG {state["seg_uid"]} with source links after pacs_server restart'
+
+        with self.server(ai_args, hosted_ai_port, log_name='server-ai-hosted'):
+            with self.server(pacs_args, pacs_dimse, log_name='server-pacs-ai-1'):
+                self.wait_port(pacs_http)
+                self.case('ai.hosted.callback-and-ingest', callback_and_ingest, requires=['ai.source'])
+            with self.server(pacs_args, pacs_dimse, log_name='server-pacs-ai-2'):
+                self.wait_port(pacs_http)
+                self.case('ai.hosted.restart-persistence', restart_persistence,
+                          requires=['ai.hosted.callback-and-ingest'])
 
     def run_contract_cases(self):
         self.case('ai.source', self.source_case, phase='fixture_preparation')
@@ -202,19 +376,15 @@ class AiContract(Validation):
         self.case('ai.contract.failed', self.failed_case, requires=run)
         self.case('ai.contract.timeout-cancel', self.timeout_case, requires=run)
         self.case('ai.contract.foreign-study', self.foreign_case, requires=run)
+        self.case('ai.contract.bad-instance-reference', self.bad_instance_case, requires=run)
         self.case('ai.contract.unauthorized', self.unauthorized_case, requires=run)
+        self.run_hosted_cases()
 
-    def run_provider_cases(self):
-        self.blocked('ai.actual-provider', 'No inference provider is named in the PRD or the conformance statement, and no provider '
-                     'endpoint or account is configured here; the contract service does not stand in for one.')
-
-    def run_all(self, provider=False):
-        if provider:
-            self.run_provider_cases()
-        else:
-            self.run_contract_cases()
+    def run_all(self):
+        self.run_contract_cases()
+        shutil.rmtree(self.private, ignore_errors=True)
         counts = {status: sum(1 for row in self.results if row['status'] == status) for status in ('passed', 'failed', 'blocked')}
-        (self.output/('ai-provider-summary.json' if provider else 'ai-summary.json')).write_text(json.dumps(dict(
+        (self.output/'ai-summary.json').write_text(json.dumps(dict(
             counts=counts, port=self.port, source=self.source_uids,
             failures=[dict(id=row['id'], detail=row['detail']) for row in self.results if row['status'] == 'failed'],
             blocked=[dict(id=row['id'], detail=row['detail']) for row in self.results if row['status'] == 'blocked']), indent=1)+'\n')
@@ -228,11 +398,9 @@ def main():
     parser.add_argument('--build-dir', default='/workspace/build')
     parser.add_argument('--source-revision', required=True)
     parser.add_argument('--source-digest', required=True)
-    parser.add_argument('--provider', action='store_true',
-                        help='Run only the cases with an actual inference provider (component.ai_provider)')
     args = parser.parse_args()
     args.profile = 'uncompressed'
-    return AiContract(args).run_all(provider=args.provider)
+    return AiContract(args).run_all()
 
 
 if __name__ == '__main__':

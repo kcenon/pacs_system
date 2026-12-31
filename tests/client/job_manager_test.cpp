@@ -9,7 +9,12 @@
 #include <kcenon/pacs/client/job_manager.h>
 #include <kcenon/pacs/client/job_types.h>
 #include <kcenon/pacs/client/remote_node_manager.h>
+#include <kcenon/pacs/storage/index_database.h>
 #include <kcenon/pacs/storage/job_repository.h>
+#include <kcenon/pacs/storage/node_repository.h>
+#ifdef PACS_WITH_DATABASE_SYSTEM
+#include <kcenon/pacs/storage/pacs_database_adapter.h>
+#endif
 #include <kcenon/pacs/di/ilogger.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -17,6 +22,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <filesystem>
 #include <future>
 #include <memory>
 #include <mutex>
@@ -374,4 +380,70 @@ TEST_CASE("callback types are callable", "[job_types]") {
         callback("test-job", job);
         CHECK(called);
     }
+}
+
+TEST_CASE("job_manager C-GET retrieve requires an instance archiver", "[job_manager][cget]") {
+    static std::atomic<uint64_t> counter{0};
+    const auto temp_dir = std::filesystem::temp_directory_path() /
+        ("pacs_job_mgr_cget_" + std::to_string(counter.fetch_add(1)));
+    std::filesystem::create_directories(temp_dir);
+
+    {
+        auto db_res = kcenon::pacs::storage::index_database::open((temp_dir / "index.db").string());
+        REQUIRE(db_res.is_ok());
+        auto& db = db_res.value();
+
+#ifdef PACS_WITH_DATABASE_SYSTEM
+        auto handle = db->db_adapter();
+#else
+        auto handle = db->native_handle();
+#endif
+        auto node_repo = std::make_shared<kcenon::pacs::storage::node_repository>(handle);
+        auto job_repo = std::make_shared<kcenon::pacs::storage::job_repository>(handle);
+        auto logger = std::make_shared<MockLogger>();
+
+        auto node_mgr = std::make_shared<remote_node_manager>(node_repo, node_manager_config{}, logger);
+        remote_node node;
+        node.node_id = "cget-only-node";
+        node.name = "C-GET Node";
+        node.ae_title = "CGET_SCP";
+        node.host = "127.0.0.1";
+        node.port = 11112;
+        node.supports_find = true;
+        node.supports_move = false;
+        node.supports_get = true;
+        node.supports_store = false;
+        node.status = node_status::online;
+        REQUIRE(node_mgr->add_node(node).is_ok());
+
+        job_manager_config cfg;
+        cfg.worker_count = 1;
+        cfg.auto_retry_failed = false;
+        auto job_mgr = std::make_shared<job_manager>(cfg, job_repo, node_mgr, logger);
+        // Intentionally omit set_instance_archiver(...)
+        job_mgr->start_workers();
+
+        const auto job_id = job_mgr->create_retrieve_job("cget-only-node", "1.2.3.4.5");
+        REQUIRE(job_mgr->start_job(job_id).is_ok());
+
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
+        std::optional<job_record> finished;
+        while (std::chrono::steady_clock::now() < deadline) {
+            finished = job_mgr->get_job(job_id);
+            if (finished && finished->is_finished()) {
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds{10});
+        }
+
+        REQUIRE(finished.has_value());
+        CHECK(finished->status == job_status::failed);
+        CHECK(finished->error_message.find("No local archive configured for C-GET persistence") !=
+              std::string::npos);
+
+        job_mgr->stop_workers();
+    }
+
+    std::error_code ec;
+    std::filesystem::remove_all(temp_dir, ec);
 }

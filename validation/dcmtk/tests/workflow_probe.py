@@ -57,7 +57,8 @@ class Workflow(Validation):
         super().__init__(args)
         self.work = self.output/'work'
         self.work.mkdir()
-        self.ports = {name: free_port() for name in ('pacs_dimse', 'pacs_http', 'a_dimse', 'a_http', 'b_dimse', 'b_http')}
+        self.ports = {name: free_port() for name in (
+            'pacs_dimse', 'pacs_http', 'a_dimse', 'a_http', 'b_dimse', 'b_http', 'cmt_listen')}
         self.sets, self.jobs, self.nodes = {}, {}, {}
         self.stops, self.kills = [], []
         self.b_stack, self.b_starts, self.pacs_runs = None, 0, 0
@@ -110,7 +111,14 @@ class Workflow(Validation):
         self.write_set('graceful', 'WF-GRACEFUL', 'OT', 2, 20, size=LARGE)
         self.write_set('forced', 'WF-FORCED', 'OT', 2, 20, size=LARGE)
         self.write_set('routed', 'WF-ROUTED', 'CT', 1, 3)              # sent to pacs_server later: forwarded
+        self.write_set('delayed', 'WF-DELAYED', 'US', 1, 2)            # sent to pacs_server later: forwarded after delay
         self.write_set('kept', 'WF-KEPT', 'MR', 1, 2)                  # sent to pacs_server later: not forwarded
+        self.write_set('remote-cget', 'WF-CGET-REM', 'OT', 1, 2)       # at A: retrieved via C-GET
+        self.write_set('sync-cget', 'WF-CGET-SYNC', 'OT', 1, 2)        # at A: synchronized via C-GET
+        self.write_set('prior-cget-missing', 'WF-CGET-PRIOR', 'OT', 1, 2)  # at A only: prefetched via C-GET
+        self.write_set('sync-mgr', 'WF-SYNC-MGR', 'OT', 1, 2)          # at A: synced via /api/v1/sync
+        self.write_set('prefetch-mgr-held', 'WF-PREFETCH-MGR', 'OT', 1, 2)     # at A and pacs_server
+        self.write_set('prefetch-mgr-missing', 'WF-PREFETCH-MGR', 'OT', 1, 2)  # at A only: prefetched via /api/v1/prefetch
         (self.output/'manifests.json').write_text(json.dumps({name: dict(study=item['study'], patient_id=item['patient_id'],
                                                                          manifest=item['manifest'])
                                                              for name, item in self.sets.items()}, indent=1)+'\n')
@@ -172,6 +180,9 @@ class Workflow(Validation):
         args = [self.bin/'pacs_server', '--port', self.ports['pacs_dimse'], '--ae-title', PACS_AE,
                 '--storage-dir', directory/'archive', '--db-path', directory/'index.db',
                 '--http-port', self.ports['pacs_http'], '--http-rest-api',
+                '--routing-delay-unit-ms', '1000',
+                '--peer', f'{B_AE}:127.0.0.1:{self.ports["b_dimse"]}',
+                '--peer', f'WF_CMT:127.0.0.1:{self.ports["cmt_listen"]}',
                 '--oauth2-issuer', ISSUER, '--oauth2-audience', AUDIENCE, '--oauth2-jwks', self.jwks]
         with self.server(args, self.ports['pacs_dimse'], log_name=f'server-pacs-{run}') as process:
             self.wait_port(self.ports['pacs_http'])
@@ -335,7 +346,9 @@ class Workflow(Validation):
     # Cases ----------------------------------------------------------------------------------
 
     def peers_case(self):
-        names = ('remote', 'sync', 'prior-held', 'prior-missing')
+        names = ('remote', 'sync', 'prior-held', 'prior-missing',
+                 'remote-cget', 'sync-cget', 'prior-cget-missing',
+                 'sync-mgr', 'prefetch-mgr-held', 'prefetch-mgr-missing')
         for name in names:
             self.orthanc_load(self.ports['a_http'], self.sets[name]['files'])
         held = self.orthanc_count(self.ports['a_http'])
@@ -344,22 +357,28 @@ class Workflow(Validation):
         return f'Orthanc A holds {held} objects, Orthanc B none'
 
     def seed_case(self):
-        sent = self.store_to_pacs('prior-held', 'local', 'partial', 'retry', 'cancel', 'pause', 'graceful', 'forced')
-        for name in ('prior-held', 'local', 'partial', 'retry'):
+        sent = self.store_to_pacs('prior-held', 'prefetch-mgr-held',
+                                  'local', 'partial', 'retry', 'cancel', 'pause', 'graceful', 'forced')
+        for name in ('prior-held', 'prefetch-mgr-held', 'local', 'partial', 'retry'):
             require(self.pacs_manifest(name) == self.sets[name]['manifest'], f'pacs_server does not serve the {name} set as sent')
         return f'{sent} objects stored over C-STORE; the small sets are served back with equal pixels'
 
     def nodes_case(self):
-        for name, ae, port in (('a', A_AE, self.ports['a_dimse']), ('b', B_AE, self.ports['b_dimse'])):
-            status, node = self.api('POST', '/remote-nodes', dict(name=f'Orthanc {name.upper()}', ae_title=ae, host='127.0.0.1',
-                                                                  port=port, supports_find=True, supports_move=True,
-                                                                  supports_get=False, supports_store=True))
+        node_specs = (
+            ('a', 'Orthanc A', A_AE, self.ports['a_dimse'], True, False),
+            ('a_cget', 'Orthanc A C-GET', A_AE, self.ports['a_dimse'], False, True),
+            ('b', 'Orthanc B', B_AE, self.ports['b_dimse'], True, False),
+        )
+        for key, label, ae, port, use_move, use_get in node_specs:
+            status, node = self.api('POST', '/remote-nodes', dict(
+                name=label, ae_title=ae, host='127.0.0.1', port=port,
+                supports_find=True, supports_move=use_move, supports_get=use_get, supports_store=True))
             require(status == 201, f'POST /remote-nodes answered {status}: {node}')
-            self.nodes[name] = node['node_id']
-            status, verified = self.api('POST', f'/remote-nodes/{self.nodes[name]}/verify')
-            require(status == 200 and verified.get('success') is True, f'verify {name}: {status} {verified}')
-            status, node = self.api('GET', f'/remote-nodes/{self.nodes[name]}')
-            require(status == 200 and node['status'] == 'online', f'node {name} after C-ECHO: {status} {node}')
+            self.nodes[key] = node['node_id']
+            status, verified = self.api('POST', f'/remote-nodes/{self.nodes[key]}/verify')
+            require(status == 200 and verified.get('success') is True, f'verify {key}: {status} {verified}')
+            status, node = self.api('GET', f'/remote-nodes/{self.nodes[key]}')
+            require(status == 200 and node['status'] == 'online', f'node {key} after C-ECHO: {status} {node}')
         return f'nodes {self.nodes} answered C-ECHO and read back online'
 
     def retrieve_case(self):
@@ -520,6 +539,179 @@ class Workflow(Validation):
                 f'forward jobs: {[(job["job_id"], job["status"]) for job in forwards]}')
         return f'{len(routed["manifest"])} CT objects forwarded by {len(forwards)} completed jobs; no MR object'
 
+    def delayed_routing_case(self):
+        delayed = self.sets['delayed']
+        status, enabled = self.api('POST', '/routing/enable')
+        require(status == 200, f'routing enable answered {status}: {enabled}')
+        status, rule = self.api('POST', '/routing/rules', dict(
+            name='Delayed US to Orthanc B', description='delay US forwarding', enabled=True, priority=5,
+            conditions=[dict(field='modality', pattern='US')],
+            actions=[dict(destination_node_id=self.nodes['b'], delay_minutes=4)]))
+        require(status == 201 and rule['actions'][0]['delay_minutes'] == 4, f'POST /routing/rules: {status} {rule}')
+        self.store_to_pacs('delayed')
+
+        # Immediately after C-STORE, delayed jobs must stay pending and nothing may be at Orthanc B yet.
+        status, listed = self.api('GET', '/jobs?limit=100')
+        require(status == 200, f'GET /jobs answered {status}')
+        delayed_jobs = [j for j in listed['jobs'] if j['type'] == 'store' and j.get('instance_uids')
+                        and j['instance_uids'][0] in delayed['manifest']]
+        require(len(delayed_jobs) == len(delayed['manifest']),
+                f'expected {len(delayed["manifest"])} delayed forward jobs, got {len(delayed_jobs)}')
+        require(all(j['status'] == 'pending' for j in delayed_jobs),
+                f'delayed jobs started before delay elapsed: {[(j["job_id"], j["status"]) for j in delayed_jobs]}')
+        require(not self.orthanc_manifest(self.ports['b_http'], 'delayed'),
+                'delayed objects reached Orthanc B before the configured delay')
+
+        deadline = time.monotonic() + JOB_TIMEOUT
+        while self.orthanc_manifest(self.ports['b_http'], 'delayed') != delayed['manifest'] and time.monotonic() < deadline:
+            time.sleep(.2)
+        require(self.orthanc_manifest(self.ports['b_http'], 'delayed') == delayed['manifest'],
+                'Orthanc B does not hold the delayed objects after the due time')
+        for job in delayed_jobs:
+            done = self.wait_job(job['job_id'])
+            require(done['status'] == 'completed', f'delayed forward job {done}')
+        return f'{len(delayed["manifest"])} US objects remained pending immediately and completed after the 4 s delay'
+
+    def retrieve_cget_case(self):
+        item = self.sets['remote-cget']
+        job = self.wait_job(self.create_job('retrieve-cget', dict(
+            type='retrieve', source_node_id=self.nodes['a_cget'], study_uid=item['study'])))
+        require(job['status'] == 'completed', f'C-GET retrieve ended {job["status"]}: {job.get("error_message")}')
+        require(self.pacs_manifest('remote-cget') == item['manifest'],
+                'pacs_server does not serve C-GET retrieved objects as sent')
+        require(self.pacs_instance_count('remote-cget') == len(item['manifest']),
+                'QIDO-RS lists wrong count after C-GET retrieve')
+        return f'{len(item["manifest"])} objects retrieved and persisted via C-GET'
+
+    def sync_cget_case(self):
+        item = self.sets['sync-cget']
+        job = self.wait_job(self.create_job('sync-cget', dict(
+            type='sync', source_node_id=self.nodes['a_cget'], patient_id=item['patient_id'])))
+        require(job['status'] == 'completed', f'C-GET sync ended {job["status"]}: {job.get("error_message")}')
+        require(job['progress']['completed_items'] == 1, f'progress {job["progress"]}')
+        require(self.pacs_manifest('sync-cget') == item['manifest'], 'sync-cget study missing in pacs_server')
+        return f'{len(item["manifest"])} synchronized via C-GET'
+
+    def prefetch_cget_case(self):
+        item = self.sets['prior-cget-missing']
+        job = self.wait_job(self.create_job('prefetch-cget', dict(
+            type='prefetch', source_node_id=self.nodes['a_cget'], patient_id=item['patient_id'])))
+        require(job['status'] == 'completed', f'C-GET prefetch ended {job["status"]}: {job.get("error_message")}')
+        require(job['progress']['completed_items'] == 1, f'progress {job["progress"]}')
+        require(self.pacs_manifest('prior-cget-missing') == item['manifest'], 'prefetch-cget study missing in pacs_server')
+        return f'{len(item["manifest"])} prefetched via C-GET'
+
+    def sync_manager_case(self):
+        item = self.sets['sync-mgr']
+        st, created = self.api('POST', '/sync/configs', dict(
+            config_id='wf-sync-mgr', source_node_id=self.nodes['a_cget'], name='WF Sync',
+            direction='pull', patient_id_patterns=[item['patient_id']], lookback_hours=87600))
+        require(st == 201 and created['config_id'] == 'wf-sync-mgr', f'POST /sync/configs: {st} {created}')
+
+        st, cmp_res = self.api('POST', '/sync/configs/wf-sync-mgr/compare')
+        require(st == 200 and cmp_res['studies_checked'] == 1 and cmp_res['conflicts_count'] == 1,
+                f'POST /sync/configs/wf-sync-mgr/compare: {st} {cmp_res}')
+
+        st, run_res = self.api('POST', '/sync/configs/wf-sync-mgr/run', dict(mode='full'))
+        require(st == 200 and run_res['success'] is True and run_res['studies_checked'] == 1
+                and run_res['studies_synced'] == 1 and len(run_res['retrieve_job_ids']) == 1,
+                f'POST /sync/configs/wf-sync-mgr/run: {st} {run_res}')
+        self.jobs['sync-mgr'] = run_res['retrieve_job_ids'][0]
+        job = self.wait_job(run_res['retrieve_job_ids'][0])
+        require(job['status'] == 'completed', f'sync-manager retrieve job: {job}')
+        require(self.pacs_manifest('sync-mgr') == item['manifest'], 'sync-manager study missing in pacs_server')
+
+        st, again = self.api('POST', '/sync/configs/wf-sync-mgr/run', dict(mode='full'))
+        require(st == 200 and again['studies_checked'] == 1 and again['studies_synced'] == 0
+                and again['retrieve_job_ids'] == [],
+                f'second sync_manager run moved objects again: {again}')
+        return f'hosted sync_manager checked 1 study, pulled {len(item["manifest"])} objects via C-GET, then skipped on re-run'
+
+    def prefetch_manager_case(self):
+        missing = self.sets['prefetch-mgr-missing']
+        st, rule = self.api('POST', '/prefetch/rules', dict(
+            name='WF Prefetch OT', trigger='prior_studies', modality_filter='OT',
+            source_node_ids=[self.nodes['a_cget']], max_prior_studies=5, prior_lookback_hours=87600))
+        require(st == 201 and rule.get('rule_id'), f'POST /prefetch/rules: {st} {rule}')
+
+        st, res = self.api('POST', '/prefetch/priors', dict(patient_id=missing['patient_id'], modality='OT'))
+        require(st == 200 and res['studies_found'] == 2 and res['studies_already_local'] == 1
+                and res['studies_prefetched'] == 1 and len(res['job_ids']) == 1,
+                f'POST /prefetch/priors: {st} {res}')
+        self.jobs['prefetch-mgr'] = res['job_ids'][0]
+        job = self.wait_job(res['job_ids'][0])
+        require(job['status'] == 'completed', f'prefetch-manager retrieve job: {job}')
+        require(self.pacs_manifest('prefetch-mgr-missing') == missing['manifest'],
+                'prefetch-manager study missing in pacs_server')
+
+        st, again = self.api('POST', '/prefetch/priors', dict(patient_id=missing['patient_id'], modality='OT'))
+        require(st == 200 and again['studies_found'] == 2 and again['studies_already_local'] == 2
+                and again['studies_prefetched'] == 0 and again['job_ids'] == [],
+                f'second prefetch_manager run did not skip held studies: {again}')
+        return f'hosted prefetch_manager found 2 priors (1 local, 1 fetched via C-GET), then skipped both on re-run'
+
+    def metrics_dimse_case(self):
+        st, before_doc = self.api('GET', '/system/metrics')
+        require(st == 200, f'metrics before: {st} {before_doc}')
+        before = before_doc['dimse_operations']
+        require(before['c_store']['success'] > 0, f'expected c_store > 0 from earlier transfers: {before["c_store"]}')
+
+        self.command(['echoscu', '-aet', SCU_AE, '-aec', PACS_AE, '127.0.0.1', self.ports['pacs_dimse']], timeout=30)
+
+        local_study = self.sets['local']['study']
+        self.command(['findscu', '-S', '-aet', SCU_AE, '-aec', PACS_AE,
+                      '-k', 'QueryRetrieveLevel=STUDY', '-k', f'StudyInstanceUID={local_study}',
+                      '127.0.0.1', self.ports['pacs_dimse']], timeout=30)
+        self.command(['movescu', '-S', '-aet', SCU_AE, '-aec', PACS_AE, '-aem', B_AE,
+                      '-k', 'QueryRetrieveLevel=STUDY', '-k', f'StudyInstanceUID={local_study}',
+                      '127.0.0.1', self.ports['pacs_dimse']], timeout=60)
+
+        get_dir = self.work/'metrics-get'
+        get_dir.mkdir(exist_ok=True)
+        self.command(['getscu', '-S', '-aet', SCU_AE, '-aec', PACS_AE, '-od', get_dir,
+                      '-k', 'QueryRetrieveLevel=STUDY', '-k', f'StudyInstanceUID={local_study}',
+                      '127.0.0.1', self.ports['pacs_dimse']], timeout=60)
+
+        mpps_uid = f'{self.run_uid}.901.1'
+        mpps_series = f'{self.run_uid}.901.2'
+        mpps_study = f'{self.run_uid}.901'
+        self.command([self.bin/'mpps_scu', '127.0.0.1', self.ports['pacs_dimse'], PACS_AE, 'create',
+                      '--mpps-uid', mpps_uid, '--patient-id', 'WF-METRICS', '--modality', 'OT',
+                      '--study-uid', mpps_study, '--calling-ae', SCU_AE], timeout=30)
+        self.command([self.bin/'mpps_scu', '127.0.0.1', self.ports['pacs_dimse'], PACS_AE, 'set',
+                      '--mpps-uid', mpps_uid, '--status', 'COMPLETED', '--series-uid', mpps_series,
+                      '--calling-ae', SCU_AE], timeout=30)
+
+        self.command([self.bin/'print_scu', '127.0.0.1', self.ports['pacs_dimse'], PACS_AE, 'status',
+                      '--calling-ae', SCU_AE], timeout=30)
+        self.command([self.bin/'print_scu', '127.0.0.1', self.ports['pacs_dimse'], PACS_AE, 'print',
+                      '--calling-ae', SCU_AE, '--medium', 'PAPER', '--format', 'STANDARD\\1,1'], timeout=30)
+
+        kept_sop = sorted(self.sets['local']['manifest'])[0]
+        tx_uid = f'{self.run_uid}.902.1'
+        self.command([self.bin/'dimse_n_scu', '127.0.0.1', self.ports['pacs_dimse'], PACS_AE, 'stgcmt',
+                      '--calling-ae', 'WF_CMT', '--transaction', tx_uid,
+                      '--ref', f'{SECONDARY_CAPTURE}:{kept_sop}',
+                      '--listen', self.ports['cmt_listen'], '--wait', '20'], timeout=60)
+
+        expected = ('c_echo', 'c_find', 'c_move', 'c_get',
+                    'n_create', 'n_set', 'n_get', 'n_action', 'n_event', 'n_delete')
+        deadline = time.monotonic() + 5
+        after = before
+        while True:
+            st, after_doc = self.api('GET', '/system/metrics')
+            require(st == 200, f'metrics after: {st} {after_doc}')
+            after = after_doc['dimse_operations']
+            if all(after[k]['success'] > before[k]['success'] for k in expected):
+                break
+            if time.monotonic() >= deadline:
+                missing = {k: (before[k]['success'], after[k]['success'])
+                           for k in expected if after[k]['success'] <= before[k]['success']}
+                require(False, f'metrics did not increment for: {missing}')
+            time.sleep(.1)
+        deltas = {k: after[k]['success'] - before[k]['success'] for k in expected}
+        return f'c_store ({before["c_store"]["success"]}) + 10 DIMSE operation deltas verified in /api/v1/system/metrics: {deltas}'
+
     def sync_case(self, again=False):
         item = self.sets['sync']
         stored_before = self.audit_total('C_STORE', item['patient_id'], 'SUCCESS')
@@ -664,11 +856,18 @@ class Workflow(Validation):
                 self.case('workflow.cancel', self.cancel_case, requires=nodes)
                 self.case('workflow.pause-resume', self.pause_case, requires=nodes)
                 self.case('workflow.routing', self.routing_case, requires=nodes)
+                self.case('workflow.delayed-routing', self.delayed_routing_case, requires=nodes)
+                self.case('workflow.retrieve-cget', self.retrieve_cget_case, requires=nodes)
                 self.case('workflow.sync', self.sync_case, requires=nodes)
                 self.case('workflow.sync-again', lambda: self.sync_case(again=True), requires=['workflow.sync'])
+                self.case('workflow.sync-cget', self.sync_cget_case, requires=nodes)
                 self.case('workflow.prefetch', self.prefetch_case, requires=nodes)
                 self.case('workflow.prefetch-again', lambda: self.prefetch_case(again=True), requires=['workflow.prefetch'])
+                self.case('workflow.prefetch-cget', self.prefetch_cget_case, requires=nodes)
+                self.case('workflow.sync-manager', self.sync_manager_case, requires=nodes)
+                self.case('workflow.prefetch-manager', self.prefetch_manager_case, requires=nodes)
                 self.case('workflow.health', self.health_case, requires=nodes)
+                self.case('workflow.metrics-dimse', self.metrics_dimse_case, requires=['workflow.health'])
                 self.case('workflow.pending-created', lambda: self.create_job('pending', dict(
                     type='store', destination_node_id=self.nodes['b'], instance_uids=sorted(self.sets['local']['manifest'])),
                     start=False) and 'created and never started', requires=nodes)

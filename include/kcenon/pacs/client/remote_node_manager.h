@@ -22,6 +22,7 @@
 #include "kcenon/pacs/client/remote_node.h"
 #include "kcenon/pacs/core/result.h"
 #include "kcenon/pacs/di/ilogger.h"
+#include "kcenon/pacs/network/pdu_types.h"
 
 #include <chrono>
 #include <future>
@@ -223,6 +224,23 @@ public:
     [[nodiscard]] auto acquire_association(
         std::string_view node_id,
         std::span<const std::string> sop_classes)
+        -> kcenon::pacs::Result<std::unique_ptr<network::association>>;
+
+    /**
+     * @brief Acquire an association from the pool with explicit SCP/SCU role selection
+     *
+     * Allows C-GET callers to advertise requestor SCP roles (PS3.7 D.3.3.4) for
+     * Storage SOP Classes alongside the Retrieve SOP Class.
+     *
+     * @param node_id ID of the node to connect to
+     * @param sop_classes SOP Class UIDs needed for the operation
+     * @param role_selections Explicit SCP/SCU role selections proposed in A-ASSOCIATE-RQ
+     * @return Result containing the association or error
+     */
+    [[nodiscard]] auto acquire_association(
+        std::string_view node_id,
+        std::span<const std::string> sop_classes,
+        std::span<const network::scp_scu_role_selection> role_selections)
         -> kcenon::pacs::Result<std::unique_ptr<network::association>>;
 
     /**

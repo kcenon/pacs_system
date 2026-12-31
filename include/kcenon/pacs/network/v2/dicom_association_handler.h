@@ -112,6 +112,18 @@ using association_closed_callback =
 using handler_error_callback =
     std::function<void(const std::string& session_id, const std::string& error)>;
 
+/**
+ * @brief Callback type invoked after a DIMSE service finishes handling a request.
+ *
+ * @param command DIMSE command field that was dispatched
+ * @param success True if service dispatch succeeded without error
+ * @param duration Time spent in service::handle_message()
+ */
+using dimse_handled_callback =
+    std::function<void(dimse::command_field command,
+                       bool success,
+                       std::chrono::microseconds duration)>;
+
 // =============================================================================
 // DICOM Association Handler Class
 // =============================================================================
@@ -348,6 +360,12 @@ public:
     void set_error_callback(handler_error_callback callback);
 
     /**
+     * @brief Set callback invoked after a DIMSE message is handled by a service.
+     * @param callback Function called with command, success status, and service duration
+     */
+    void set_dimse_handled_callback(dimse_handled_callback callback);
+
+    /**
      * @brief Close the session through @p closer instead of directly.
      *
      * network_system invokes a session's receive, error, and disconnection
@@ -546,6 +564,7 @@ private:
     association_established_callback established_callback_;
     association_closed_callback closed_callback_;
     handler_error_callback error_callback_;
+    dimse_handled_callback dimse_handled_callback_;
 
     /// Thread safety
     mutable std::mutex mutex_;

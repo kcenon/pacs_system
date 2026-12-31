@@ -15,7 +15,7 @@ category: "GUID"
 > **Version:** 2.0.0
 > **Parent Document:** [SDS.md](SDS.md)
 > **Last Updated:** 2026-01-05
-> **Status:** Framework Complete (HTTP Transport Pending)
+> **Status:** Implemented (External AI REST Contract Client, Callback Receiver & Result Handler)
 
 ---
 
@@ -87,6 +87,15 @@ Where:
 | Segmentation | Organ/lesion segmentation | Segmentation Object (SEG) |
 | Detection | Finding localization | Presentation State (PR) |
 | CAD | Computer-Aided Detection | Structured Report with CAD findings |
+
+---
+
+### 1.5 Scope Boundary (PAC-DEC-08)
+
+`pacs_system` is strictly an **external AI REST contract client, webhook callback receiver, and DICOM SR/SEG/PR result handler/archiver**:
+
+- It submits inference jobs to an external HTTP/REST inference service configured by deployment (`--ai-service-url`), receives asynchronous completion callbacks (`POST /api/v1/ai/callbacks`), fetches/ingests DICOM SR/SEG/PR result instances, validates SOP Class and source study/series/instance references, extracts structured CAD findings and segment metadata, and persists result metadata and source links in SQLite alongside archived instances.
+- It does **not** bundle, train, host, or warrant a commercial ML inference engine or clinical model provider (`ai.actual-provider` is out of repository scope; clinical model ownership, intended use claims, and post-market controls remain with the external inference provider and deploying legal manufacturer).
 
 ---
 

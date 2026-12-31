@@ -98,7 +98,11 @@ struct sync_manager::impl {
 
     // Last results cache
     std::unordered_map<std::string, sync_result> last_results;
+    std::unordered_map<std::string, std::vector<std::string>> retrieve_jobs_by_sync_id;
     mutable std::shared_mutex results_mutex;
+
+    /// Callback checking whether a study already exists in the local archive
+    sync_manager::study_presence presence;
 
     // Conflicts storage
     std::vector<sync_conflict> conflicts;
@@ -162,9 +166,19 @@ struct sync_manager::impl {
     }
 
     /// A retrieve job for one study, started: a created job only waits for a start.
-    bool start_retrieve(std::string_view node_id, const std::string& study_uid) {
+    std::string start_retrieve_job(std::string_view node_id, const std::string& study_uid) {
         auto job_id = job_mgr->create_retrieve_job(node_id, study_uid, std::nullopt, job_priority::normal);
-        return !job_id.empty() && job_mgr->start_job(job_id).is_ok();
+        if (job_id.empty()) {
+            return {};
+        }
+        if (job_mgr->start_job(job_id).is_err()) {
+            return {};
+        }
+        return job_id;
+    }
+
+    bool start_retrieve(std::string_view node_id, const std::string& study_uid) {
+        return !start_retrieve_job(node_id, study_uid).empty();
     }
 
     /// The node a sync configuration pulls from; empty when the configuration is gone.
@@ -377,6 +391,8 @@ struct sync_manager::impl {
         // Compare with local studies
         auto comparison = compare_with_local(cfg, remote_studies, result);
 
+        std::vector<std::string> created_retrieve_jobs;
+
         // Process differences based on sync direction
         if (cfg.direction == sync_direction::pull ||
             cfg.direction == sync_direction::bidirectional) {
@@ -385,7 +401,9 @@ struct sync_manager::impl {
                 if (conflict.conflict_type == sync_conflict_type::missing_local) {
                     // Create retrieve job
                     if (job_mgr && node.supports_query_retrieve()) {
-                        if (start_retrieve(cfg.source_node_id, conflict.study_uid)) {
+                        if (auto jid = start_retrieve_job(cfg.source_node_id, conflict.study_uid);
+                            !jid.empty()) {
+                            created_retrieve_jobs.push_back(std::move(jid));
                             result.studies_synced++;
                             notify_progress(cfg.config_id, result.studies_synced,
                                           result.studies_checked);
@@ -437,7 +455,11 @@ struct sync_manager::impl {
         // Update config statistics
         update_config_stats(cfg.config_id, result.success, result.studies_synced);
 
-        // Store result
+        // Store result and associated retrieve job IDs
+        {
+            std::unique_lock lock(results_mutex);
+            retrieve_jobs_by_sync_id[result.job_id] = std::move(created_retrieve_jobs);
+        }
         store_last_result(cfg.config_id, result);
 
         // Save history
@@ -511,6 +533,12 @@ struct sync_manager::impl {
             }
             query_keys.set_string(core::tags::modality, encoding::vr_type::CS, modality_filter);
         }
+        if (cfg.patient_id_patterns.size() == 1) {
+            query_keys.set_string(
+                core::tags::patient_id, encoding::vr_type::LO, cfg.patient_id_patterns.front());
+        } else if (cfg.patient_id_patterns.size() > 1) {
+            query_keys.set_string(core::tags::patient_id, encoding::vr_type::LO, "");
+        }
 
         // Date range filter
         if (since != std::chrono::system_clock::time_point{}) {
@@ -542,8 +570,46 @@ struct sync_manager::impl {
             return study_uids;
         }
 
+        auto matches_wildcard = [](std::string_view pattern, std::string_view text) -> bool {
+            size_t p = 0;
+            size_t t = 0;
+            size_t star = std::string_view::npos;
+            size_t match_pos = 0;
+            while (t < text.size()) {
+                if (p < pattern.size() && (pattern[p] == '?' || pattern[p] == text[t])) {
+                    ++p;
+                    ++t;
+                } else if (p < pattern.size() && pattern[p] == '*') {
+                    star = p++;
+                    match_pos = t;
+                } else if (star != std::string_view::npos) {
+                    p = star + 1;
+                    t = ++match_pos;
+                } else {
+                    return false;
+                }
+            }
+            while (p < pattern.size() && pattern[p] == '*') {
+                ++p;
+            }
+            return p == pattern.size();
+        };
+
         const auto& qr = query_result.value();
         for (const auto& match : qr.matches) {
+            if (!cfg.patient_id_patterns.empty()) {
+                const auto pid = match.get_string(core::tags::patient_id);
+                bool matched = false;
+                for (const auto& pattern : cfg.patient_id_patterns) {
+                    if (matches_wildcard(pattern, pid)) {
+                        matched = true;
+                        break;
+                    }
+                }
+                if (!matched) {
+                    continue;
+                }
+            }
             auto uid = match.get_string(core::tags::study_instance_uid);
             if (!uid.empty()) {
                 study_uids.push_back(uid);
@@ -557,25 +623,23 @@ struct sync_manager::impl {
         const sync_config& cfg,
         const std::vector<std::string>& remote_study_uids,
         sync_result& result) {
-        (void)result;  // Reserved for future result aggregation
-
         std::vector<sync_conflict> comparison_conflicts;
 
-        // For each remote study, check if it exists locally
+        // Check each remote study against the local index presence predicate
         for (const auto& study_uid : remote_study_uids) {
-            // In real implementation, query local database
-            // For now, we'll simulate that all remote studies are missing locally
-            bool exists_locally = false;  // Would check storage index here
-
-            if (!exists_locally) {
-                sync_conflict conflict;
-                conflict.config_id = cfg.config_id;
-                conflict.study_uid = study_uid;
-                conflict.conflict_type = sync_conflict_type::missing_local;
-                conflict.remote_modified = std::chrono::system_clock::now();
-                conflict.detected_at = std::chrono::system_clock::now();
-                comparison_conflicts.push_back(conflict);
+            const bool exists_locally = presence && presence(study_uid);
+            if (exists_locally) {
+                result.studies_skipped++;
+                continue;
             }
+
+            sync_conflict conflict;
+            conflict.config_id = cfg.config_id;
+            conflict.study_uid = study_uid;
+            conflict.conflict_type = sync_conflict_type::missing_local;
+            conflict.remote_modified = std::chrono::system_clock::now();
+            conflict.detected_at = std::chrono::system_clock::now();
+            comparison_conflicts.push_back(std::move(conflict));
         }
 
         return comparison_conflicts;
@@ -1224,6 +1288,20 @@ void sync_manager::set_conflict_callback(sync_conflict_callback callback) {
 
 const sync_manager_config& sync_manager::config() const noexcept {
     return impl_->config;
+}
+
+void sync_manager::set_study_presence(study_presence presence) {
+    impl_->presence = std::move(presence);
+}
+
+std::vector<std::string> sync_manager::get_retrieve_job_ids(
+    std::string_view sync_job_id) const {
+    std::shared_lock lock(impl_->results_mutex);
+    auto it = impl_->retrieve_jobs_by_sync_id.find(std::string(sync_job_id));
+    if (it == impl_->retrieve_jobs_by_sync_id.end()) {
+        return {};
+    }
+    return it->second;
 }
 
 }  // namespace kcenon::pacs::client

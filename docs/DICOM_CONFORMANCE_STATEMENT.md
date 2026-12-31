@@ -1219,6 +1219,7 @@ attributes as defined in the corresponding IOD specifications in PS3.3.
 | Print Management | Film Session, Film Box, Image Box and Printer (SCP + SCU). No Print Job, Presentation LUT or Annotation Box; `pacs_server` writes jobs to a spool directory | Section 3.7 |
 | Patient Information Reconciliation | A local library service with no DIMSE exchange, so not part of this statement | N/A |
 | Generic N-GET SCP | `n_get_scp` has no product host. N-GET is provided by the UPS and Printer services | Section 3.8 |
+| AI Integration (`PAC-DEC-08`) | `pacs_system` acts as an external AI REST contract client, webhook callback receiver (`POST /api/v1/ai/callbacks`), and DICOM SR/SEG/PR result validator and archiver; it does not bundle or operate a commercial ML inference provider | N/A (REST client, callback receiver, local storage archive) |
 
 `PACS_BUILD_CODECS=OFF` disables all four optional codecs. With it on, CMake looks for each library at
 configure time and disables only the codec whose library is missing, with a warning

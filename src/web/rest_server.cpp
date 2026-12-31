@@ -25,6 +25,11 @@
 #include "kcenon/pacs/web/endpoints/measurement_endpoints.h"
 #include "kcenon/pacs/web/endpoints/metadata_endpoints.h"
 #include "kcenon/pacs/web/endpoints/routing_endpoints.h"
+#include "kcenon/pacs/web/endpoints/sync_endpoints.h"
+#include "kcenon/pacs/web/endpoints/prefetch_endpoints.h"
+#ifdef PACS_WITH_AI
+#include "kcenon/pacs/web/endpoints/ai_endpoints.h"
+#endif
 #include "kcenon/pacs/web/endpoints/patient_endpoints.h"
 #include "kcenon/pacs/web/endpoints/remote_nodes_endpoints.h"
 #include "kcenon/pacs/web/endpoints/security_endpoints.h"
@@ -83,6 +88,14 @@ void register_jobs_endpoints_impl(rest_app &app,
                                   std::shared_ptr<rest_server_context> ctx);
 void register_routing_endpoints_impl(rest_app &app,
                                      std::shared_ptr<rest_server_context> ctx);
+void register_sync_endpoints_impl(rest_app &app,
+                                  std::shared_ptr<rest_server_context> ctx);
+void register_prefetch_endpoints_impl(rest_app &app,
+                                      std::shared_ptr<rest_server_context> ctx);
+#ifdef PACS_WITH_AI
+void register_ai_endpoints_impl(rest_app &app,
+                                std::shared_ptr<rest_server_context> ctx);
+#endif
 void register_thumbnail_endpoints_impl(rest_app &app,
                                        std::shared_ptr<rest_server_context> ctx);
 void register_metadata_endpoints_impl(rest_app &app,
@@ -262,6 +275,24 @@ void rest_server::set_routing_manager(
     std::shared_ptr<client::routing_manager> manager) {
   std::lock_guard<std::mutex> lock(impl_->mutex);
   impl_->context->routing_manager = std::move(manager);
+}
+
+void rest_server::set_sync_manager(
+    std::shared_ptr<client::sync_manager> manager) {
+  std::lock_guard<std::mutex> lock(impl_->mutex);
+  impl_->context->sync_manager = std::move(manager);
+}
+
+void rest_server::set_prefetch_manager(
+    std::shared_ptr<client::prefetch_manager> manager) {
+  std::lock_guard<std::mutex> lock(impl_->mutex);
+  impl_->context->prefetch_manager = std::move(manager);
+}
+
+void rest_server::set_ai_result_handler(
+    std::shared_ptr<ai::ai_result_handler> handler) {
+  std::lock_guard<std::mutex> lock(impl_->mutex);
+  impl_->context->ai_result_handler = std::move(handler);
 }
 
 void rest_server::set_dicom_server(
@@ -445,6 +476,11 @@ void rest_server::start_async() {
     endpoints::register_remote_nodes_endpoints_impl(app, impl_->context);
     endpoints::register_jobs_endpoints_impl(app, impl_->context);
     endpoints::register_routing_endpoints_impl(app, impl_->context);
+    endpoints::register_sync_endpoints_impl(app, impl_->context);
+    endpoints::register_prefetch_endpoints_impl(app, impl_->context);
+#ifdef PACS_WITH_AI
+    endpoints::register_ai_endpoints_impl(app, impl_->context);
+#endif
     endpoints::register_thumbnail_endpoints_impl(app, impl_->context);
     endpoints::register_metadata_endpoints_impl(app, impl_->context);
     endpoints::register_annotation_endpoints_impl(app, impl_->context);

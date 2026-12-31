@@ -564,6 +564,13 @@ void remote_node_manager::verify_all_nodes_async() {
 kcenon::pacs::Result<std::unique_ptr<network::association>> remote_node_manager::acquire_association(
     std::string_view node_id,
     std::span<const std::string> sop_classes) {
+    return acquire_association(node_id, sop_classes, {});
+}
+
+kcenon::pacs::Result<std::unique_ptr<network::association>> remote_node_manager::acquire_association(
+    std::string_view node_id,
+    std::span<const std::string> sop_classes,
+    std::span<const network::scp_scu_role_selection> role_selections) {
 
     std::string id_str(node_id);
     std::optional<remote_node> node;
@@ -582,8 +589,8 @@ kcenon::pacs::Result<std::unique_ptr<network::association>> remote_node_manager:
             "Node not found: " + id_str);
     }
 
-    // Try to get from pool: only an association that accepted every requested SOP class will do,
-    // as one negotiated for C-MOVE cannot carry a C-FIND. Expired or closed ones are dropped.
+    // Try to get from pool: only an association that accepted every requested SOP class and
+    // requested SCP/SCU role will do, as one negotiated for C-MOVE cannot carry C-GET sub-stores.
     {
         std::lock_guard<std::mutex> lock(impl_->pool_mutex);
         auto it = impl_->connection_pool.find(id_str);
@@ -600,7 +607,14 @@ kcenon::pacs::Result<std::unique_ptr<network::association>> remote_node_manager:
                     sop_classes.begin(), sop_classes.end(), [&entry](const std::string& sop_class) {
                         return entry->assoc->has_accepted_context(sop_class);
                     });
-                if (carries) {
+                const bool roles_ok = std::all_of(
+                    role_selections.begin(), role_selections.end(),
+                    [&entry](const network::scp_scu_role_selection& desired) {
+                        const auto negotiated = entry->assoc->requestor_role(desired.sop_class_uid);
+                        return (!desired.scu_role || negotiated.scu_role) &&
+                               (!desired.scp_role || negotiated.scp_role);
+                    });
+                if (carries && roles_ok) {
                     auto assoc = std::move(entry->assoc);
                     pool.erase(entry);
                     impl_->logger->debug_fmt("Reusing pooled association for {}", id_str);
@@ -616,15 +630,21 @@ kcenon::pacs::Result<std::unique_ptr<network::association>> remote_node_manager:
     assoc_config.calling_ae_title = impl_->config.local_ae_title;
     assoc_config.called_ae_title = node->ae_title;
 
-    uint8_t context_id = 1;
+    uint16_t context_id = 1;
     for (const auto& sop_class : sop_classes) {
+        if (context_id > 255) {
+            impl_->logger->warn_fmt("Truncating proposed contexts at 128 for {}", id_str);
+            break;
+        }
         assoc_config.proposed_contexts.push_back({
-            context_id,
+            static_cast<uint8_t>(context_id),
             sop_class,
             default_transfer_syntaxes
         });
-        context_id += 2;  // Context IDs must be odd
+        context_id += 2;  // Context IDs must be odd (1..255)
     }
+
+    assoc_config.role_selections.assign(role_selections.begin(), role_selections.end());
 
     auto connect_result = network::association::connect(
         node->host,
