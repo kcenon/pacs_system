@@ -231,3 +231,181 @@ jobs:
           pacs_system/build/CMakeFiles/CMakeError.log
         retention-days: 7
         if-no-files-found: ignore
+
+  option-matrix:
+    name: Build Option Combinations & Contracts (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+    - name: Checkout pacs_system
+      uses: actions/checkout@v7
+      with:
+        path: pacs_system
+
+    - name: Checkout kcenon dependencies (pinned versions)
+      uses: ./pacs_system/.github/actions/checkout-kcenon-deps
+      with:
+        patch-werror: 'true'
+
+    - name: Install build and codec dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          cmake build-essential ninja-build pkg-config ccache \
+          libsqlite3-dev libssl-dev libfmt-dev \
+          libgtest-dev libgmock-dev \
+          libjpeg-turbo8-dev libpng-dev libicu-dev \
+          libopenjp2-7-dev libcharls-dev \
+          libpugixml-dev libcurl4-openssl-dev
+
+    - name: Run option combinations, discovery diff, and negative contract checks
+      working-directory: pacs_system
+      run: |
+        python3 scripts/verify_build_options.py \
+          --source-dir . \
+          --work-dir "${{ runner.temp }}/opt-matrix" \
+          --evidence-out "${{ runner.temp }}/build-options-evidence.json"
+
+    - name: Upload build-options evidence
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: build-options-evidence
+        path: ${{ runner.temp }}/build-options-evidence.json
+        retention-days: 14
+        if-no-files-found: ignore
+
+  native-cli-dcmtk:
+    name: Native CLI Peer Verification (${{ matrix.os }} / ${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            mode: dcmtk-docker
+            arch: x86_64
+          - os: ubuntu-24.04-arm
+            mode: dcmtk-docker
+            arch: arm64
+          - os: windows-2022
+            mode: native-loopback
+            arch: x64
+
+    steps:
+    - name: Checkout pacs_system
+      uses: actions/checkout@v7
+      with:
+        path: pacs_system
+
+    - name: Checkout kcenon dependencies (pinned versions)
+      uses: ./pacs_system/.github/actions/checkout-kcenon-deps
+      with:
+        patch-werror: 'true'
+
+    - name: Install dependencies (Linux)
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          cmake build-essential ninja-build pkg-config \
+          libsqlite3-dev libssl-dev libfmt-dev \
+          libjpeg-turbo8-dev libicu-dev
+
+    - name: Setup MSVC (Windows)
+      if: runner.os == 'Windows'
+      uses: ilammy/msvc-dev-cmd@v1
+
+    - name: Setup vcpkg (Windows)
+      if: runner.os == 'Windows'
+      uses: kcenon/common_system/.github/actions/setup-vcpkg@main
+      with:
+        vcpkg-commit: '33f8517b96502c15c69b22512bbd7797195f24fc'
+        extra-cache-key: 'pacs-native-cli'
+        manifest-dir: 'pacs_system'
+
+    - name: Cache vcpkg installed (Windows)
+      if: runner.os == 'Windows'
+      uses: actions/cache@v6
+      id: vcpkg-installed
+      with:
+        path: ${{ github.workspace }}/pacs_system/vcpkg_installed
+        key: ${{ runner.os }}-msvc-vcpkg-installed-x64-windows-storage-${{ hashFiles('pacs_system/vcpkg.json', 'pacs_system/vcpkg-configuration.json') }}
+        restore-keys: |
+          ${{ runner.os }}-msvc-vcpkg-installed-x64-windows-storage-
+
+    - name: Install dependencies with vcpkg (Windows)
+      if: runner.os == 'Windows' && steps.vcpkg-installed.outputs.cache-hit != 'true'
+      shell: pwsh
+      run: |
+        ${{ env.VCPKG_ROOT }}\vcpkg install --x-manifest-root=pacs_system --x-install-root=${{ github.workspace }}\pacs_system\vcpkg_installed --triplet x64-windows --x-feature=storage
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Build native CLI tools (Linux)
+      if: runner.os == 'Linux'
+      working-directory: pacs_system
+      run: |
+        cmake -S . -B build \
+          -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF \
+          -DPACS_WARNINGS_AS_ERRORS=OFF \
+          -DPACS_BUILD_TESTS=OFF \
+          -DPACS_BUILD_EXAMPLES=ON \
+          -DPACS_BUILD_STORAGE=ON \
+          -DPACS_WITH_REST_API=OFF \
+          -DVCPKG_MANIFEST_MODE=OFF
+        cmake --build build --parallel \
+          --target echo_scu store_scu query_scu retrieve_scu worklist_scu
+
+    - name: Build native CLI tools (Windows)
+      if: runner.os == 'Windows'
+      working-directory: pacs_system
+      shell: pwsh
+      run: |
+        cmake -S . -B build `
+          -G Ninja `
+          -DCMAKE_BUILD_TYPE=Release `
+          -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF `
+          -DPACS_WARNINGS_AS_ERRORS=OFF `
+          -DPACS_BUILD_TESTS=OFF `
+          -DPACS_BUILD_EXAMPLES=ON `
+          -DPACS_BUILD_STORAGE=ON `
+          -DPACS_WITH_REST_API=OFF `
+          -DCMAKE_TOOLCHAIN_FILE="${{ env.CMAKE_TOOLCHAIN_FILE }}" `
+          -DVCPKG_INSTALLED_DIR="${{ github.workspace }}/pacs_system/vcpkg_installed" `
+          -DVCPKG_MANIFEST_FEATURES=storage
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        cmake --build build --config Release --parallel --target echo_scu store_scu query_scu retrieve_scu worklist_scu pacs_server
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Verify native CLI tools against peer (Linux)
+      if: runner.os == 'Linux'
+      working-directory: pacs_system
+      run: |
+        python3 scripts/verify_native_cli_dcmtk.py \
+          --build-dir build \
+          --mode "${{ matrix.mode }}" \
+          --evidence-out "${{ runner.temp }}/native-cli-evidence-${{ matrix.os }}.json"
+
+    - name: Verify native CLI tools against loopback PACS (Windows)
+      if: runner.os == 'Windows'
+      working-directory: pacs_system
+      shell: pwsh
+      run: |
+        python scripts/verify_native_cli_dcmtk.py `
+          --build-dir build `
+          --mode "${{ matrix.mode }}" `
+          --evidence-out "${{ runner.temp }}\native-cli-evidence-${{ matrix.os }}.json"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Upload native CLI evidence
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: native-cli-evidence-${{ matrix.os }}
+        path: ${{ runner.temp }}/native-cli-evidence-${{ matrix.os }}.json
+        retention-days: 14
+        if-no-files-found: ignore

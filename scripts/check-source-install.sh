@@ -10,7 +10,8 @@
 #
 # Usage:
 #   ./scripts/check-source-install.sh --deps DIR --prefix DIR --build DIR \
-#       [--third-party DIR]...
+#       [--third-party DIR]... [--cc PATH] [--cxx PATH] \
+#       [--pacs-arg ARG]... [--evidence-out PATH]
 #
 # Environment: BUILD_TYPE (default Release); CMAKE_GENERATOR (Ninja is used
 # when it is unset and ninja is on PATH).
@@ -27,20 +28,28 @@ DEPS_DIR=""
 PREFIX=""
 BUILD_DIR=""
 THIRD_PARTY=()
+CC_COMPILER=""
+CXX_COMPILER=""
+PACS_EXTRA_ARGS=()
+EVIDENCE_OUT=""
 BUILD_TYPE="${BUILD_TYPE:-Release}"
 
 usage() {
     cat <<EOF
-Usage: $0 --deps DIR --prefix DIR --build DIR [--third-party DIR]...
+Usage: $0 --deps DIR --prefix DIR --build DIR [--third-party DIR]... [--cc PATH] [--cxx PATH] [--pacs-arg ARG]... [--evidence-out PATH]
 
-  --deps         Directory holding the dependency checkouts side by side
-                 (${DEPENDENCIES[*]}),
-                 as .github/actions/checkout-kcenon-deps lays them out
-  --prefix       Install prefix for the dependencies and pacs_system
-  --build        Directory for the build trees
-  --third-party  Prefix that provides the asio, simdutf and unofficial-sqlite3
-                 CMake packages, for example vcpkg_installed/<triplet> from
-                 tests/source_install/vcpkg.json (repeatable)
+  --deps          Directory holding the dependency checkouts side by side
+                  (${DEPENDENCIES[*]}),
+                  as .github/actions/checkout-kcenon-deps lays them out
+  --prefix        Install prefix for the dependencies and pacs_system
+  --build         Directory for the build trees
+  --third-party   Prefix that provides the asio, simdutf and unofficial-sqlite3
+                  CMake packages, for example vcpkg_installed/<triplet> from
+                  tests/source_install/vcpkg.json (repeatable)
+  --cc            C compiler path passed to CMake (-DCMAKE_C_COMPILER)
+  --cxx           C++ compiler path passed to CMake (-DCMAKE_CXX_COMPILER)
+  --pacs-arg      Additional CMake configure argument for pacs_system (repeatable)
+  --evidence-out  Write structured JSON verification evidence to PATH
 EOF
     exit 2
 }
@@ -51,6 +60,10 @@ while [[ $# -gt 0 ]]; do
         --prefix) PREFIX="$2"; shift 2 ;;
         --build) BUILD_DIR="$2"; shift 2 ;;
         --third-party) THIRD_PARTY+=("$2"); shift 2 ;;
+        --cc) CC_COMPILER="$2"; shift 2 ;;
+        --cxx) CXX_COMPILER="$2"; shift 2 ;;
+        --pacs-arg) PACS_EXTRA_ARGS+=("$2"); shift 2 ;;
+        --evidence-out) EVIDENCE_OUT="$2"; shift 2 ;;
         -h|--help) usage ;;
         *) echo "Unknown option: $1" >&2; usage ;;
     esac
@@ -105,6 +118,14 @@ if [[ -z "${CMAKE_GENERATOR:-}" ]] && command -v ninja > /dev/null; then
     GENERATOR_ARGS=(-G Ninja)
 fi
 
+COMPILER_ARGS=()
+if [[ -n "${CC_COMPILER}" ]]; then
+    COMPILER_ARGS+=("-DCMAKE_C_COMPILER=${CC_COMPILER}")
+fi
+if [[ -n "${CXX_COMPILER}" ]]; then
+    COMPILER_ARGS+=("-DCMAKE_CXX_COMPILER=${CXX_COMPILER}")
+fi
+
 # configure_build_install <source dir> <build dir> [cmake options...]
 configure_build_install() {
     local source_dir=$1 build_dir=$2
@@ -114,6 +135,7 @@ configure_build_install() {
         -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
         -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
         -DCMAKE_PREFIX_PATH="${PREFIX_PATH}" \
+        "${COMPILER_ARGS[@]+"${COMPILER_ARGS[@]}"}" \
         "$@"
     cmake --build "${build_dir}" --parallel
     cmake --install "${build_dir}"
@@ -170,16 +192,65 @@ install_dependency database_system \
 
 # Warnings stay non-fatal, as in every other workflow of this repository.
 configure_build_install "${PROJECT_ROOT}" "${BUILD_DIR}/pacs_system" \
-    -DPACS_BUILD_TESTS=OFF -DPACS_BUILD_EXAMPLES=OFF -DPACS_WARNINGS_AS_ERRORS=OFF
+    -DPACS_BUILD_TESTS=OFF -DPACS_BUILD_EXAMPLES=OFF -DPACS_WARNINGS_AS_ERRORS=OFF \
+    "${PACS_EXTRA_ARGS[@]+"${PACS_EXTRA_ARGS[@]}"}"
 
 echo "=== tests/cmake_consumer ==="
 cmake -S "${PROJECT_ROOT}/tests/cmake_consumer" -B "${BUILD_DIR}/cmake_consumer" \
     "${GENERATOR_ARGS[@]+"${GENERATOR_ARGS[@]}"}" \
     -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
-    -DCMAKE_PREFIX_PATH="${PREFIX_PATH}"
+    -DCMAKE_PREFIX_PATH="${PREFIX_PATH}" \
+    "${COMPILER_ARGS[@]+"${COMPILER_ARGS[@]}"}"
 cmake --build "${BUILD_DIR}/cmake_consumer"
-output="$("${BUILD_DIR}/cmake_consumer/pacs_consumer")"
+set +e
+output="$("${BUILD_DIR}/cmake_consumer/pacs_consumer" 2>&1)"
+consumer_rc=$?
+set -e
 echo "${output}"
+
+status="passed"
+if [[ "${consumer_rc}" -ne 0 || "${output}" != "pacs_system v1.0 consumer OK"* ]]; then
+    status="failed"
+fi
+
+if [[ -n "${EVIDENCE_OUT}" ]]; then
+    mkdir -p "$(dirname "${EVIDENCE_OUT}")"
+    SRC_REV="$(git -C "${PROJECT_ROOT}" rev-parse HEAD 2>/dev/null || echo unknown)"
+    EVIDENCE_OUT="${EVIDENCE_OUT}" \
+    SRC_REV="${SRC_REV}" \
+    CC_VAL="${CC_COMPILER}" \
+    CXX_VAL="${CXX_COMPILER}" \
+    BUILD_TYPE_VAL="${BUILD_TYPE}" \
+    CONSUMER_RC="${consumer_rc}" \
+    CONSUMER_OUT="${output}" \
+    STATUS_VAL="${status}" \
+    PACS_ARGS_JOINED="${PACS_EXTRA_ARGS[*]-}" \
+    python3 - <<'PY'
+import json, os, platform
+doc = {
+    "schema_version": 1,
+    "kind": "source-install",
+    "source_revision": os.environ["SRC_REV"],
+    "os": platform.system(),
+    "arch": platform.machine(),
+    "cc": os.environ["CC_VAL"],
+    "cxx": os.environ["CXX_VAL"],
+    "build_type": os.environ["BUILD_TYPE_VAL"],
+    "pacs_cmake_args": os.environ["PACS_ARGS_JOINED"].split() if os.environ["PACS_ARGS_JOINED"] else [],
+    "consumer_exit_code": int(os.environ["CONSUMER_RC"]),
+    "consumer_output": os.environ["CONSUMER_OUT"],
+    "status": os.environ["STATUS_VAL"],
+}
+with open(os.environ["EVIDENCE_OUT"], "w", encoding="utf-8") as fh:
+    json.dump(doc, fh, indent=2)
+    fh.write("\n")
+PY
+fi
+
+if [[ "${consumer_rc}" -ne 0 ]]; then
+    echo "error: pacs_consumer exited ${consumer_rc}" >&2
+    exit "${consumer_rc}"
+fi
 if [[ "${output}" != "pacs_system v1.0 consumer OK"* ]]; then
     echo "error: unexpected consumer output" >&2
     exit 1

@@ -719,12 +719,9 @@
       ],
       "interop": [],
       "gaps": [
-        "C++ module, installed consumer and supported OS/compiler matrix; see existing source-install/modules CI."
+        "Cross-workflow SHA-pinned evidence aggregation (#1328) and external Linux-container DCMTK peer runs from Windows hosted CI and the local macOS runner remain outside the in-container dcmtk-validation.yml run; per-commit matrix evidence from source-install.yml, modules.yml, and ci.yml (option-matrix, native-cli-dcmtk) is uploaded separately."
       ],
-      "known_issues": [
-        "https://github.com/kcenon/pacs_system/issues/1266",
-        "https://github.com/kcenon/pacs_system/issues/1288"
-      ]
+      "known_issues": []
     }
   ],
   "individual_test_inventory": true,

@@ -16,6 +16,7 @@ using namespace kcenon::pacs::encoding::compression;
 
 namespace {
 
+#ifdef PACS_WITH_JPEG_CODEC
 /**
  * @brief Creates a simple grayscale gradient test image.
  */
@@ -68,6 +69,7 @@ double calculate_psnr(const std::vector<uint8_t>& original,
 
     return 10.0 * std::log10(255.0 * 255.0 / mse);
 }
+#endif  // PACS_WITH_JPEG_CODEC
 
 }  // namespace
 
@@ -138,6 +140,8 @@ TEST_CASE("jpeg_baseline_codec can_encode validation", "[encoding][compression]"
         REQUIRE(codec.can_encode(params) == false);
     }
 }
+
+#ifdef PACS_WITH_JPEG_CODEC
 
 TEST_CASE("jpeg_baseline_codec grayscale round-trip", "[encoding][compression]") {
     jpeg_baseline_codec codec;
@@ -289,6 +293,37 @@ TEST_CASE("jpeg_baseline_codec quality settings", "[encoding][compression]") {
     }
 }
 
+#else  // !PACS_WITH_JPEG_CODEC
+
+TEST_CASE("jpeg_baseline_codec encode/decode returns not-available error",
+          "[encoding][compression]") {
+    jpeg_baseline_codec codec;
+    std::vector<uint8_t> data(64 * 64);
+    image_params params;
+    params.width = 64;
+    params.height = 64;
+    params.bits_allocated = 8;
+    params.bits_stored = 8;
+    params.high_bit = 7;
+    params.samples_per_pixel = 1;
+
+    SECTION("Encode returns error with not-available message") {
+        auto result = codec.encode(data, params);
+        REQUIRE_FALSE(result.is_ok());
+        CHECK_THAT(result.error().message,
+                   Catch::Matchers::ContainsSubstring("not available"));
+    }
+
+    SECTION("Decode returns error with not-available message") {
+        auto result = codec.decode(data, params);
+        REQUIRE_FALSE(result.is_ok());
+        CHECK_THAT(result.error().message,
+                   Catch::Matchers::ContainsSubstring("not available"));
+    }
+}
+
+#endif  // PACS_WITH_JPEG_CODEC
+
 TEST_CASE("jpeg_baseline_codec error handling", "[encoding][compression]") {
     jpeg_baseline_codec codec;
 
@@ -307,6 +342,7 @@ TEST_CASE("jpeg_baseline_codec error handling", "[encoding][compression]") {
         REQUIRE_FALSE(result.error().message.empty());
     }
 
+#ifdef PACS_WITH_JPEG_CODEC
     SECTION("size mismatch returns error") {
         image_params params;
         params.width = 64;
@@ -322,6 +358,7 @@ TEST_CASE("jpeg_baseline_codec error handling", "[encoding][compression]") {
         REQUIRE_THAT(result.error().message,
                      Catch::Matchers::ContainsSubstring("mismatch"));
     }
+#endif  // PACS_WITH_JPEG_CODEC
 
     SECTION("empty compressed data returns error") {
         image_params params;
@@ -385,6 +422,14 @@ TEST_CASE("codec_factory creates jpeg_baseline_codec", "[encoding][compression]"
         REQUIRE_FALSE(supported.empty());
         REQUIRE(std::find(supported.begin(), supported.end(),
                           "1.2.840.10008.1.2.4.50") != supported.end());
+    }
+
+    SECTION("is_available reflects codec library build status") {
+#ifdef PACS_WITH_JPEG_CODEC
+        REQUIRE(codec_factory::is_available("1.2.840.10008.1.2.4.50") == true);
+#else
+        REQUIRE(codec_factory::is_available("1.2.840.10008.1.2.4.50") == false);
+#endif
     }
 }
 
