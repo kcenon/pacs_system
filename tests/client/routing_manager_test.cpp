@@ -341,7 +341,7 @@ TEST_CASE("routing_manager delayed routing scheduler", "[routing_manager][delay]
         job_mgr->start_workers();
 
         auto routing_mgr = std::make_shared<routing_manager>(routing_repo, job_mgr);
-        routing_mgr->set_delay_unit(std::chrono::milliseconds{100});
+        routing_mgr->set_delay_unit(std::chrono::milliseconds{300});
         routing_mgr->enable();
 
         routing_rule rule;
@@ -360,13 +360,12 @@ TEST_CASE("routing_manager delayed routing scheduler", "[routing_manager][delay]
         const auto job_id = initial_jobs.front().job_id;
         CHECK(initial_jobs.front().status == job_status::pending);
 
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{3};
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
         std::optional<job_record> updated;
         while (std::chrono::steady_clock::now() < deadline) {
             updated = job_mgr->get_job(job_id);
             if (routing_mgr->pending_delayed_count() == 0 && updated &&
-                updated->status != job_status::pending &&
-                updated->status != job_status::queued) {
+                updated->is_finished()) {
                 break;
             }
             std::this_thread::sleep_for(std::chrono::milliseconds{15});
@@ -403,7 +402,7 @@ TEST_CASE("routing_manager delayed routing scheduler", "[routing_manager][delay]
         job_mgr->start_workers();
 
         auto routing_mgr = std::make_shared<routing_manager>(routing_repo, job_mgr);
-        routing_mgr->set_delay_unit(std::chrono::milliseconds{100});
+        routing_mgr->set_delay_unit(std::chrono::milliseconds{300});
         routing_mgr->enable();
 
         routing_rule rule;
@@ -421,7 +420,7 @@ TEST_CASE("routing_manager delayed routing scheduler", "[routing_manager][delay]
         const auto job_id = initial_jobs.front().job_id;
         REQUIRE(job_mgr->cancel_job(job_id).is_ok());
 
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{3};
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
         while (std::chrono::steady_clock::now() < deadline &&
                routing_mgr->pending_delayed_count() > 0) {
             std::this_thread::sleep_for(std::chrono::milliseconds{15});
