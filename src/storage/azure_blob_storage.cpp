@@ -462,9 +462,9 @@ public:
       const std::uint64_t scaled_delay_ms =
           static_cast<std::uint64_t>(config.retry_delay_ms) *
           std::uint64_t{4};
-      const std::uint64_t max_delay_ms = (std::max)<std::uint64_t>(
-          scaled_delay_ms,
-          static_cast<std::uint64_t>(config.request_timeout_ms));
+      const std::uint64_t req_timeout_ms = config.request_timeout_ms;
+      const std::uint64_t max_delay_ms =
+          (scaled_delay_ms > req_timeout_ms) ? scaled_delay_ms : req_timeout_ms;
       options.Retry.MaxRetryDelay = std::chrono::milliseconds(max_delay_ms);
 
       if (!config.connection_string.empty()) {
