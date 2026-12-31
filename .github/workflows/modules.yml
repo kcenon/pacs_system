@@ -4,7 +4,7 @@
 #
 # The module partitions under src/modules/ re-export names from the public
 # headers, so a header change can break them; this job keeps them compiling
-# (issue #1239).
+# (issue #1239, expanded in #1327).
 
 name: C++20 Modules
 
@@ -55,21 +55,29 @@ jobs:
             cc: clang-18
             cxx: clang++-18
             scan_deps: clang-scan-deps-18
+            clang_tools: clang-tools-18
+            lld: lld-18
+          - os: ubuntu-24.04
+            compiler: clang-19
+            cc: clang-19
+            cxx: clang++-19
+            scan_deps: clang-scan-deps-19
+            clang_tools: clang-tools-19
+            lld: lld-19
           - os: ubuntu-24.04-arm
             compiler: clang-18
             cc: clang-18
             cxx: clang++-18
             scan_deps: clang-scan-deps-18
-          - os: ubuntu-24.04
-            compiler: gcc-15
-            cc: gcc-15
-            cxx: g++-15
-            scan_deps: ''
-          - os: windows-2022
-            compiler: msvc
-            cc: ''
-            cxx: ''
-            scan_deps: ''
+            clang_tools: clang-tools-18
+            lld: lld-18
+          - os: ubuntu-24.04-arm
+            compiler: clang-19
+            cc: clang-19
+            cxx: clang++-19
+            scan_deps: clang-scan-deps-19
+            clang_tools: clang-tools-19
+            lld: lld-19
 
     steps:
     - name: Checkout pacs_system
@@ -82,119 +90,45 @@ jobs:
       with:
         patch-werror: 'true'
 
-    - name: Install dependencies (Linux)
-      if: runner.os == 'Linux'
+    - name: Install dependencies
       run: |
         sudo apt-get update
-        sudo apt-get install -y ninja-build pkg-config
+        # clang-tools-XX provides clang-scan-deps-XX for CMake module scanning
+        sudo apt-get install -y ninja-build pkg-config \
+          ${{ matrix.compiler }} ${{ matrix.clang_tools }} ${{ matrix.lld }}
         sudo apt-get install -y libsqlite3-dev libssl-dev libfmt-dev
         sudo apt-get install -y libgtest-dev libgmock-dev
         sudo apt-get install -y libjpeg-turbo8-dev libicu-dev
-        if [ "${{ matrix.compiler }}" = "clang-18" ]; then
-          # clang-tools-18 provides clang-scan-deps-18 for CMake module scanning
-          sudo apt-get install -y clang-18 clang-tools-18 lld-18
-        elif [ "${{ matrix.compiler }}" = "gcc-15" ]; then
-          sudo apt-get install -y software-properties-common
-          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
-          sudo apt-get update
-          sudo apt-get install -y gcc-15 g++-15
-        fi
 
-    - name: Setup MSVC (Windows)
-      if: runner.os == 'Windows'
-      uses: ilammy/msvc-dev-cmd@v1
-
-    - name: Setup vcpkg (Windows)
-      if: runner.os == 'Windows'
-      uses: kcenon/common_system/.github/actions/setup-vcpkg@main
-      with:
-        vcpkg-commit: '33f8517b96502c15c69b22512bbd7797195f24fc'
-        extra-cache-key: 'pacs-modules'
-        manifest-dir: 'pacs_system'
-
-    - name: Cache vcpkg installed (Windows)
-      if: runner.os == 'Windows'
-      uses: actions/cache@v6
-      id: vcpkg-installed
-      with:
-        path: ${{ github.workspace }}/pacs_system/vcpkg_installed
-        key: ${{ runner.os }}-msvc-vcpkg-installed-x64-windows-storage-${{ hashFiles('pacs_system/vcpkg.json', 'pacs_system/vcpkg-configuration.json') }}
-        restore-keys: |
-          ${{ runner.os }}-msvc-vcpkg-installed-x64-windows-storage-
-
-    - name: Install dependencies with vcpkg (Windows)
-      if: runner.os == 'Windows' && steps.vcpkg-installed.outputs.cache-hit != 'true'
-      shell: pwsh
-      run: |
-        ${{ env.VCPKG_ROOT }}\vcpkg install --x-manifest-root=pacs_system --x-install-root=${{ github.workspace }}\pacs_system\vcpkg_installed --triplet x64-windows --x-feature=storage
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-    - name: Show tool versions (Linux)
-      if: runner.os == 'Linux'
+    - name: Show tool versions
       run: |
         cmake --version
         ninja --version
         "${{ matrix.cxx }}" --version
-        if [ -n "${{ matrix.scan_deps }}" ]; then
-          "${{ matrix.scan_deps }}" --version
-        fi
+        "${{ matrix.scan_deps }}" --version
 
-    - name: Configure CMake with PACS_BUILD_MODULES=ON (Linux)
-      if: runner.os == 'Linux'
+    - name: Configure CMake with PACS_BUILD_MODULES=ON
       working-directory: pacs_system
       run: |
-        EXTRA_MODULE_ARGS=()
-        if [ -n "${{ matrix.scan_deps }}" ]; then
-          EXTRA_MODULE_ARGS+=(-DCMAKE_CXX_COMPILER_CLANG_SCAN_DEPS="$(command -v ${{ matrix.scan_deps }})")
-        fi
         cmake -S . -B build \
           -G Ninja \
           -DCMAKE_BUILD_TYPE=Release \
           -DCMAKE_C_COMPILER="${{ matrix.cc }}" \
           -DCMAKE_CXX_COMPILER="${{ matrix.cxx }}" \
-          "${EXTRA_MODULE_ARGS[@]}" \
+          -DCMAKE_CXX_COMPILER_CLANG_SCAN_DEPS="$(command -v ${{ matrix.scan_deps }})" \
           -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF \
           -DPACS_WARNINGS_AS_ERRORS=OFF \
           -DPACS_BUILD_MODULES=ON \
           -DPACS_BUILD_EXAMPLES=ON \
           -DPACS_BUILD_TESTS=ON
 
-    - name: Configure CMake with PACS_BUILD_MODULES=ON (Windows)
-      if: runner.os == 'Windows'
-      working-directory: pacs_system
-      shell: pwsh
-      run: |
-        cmake -S . -B build `
-          -G Ninja `
-          -DCMAKE_BUILD_TYPE=Release `
-          -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF `
-          -DPACS_WARNINGS_AS_ERRORS=OFF `
-          -DPACS_BUILD_MODULES=ON `
-          -DPACS_BUILD_EXAMPLES=ON `
-          -DPACS_BUILD_TESTS=ON `
-          -DPACS_BUILD_STORAGE=ON `
-          -DCMAKE_TOOLCHAIN_FILE="${{ env.CMAKE_TOOLCHAIN_FILE }}" `
-          -DVCPKG_INSTALLED_DIR="${{ github.workspace }}/pacs_system/vcpkg_installed" `
-          -DVCPKG_MANIFEST_FEATURES=storage
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-    - name: Build pacs_system_modules, module_example, and module_tests (Linux)
-      if: runner.os == 'Linux'
+    - name: Build pacs_system_modules, module_example, and module_tests
       working-directory: pacs_system
       run: |
         cmake --build build --parallel \
           --target pacs_system_modules module_example module_tests
 
-    - name: Build pacs_system_modules, module_example, and module_tests (Windows)
-      if: runner.os == 'Windows'
-      working-directory: pacs_system
-      shell: pwsh
-      run: |
-        cmake --build build --config Release --parallel --target pacs_system_modules module_example module_tests
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-    - name: Run module_example and module tests (Linux)
-      if: runner.os == 'Linux'
+    - name: Run module_example and module tests
       working-directory: pacs_system
       run: |
         ./build/bin/module_example
@@ -219,21 +153,6 @@ jobs:
             json.dump(doc, fh, indent=2)
             fh.write("\n")
         PY
-
-    - name: Run module_example and module tests (Windows)
-      if: runner.os == 'Windows'
-      working-directory: pacs_system
-      shell: pwsh
-      run: |
-        $env:PATH = "${{ github.workspace }}\pacs_system\vcpkg_installed\x64-windows\bin;$env:PATH"
-        .\build\bin\module_example.exe
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        .\build\bin\module_example.exe tools\integration_tests\test_data\ct_minimal.dcm
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        ctest --test-dir build -C Release -L modules --output-on-failure --timeout 120 --no-tests=error
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        python -c "import json, os, platform; out = os.path.join(os.environ['RUNNER_TEMP'], 'modules-evidence-${{ matrix.os }}-${{ matrix.compiler }}.json'); open(out, 'w', encoding='utf-8').write(json.dumps({'schema_version': 1, 'kind': 'cpp20-modules', 'source_revision': os.environ['GITHUB_SHA'], 'os': platform.system(), 'arch': platform.machine(), 'compiler': '${{ matrix.compiler }}', 'module_example_ok': True, 'module_example_dcm_ok': True, 'ctest_modules_ok': True, 'status': 'passed'}, indent=2) + '\n')"
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     - name: Upload C++20 module verification evidence
       if: always()

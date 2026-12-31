@@ -719,7 +719,8 @@
       ],
       "interop": [],
       "gaps": [
-        "Cross-workflow SHA-pinned evidence aggregation (#1328) and external Linux-container DCMTK peer runs from Windows hosted CI and the local macOS runner remain outside the in-container dcmtk-validation.yml run; per-commit matrix evidence from source-install.yml, modules.yml, and ci.yml (option-matrix, native-cli-dcmtk) is uploaded separately."
+        "Cross-workflow SHA-pinned evidence aggregation (#1328) and external Linux-container DCMTK peer runs from Windows hosted CI and the local macOS runner remain outside the in-container dcmtk-validation.yml run; per-commit matrix evidence from source-install.yml, modules.yml, and ci.yml (option-matrix, native-cli-dcmtk) is uploaded separately.",
+        "C++20 named modules (PACS_BUILD_MODULES=ON) are verified in modules.yml on Linux x86_64 and arm64 with Clang 18/19; GCC 14-16, MSVC 19.44, and AppleClang remain blocked by verified compiler/external-SOUP module limitations while header-based builds are verified across GCC, Clang, MSVC, and AppleClang."
       ],
       "known_issues": []
     }

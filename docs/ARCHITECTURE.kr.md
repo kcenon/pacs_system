@@ -761,19 +761,22 @@ auto& file = result.value();
 PACS System은 헤더 기반 인터페이스의 대안으로 C++20 모듈 인터페이스(`src/modules/`)를 정의합니다.
 기본 모듈 `kcenon.pacs`는 공개 헤더가 선언하는 이름을 같은 `kcenon::pacs::` 네임스페이스로 재노출합니다.
 
-> **상태**: [C++20 Modules 워크플로우](../.github/workflows/modules.yml)가 Ubuntu 24.04에서
-> Clang 18(`clang-scan-deps-18`), Ninja, CMake 3.31(러너 이미지의 CMake. 작성 시점에는 18.1.3과
-> 3.31.6이며, 작업이 사용한 버전을 출력합니다)로 `-DPACS_BUILD_MODULES=ON` 구성을 하고,
-> `pacs_system_modules`, `module_example`, `module_tests`를 빌드한 뒤 `module_example`과 모듈 테스트를
-> 실행합니다. CI에서 모듈 타깃을 빌드하는 다른 컴파일러는 없습니다. GCC와 MSVC의 모듈 빌드는
-> 검증되지 않았고, AppleClang은 모듈 의존성 스캐너가 없어 CMake가 구성 단계에서 타깃을 거부하므로
-> 빌드할 수 없습니다. 헤더 기반 인터페이스가 기본 API로 유지됩니다.
+> **상태**: [C++20 Modules 워크플로우](../.github/workflows/modules.yml)가 `ubuntu-24.04` (x86_64) 및
+> `ubuntu-24.04-arm` (arm64)에서 Clang 18 및 Clang 19 (`clang-scan-deps-18`/`19`), Ninja, CMake로
+> `-DPACS_BUILD_MODULES=ON` 구성을 수행해 `pacs_system_modules`, `module_example`, `module_tests`를
+> 빌드하고 `module_example`과 모듈 테스트를 실행합니다. 15개 파티션 전역 모듈 프래그먼트(GMF)
+> 구조에 대한 컴파일러 제약으로 인해 다른 컴파일러는 모듈 워크플로우에서 제외됩니다: GCC 14는
+> `pacs-di`에서 내부 컴파일러 오류(`cp/module.cc:9455`)를 발생시키고, GCC 15는 고정 외부 의존성인
+> `thread_system` / `common_system` 헤더의 TU-로컬 엔티티 노출을 거부하며, GCC 16은 겹치는
+> 파티션 간 내보낸 GMF 타입 가시성을 유실하고, MSVC 19.44는 다중 파티션 IFC 병합 중 STL
+> `<xtree>` `C3376`/`C2678` 오류를 발생시키며, AppleClang은 모듈 의존성 스캐너가 없습니다.
+> 헤더 기반 인터페이스가 기본 API로 유지되며 GCC, Clang, MSVC, AppleClang 전반에서 검증됩니다.
 
 ### 모듈 요구사항
 
 - **CMake 3.28+**, C++20 모듈을 지원하는 제너레이터(Ninja)
-- **CMake가 모듈을 지원하는 컴파일러**(Clang 16+, GCC 14+ 또는 MSVC 2022 17.4+). CI는 Clang 18로만
-  빌드합니다.
+- **CMake가 모듈을 지원하는 컴파일러**(Clang 16+, GCC 14+ 또는 MSVC 2022 17.4+). CI는
+  `ubuntu-24.04` 및 `ubuntu-24.04-arm`에서 Clang 18/19로 빌드합니다.
 
 ### 모듈로 빌드하기
 
