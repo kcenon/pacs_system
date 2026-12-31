@@ -18,11 +18,12 @@
  *      uids, endpoint - so a downstream ATNA aggregator can reconstruct
  *      the transaction without re-parsing the wire.
  *
- * Scope: in-process. The transport override returns canned SOAP
- * envelopes the real parsers accept, so no docker-compose registry is
- * needed. This is the cheapest CI shape that still exercises the full
- * Result<T> -> audit-sink plumbing, and matches the "gazelle-lite"
- * framing from the issue body.
+ * Scope: in-process mock tests only (#1131 vs #1325). The transport override
+ * returns canned SOAP envelopes and records events via
+ * `recording_xds_audit_sink`, so no real HTTPS/mTLS or external ATNA syslog
+ * connection is made here. Live external XDS.b + TLS ATNA network validation is
+ * separated into `tests/integration/ihe/xds/xds_network_integration_test.cpp`
+ * (`pacs_ihe_network_tests`, driven by `validation/dcmtk/tests/ihe_xds_probe.py`).
  *
  * CTest label: pacs_xds_integration
  */
@@ -325,7 +326,7 @@ std::string build_signed_iti18_response(const std::string& status_urn,
 // =============================================================================
 
 TEST_CASE("ITI-41 emits a success audit event on successful submit",
-          "[ihe][xds][atna][integration][iti41]") {
+          "[ihe][xds][atna][integration][iti41][mock]") {
     auto signer = make_signing("atna-iti41-success");
     auto sink = std::make_shared<recording_xds_audit_sink>();
 
@@ -359,7 +360,7 @@ TEST_CASE("ITI-41 emits a success audit event on successful submit",
 }
 
 TEST_CASE("ITI-41 emits a failure audit event when the registry rejects",
-          "[ihe][xds][atna][integration][iti41]") {
+          "[ihe][xds][atna][integration][iti41][mock]") {
     auto signer = make_signing("atna-iti41-failure");
     auto sink = std::make_shared<recording_xds_audit_sink>();
 
@@ -391,7 +392,7 @@ TEST_CASE("ITI-41 emits a failure audit event when the registry rejects",
 }
 
 TEST_CASE("ITI-41 emits a failure audit event when metadata validation fails",
-          "[ihe][xds][atna][integration][iti41]") {
+          "[ihe][xds][atna][integration][iti41][mock]") {
     auto signer = make_signing("atna-iti41-metadata");
     auto sink = std::make_shared<recording_xds_audit_sink>();
 
@@ -422,7 +423,7 @@ TEST_CASE("ITI-41 emits a failure audit event when metadata validation fails",
 // =============================================================================
 
 TEST_CASE("ITI-43 emits a success audit event on successful retrieve",
-          "[ihe][xds][atna][integration][iti43]") {
+          "[ihe][xds][atna][integration][iti43][mock]") {
     auto signer = make_signing("atna-iti43-success");
     auto sink = std::make_shared<recording_xds_audit_sink>();
 
@@ -461,7 +462,7 @@ TEST_CASE("ITI-43 emits a success audit event on successful retrieve",
 }
 
 TEST_CASE("ITI-43 emits a failure audit event on transport TLS error",
-          "[ihe][xds][atna][integration][iti43]") {
+          "[ihe][xds][atna][integration][iti43][mock]") {
     auto signer = make_signing("atna-iti43-tls");
     auto sink = std::make_shared<recording_xds_audit_sink>();
 
@@ -494,7 +495,7 @@ TEST_CASE("ITI-43 emits a failure audit event on transport TLS error",
 }
 
 TEST_CASE("ITI-43 emits a failure audit event on empty input validation",
-          "[ihe][xds][atna][integration][iti43]") {
+          "[ihe][xds][atna][integration][iti43][mock]") {
     auto signer = make_signing("atna-iti43-input");
     auto sink = std::make_shared<recording_xds_audit_sink>();
 
@@ -523,7 +524,7 @@ TEST_CASE("ITI-43 emits a failure audit event on empty input validation",
 // =============================================================================
 
 TEST_CASE("ITI-18 FindDocuments emits a success audit event",
-          "[ihe][xds][atna][integration][iti18]") {
+          "[ihe][xds][atna][integration][iti18][mock]") {
     auto signer = make_signing("atna-iti18-find-success");
     auto sink = std::make_shared<recording_xds_audit_sink>();
 
@@ -556,7 +557,7 @@ TEST_CASE("ITI-18 FindDocuments emits a success audit event",
 
 TEST_CASE("ITI-18 GetDocuments emits a failure audit event when response "
           "reports Failure",
-          "[ihe][xds][atna][integration][iti18]") {
+          "[ihe][xds][atna][integration][iti18][mock]") {
     auto signer = make_signing("atna-iti18-get-failure");
     auto sink = std::make_shared<recording_xds_audit_sink>();
 
@@ -589,7 +590,7 @@ TEST_CASE("ITI-18 GetDocuments emits a failure audit event when response "
 }
 
 TEST_CASE("ITI-18 emits a failure audit event for slot-literal injection",
-          "[ihe][xds][atna][integration][iti18]") {
+          "[ihe][xds][atna][integration][iti18][mock]") {
     auto signer = make_signing("atna-iti18-injection");
     auto sink = std::make_shared<recording_xds_audit_sink>();
 
@@ -624,7 +625,7 @@ TEST_CASE("ITI-18 emits a failure audit event for slot-literal injection",
 // =============================================================================
 
 TEST_CASE("ITI-41 audit message uses DCM 110106 Export action C",
-          "[ihe][xds][atna][integration][iti41][rfc3881]") {
+          "[ihe][xds][atna][integration][iti41][rfc3881][mock]") {
     xds_iti41_event ev;
     ev.source_id = "1.2.276.0.7230010.3.0.3.6.1";
     ev.destination_endpoint = kIti41Endpoint;
@@ -650,7 +651,7 @@ TEST_CASE("ITI-41 audit message uses DCM 110106 Export action C",
 }
 
 TEST_CASE("ITI-43 audit message uses DCM 110107 Import action R",
-          "[ihe][xds][atna][integration][iti43][rfc3881]") {
+          "[ihe][xds][atna][integration][iti43][rfc3881][mock]") {
     xds_iti43_event ev;
     ev.consumer_id = "1.2.276.0.7230010.3.0.3.6.4";
     ev.source_endpoint = kIti43Endpoint;
@@ -689,7 +690,7 @@ TEST_CASE("ITI-43 audit message uses DCM 110107 Import action R",
 
 TEST_CASE("ITI-18 audit message uses DCM 110112 Query action E with "
           "IHETransactions event type",
-          "[ihe][xds][atna][integration][iti18][rfc3881]") {
+          "[ihe][xds][atna][integration][iti18][rfc3881][mock]") {
     xds_iti18_event ev;
     ev.querier_id = "WORKSTATION_01";
     ev.registry_endpoint = kIti18Endpoint;

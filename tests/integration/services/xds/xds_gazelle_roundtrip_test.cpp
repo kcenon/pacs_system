@@ -25,7 +25,14 @@
  *      and content MIME type. Consumer also extracts evidence references
  *      to confirm the KOS payload itself survives the round trip.
  *
- * Acceptance criteria (#1115):
+ * Scope (#1115 vs #1325):
+ * This file contains ONLY in-process mock tests (`mock_xds_registry` with
+ * stubbed `imaging_document_source::publish_document()` /
+ * `imaging_document_consumer::retrieve_document()` calls and zero network I/O).
+ * Live cross-process HTTPS/mTLS XDS.b + TLS ATNA validation lives separately in
+ * `tests/integration/ihe/xds/xds_network_integration_test.cpp`
+ * (`pacs_ihe_network_tests`, driven by `validation/dcmtk/tests/ihe_xds_probe.py`).
+ *
  *   - Registered via CTest, runs under 5 seconds.
  *   - Round-trips one document through ITI-41 and ITI-43.
  *   - Asserts entry_uuid, unique_id, patient ID CX form, and MIME parity.
@@ -166,7 +173,7 @@ private:
 // ============================================================================
 
 TEST_CASE("XDS-I.b round-trip through in-process Gazelle-style registry",
-          "[integration][services][xds][gazelle]") {
+          "[integration][services][xds][gazelle][mock]") {
     const auto start = std::chrono::steady_clock::now();
 
     // --- Arrange ---------------------------------------------------------

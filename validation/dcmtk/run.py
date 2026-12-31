@@ -814,6 +814,16 @@ class Validation:
             return counts
         if spec.get('kind') == 'ai-provider':
             return self.probe_matrix(spec, HERE/'tests/ai_probe.py', 'ai-provider', extra=['--provider'])
+        if spec.get('kind') == 'ihe-xds':
+            counts = self.probe_matrix(spec, HERE/'tests/ihe_xds_probe.py', 'ihe-xds')
+            try:
+                require(self.test_inventory is not None, 'individual discovery did not complete')
+                counts['case_results'] = attach_results(
+                    self.test_inventory, spec['id'],
+                    catch_results(self.output/'ihe-xds/ihe-network.xml'))
+            except Exception as exc:
+                counts['detail'] += f'; no individual results from ihe-xds/ihe-network.xml: {exc}'
+            return counts
         if spec.get('kind') == 'reliability':
             return self.probe_matrix(spec, HERE.parent/'reliability/fault_probe.py', 'reliability')
         if spec.get('kind') == 'browser':
