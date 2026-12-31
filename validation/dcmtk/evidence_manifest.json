@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "description": "Cross-workflow SHA-bound validation evidence manifest for pacs_system (#1328)",
+  "entries": [
+    {
+      "id": "dcmtk-validation:pr",
+      "workflow": ".github/workflows/dcmtk-validation.yml",
+      "kind": "dcmtk-validation",
+      "required": true,
+      "required_lane": "pr",
+      "require_source_digest": true,
+      "require_manifest_digest": true
+    },
+    {
+      "id": "fuzzing:campaign",
+      "workflow": ".github/workflows/fuzzing.yml",
+      "kind": "fuzz_campaign",
+      "required": true
+    },
+    {
+      "id": "cloud-storage-sdk:emulators",
+      "workflow": ".github/workflows/cloud-storage-sdk.yml",
+      "kind": "cloud-sdk",
+      "required": true,
+      "require_source_digest": true,
+      "require_manifest_digest": true,
+      "expected_fields": {
+        "phase": "phase1-emulators"
+      }
+    },
+    {
+      "id": "source-install:ubuntu-24.04-gcc-default",
+      "workflow": ".github/workflows/source-install.yml",
+      "kind": "source-install",
+      "required": true,
+      "expected_fields": {
+        "os": "Linux",
+        "arch": "x86_64",
+        "cc": "gcc"
+      }
+    },
+    {
+      "id": "source-install:ubuntu-24.04-clang-default",
+      "workflow": ".github/workflows/source-install.yml",
+      "kind": "source-install",
+      "required": true,
+      "expected_fields": {
+        "os": "Linux",
+        "arch": "x86_64",
+        "cc": "clang"
+      }
+    },
+    {
+      "id": "source-install:ubuntu-24.04-arm-gcc-default",
+      "workflow": ".github/workflows/source-install.yml",
+      "kind": "source-install",
+      "required": true,
+      "expected_fields": {
+        "os": "Linux",
+        "arch": "aarch64",
+        "cc": "gcc"
+      }
+    },
+    {
+      "id": "source-install:ubuntu-24.04-gcc-minimal",
+      "workflow": ".github/workflows/source-install.yml",
+      "kind": "source-install",
+      "required": true,
+      "expected_fields": {
+        "os": "Linux",
+        "arch": "x86_64",
+        "cc": "gcc",
+        "pacs_cmake_args": [
+          "-DPACS_BUILD_CODECS=OFF",
+          "-DPACS_WITH_OPENSSL=OFF",
+          "-DPACS_WITH_REST_API=OFF"
+        ]
+      }
+    },
+    {
+      "id": "modules:ubuntu-24.04-clang-18",
+      "workflow": ".github/workflows/modules.yml",
+      "kind": "cpp20-modules",
+      "required": true,
+      "expected_fields": {
+        "os": "Linux",
+        "arch": "x86_64",
+        "compiler": "clang-18"
+      }
+    },
+    {
+      "id": "modules:ubuntu-24.04-clang-19",
+      "workflow": ".github/workflows/modules.yml",
+      "kind": "cpp20-modules",
+      "required": true,
+      "expected_fields": {
+        "os": "Linux",
+        "arch": "x86_64",
+        "compiler": "clang-19"
+      }
+    },
+    {
+      "id": "modules:ubuntu-24.04-arm-clang-18",
+      "workflow": ".github/workflows/modules.yml",
+      "kind": "cpp20-modules",
+      "required": true,
+      "expected_fields": {
+        "os": "Linux",
+        "arch": "aarch64",
+        "compiler": "clang-18"
+      }
+    },
+    {
+      "id": "modules:ubuntu-24.04-arm-clang-19",
+      "workflow": ".github/workflows/modules.yml",
+      "kind": "cpp20-modules",
+      "required": true,
+      "expected_fields": {
+        "os": "Linux",
+        "arch": "aarch64",
+        "compiler": "clang-19"
+      }
+    },
+    {
+      "id": "ci:option-matrix",
+      "workflow": ".github/workflows/ci.yml",
+      "kind": "build-options",
+      "required": true,
+      "expected_fields": {
+        "os": "Linux",
+        "arch": "x86_64"
+      }
+    },
+    {
+      "id": "ci:native-cli-linux-x86_64",
+      "workflow": ".github/workflows/ci.yml",
+      "kind": "native-cli-peer",
+      "required": true,
+      "expected_fields": {
+        "platform_properties.os": "Linux",
+        "platform_properties.machine": "x86_64",
+        "platform_properties.peer_mode": "dcmtk-docker"
+      }
+    },
+    {
+      "id": "ci:native-cli-linux-arm64",
+      "workflow": ".github/workflows/ci.yml",
+      "kind": "native-cli-peer",
+      "required": true,
+      "expected_fields": {
+        "platform_properties.os": "Linux",
+        "platform_properties.machine": "aarch64",
+        "platform_properties.peer_mode": "dcmtk-docker"
+      }
+    },
+    {
+      "id": "ci:native-cli-windows-x64",
+      "workflow": ".github/workflows/ci.yml",
+      "kind": "native-cli-peer",
+      "required": true,
+      "expected_fields": {
+        "platform_properties.os": "Windows",
+        "platform_properties.machine": "AMD64",
+        "platform_properties.peer_mode": "native-loopback"
+      }
+    },
+    {
+      "id": "cloud-storage-sdk:live-accounts",
+      "workflow": ".github/workflows/cloud-storage-sdk.yml",
+      "kind": "cloud-sdk",
+      "required": false,
+      "expected_fields": {
+        "phase": "phase2-live-cloud"
+      },
+      "gap_reason": "External AWS S3 and Azure Blob accounts remain unavailable in local/Docker/hosted CI (#1324 Phase 2)."
+    },
+    {
+      "id": "dcmtk-validation:full-endurance",
+      "workflow": ".github/workflows/dcmtk-validation.yml",
+      "kind": "dcmtk-validation",
+      "required": false,
+      "required_lane": "full",
+      "require_complete": true,
+      "require_source_digest": true,
+      "require_manifest_digest": true,
+      "gap_reason": "Fresh 24h endurance re-run and full-lane completeness certification remain pending outside PR CI (#1326/#1328)."
+    }
+  ]
+}

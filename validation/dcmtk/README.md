@@ -582,6 +582,22 @@ Supporting matrix jobs emit per-commit JSON evidence outside `dcmtk-validation.y
 - `.github/workflows/modules.yml`: builds `pacs_system_modules`, `module_example`, and `module_tests` across `ubuntu-24.04` and `ubuntu-24.04-arm` (`clang-18`, `clang-19`). GCC 14-16, MSVC 19.44, and AppleClang remain blocked by verified compiler/external-SOUP C++20 module limits documented in `docs/ARCHITECTURE.md`.
 - `.github/workflows/ci.yml` (`option-matrix` and `native-cli-dcmtk`): runs `scripts/verify_build_options.py` (option profiles, CTest discovery diff, and negative CMake/CTest contracts) and `scripts/verify_native_cli_dcmtk.py` (native `echo_scu`, `store_scu`, `query_scu`, `retrieve_scu`, and `worklist_scu` against `dcmtk-docker` on Linux x86_64/arm64, loopback `pacs_server` on Windows, or `--mode external-dcmtk`, recording OS diagnostic tool availability as platform properties).
 
+### Cross-workflow evidence aggregation (#1328)
+
+`.github/workflows/dcmtk-validation.yml` watches `web/**`, `vcpkg.json`, and `vcpkg-configuration.json` in addition to core/CMake/validation paths.
+`validation/dcmtk/report.py` aggregates evidence artifacts across workflows strictly for a single commit SHA, source/manifest digests, and peer revision, rejecting mismatched SHAs, non-`success` conclusions, cancelled/skipped/blocked outcomes, `run_attempt > 1`, duplicate entries, and missing required items:
+
+```sh
+python3 validation/dcmtk/report.py aggregate \
+  --manifest validation/dcmtk/evidence_manifest.json \
+  --source-revision "$(git rev-parse HEAD)" \
+  --inputs-json /tmp/evidence-inputs.json \
+  --output /tmp/evidence-manifest-out
+python3 validation/dcmtk/report.py reproducibility \
+  --source-revision "$(git rev-parse HEAD)" \
+  --run /tmp/run1/summary.json --run /tmp/run2/summary.json --run /tmp/run3/summary.json
+```
+
 ### Nested worklists and normalized request identity (#1316)
 
 `mwl.sequence` compares all six scheduled-step fields for the three pinned MWL
