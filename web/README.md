@@ -40,7 +40,6 @@ A valid token without any of these is refused at sign-in.
 - **Form Handling**: React Hook Form with Zod validation
 - **Routing**: React Router v7
 - **Icons**: Lucide React
-- **Charts**: Recharts
 
 ## Prerequisites
 

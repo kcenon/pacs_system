@@ -73,25 +73,27 @@ category: "PROJ"
 
 ## Web Frontend Dependencies
 
-> Frontend dependencies are managed via `web/package.json` and pinned via `web/package-lock.json`.
+> The tables below show selected dependencies and the ranges declared in `web/package.json`.
+> See `web/package-lock.json` for resolved versions and `dependency-manifest.json` for the full list of direct runtime dependencies.
 
 ### Runtime Dependencies
 
 | ID | Name | Manufacturer | Version | License | Usage in pacs_system | Safety Class | Known Anomalies |
 |----|------|-------------|---------|---------|---------------------|-------------|-----------------|
 | SOUP-022 | [React](https://react.dev/) | Meta | ^19.2.0 | MIT | UI rendering framework | A | None |
-| SOUP-023 | [react-router-dom](https://reactrouter.com/) | Remix Software | ^7.12.0 | MIT | Client-side routing | A | None |
+| SOUP-023 | [react-router-dom](https://reactrouter.com/) | Remix Software | ^7.18.7 | MIT | Client-side routing | A | None |
 | SOUP-024 | [@tanstack/react-query](https://tanstack.com/query) | TanStack | ^5.90.12 | MIT | Server state management, data fetching | A | None |
-| SOUP-025 | [axios](https://axios-http.com/) | Matt Zabriskie | ^1.13.5 | MIT | HTTP client for API communication | A | None |
-| SOUP-026 | [zod](https://zod.dev/) | Colin McDonnell | ^4.1.13 | MIT | Runtime schema validation | A | None |
-| SOUP-027 | [recharts](https://recharts.org/) | Recharts Group | ^3.5.1 | MIT | Data visualization charts | A | None |
+| SOUP-025 | [axios](https://axios-http.com/) | Matt Zabriskie | ^1.22.0 | MIT | HTTP client for API communication | A | None |
+| SOUP-026 | [zod](https://zod.dev/) | Colin McDonnell | ^4.6.7 | MIT | Runtime schema validation | A | None |
+
+SOUP-027 previously listed Recharts. Neither the current web manifest nor its lockfile includes it.
 
 ### Build/Dev Dependencies (Not Shipped)
 
 | ID | Name | Version | License | Purpose |
 |----|------|---------|---------|---------|
 | SOUP-028 | [TypeScript](https://www.typescriptlang.org/) | ~5.9.3 | Apache-2.0 | Static type checking |
-| SOUP-029 | [Vite](https://vite.dev/) | ^7.2.4 | MIT | Build tool and dev server |
+| SOUP-029 | [Vite](https://vite.dev/) | ^8.4.4 | MIT | Build tool and dev server |
 | SOUP-030 | [Tailwind CSS](https://tailwindcss.com/) | ^4.1.17 | MIT | Utility-first CSS framework |
 
 ---
