@@ -40,6 +40,7 @@ enum class archive_status {
     duplicate_refused,  ///< The SOP Instance is held already; policy says refuse the new copy
     rejected,           ///< The object lacks what the archive needs to place it; nothing was written
     failed,             ///< Writing or indexing failed; nothing of this copy is left behind
+    out_of_resources,   ///< Storage or index resources are unavailable (disk full, I/O error, locked DB)
 };
 
 /**

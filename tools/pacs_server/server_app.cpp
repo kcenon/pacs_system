@@ -288,6 +288,21 @@ bool pacs_server_app::setup_database() {
     }
 
     database_ = std::move(result.value());
+    if (file_storage_ && database_) {
+        std::weak_ptr<storage::index_database> weak_db = database_;
+        file_storage_->set_path_resolver(
+            [weak_db](std::string_view sop_uid) -> std::optional<std::filesystem::path> {
+                auto db = weak_db.lock();
+                if (!db) {
+                    return std::nullopt;
+                }
+                auto found = db->get_file_path(sop_uid);
+                if (found.is_err() || !found.value()) {
+                    return std::nullopt;
+                }
+                return std::filesystem::path(*found.value());
+            });
+    }
     std::cout << log_prefix() << "Database ready\n";
     return true;
 }
@@ -673,6 +688,9 @@ services::storage_status pacs_server_app::handle_store(
         case storage::archive_status::rejected:
             std::cerr << log_prefix() << "Refused: " << archived.message << "\n";
             return services::storage_status::data_set_does_not_match_sop_class;
+        case storage::archive_status::out_of_resources:
+            std::cerr << log_prefix() << "Out of resources: " << archived.message << "\n";
+            return services::storage_status::out_of_resources;
         case storage::archive_status::failed:
             break;
     }

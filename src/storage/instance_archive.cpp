@@ -10,16 +10,20 @@
 #include "kcenon/pacs/storage/instance_archive.h"
 
 #include "kcenon/pacs/core/dicom_tag_constants.h"
+#include "kcenon/pacs/core/result.h"
 #include "kcenon/pacs/core/utf8_text.h"
 #include "kcenon/pacs/storage/file_storage.h"
 #include "kcenon/pacs/storage/index_database.h"
 #include "kcenon/pacs/storage/instance_record.h"
 
+#include <algorithm>
 #include <array>
+#include <cctype>
 #include <charconv>
 #include <functional>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -84,6 +88,97 @@ constexpr core::dicom_tag number_of_frames_tag{0x0028, 0x0008};
     return std::nullopt;
 }
 
+struct index_error {
+    int code{0};
+    std::string message;
+};
+
+[[nodiscard]] auto is_resource_error(int code, std::string_view message) -> bool {
+    // Non-resource validation/encoding/schema errors must stay distinct from
+    // transient resource exhaustion so DIMSE callers do not retry invalid data.
+    if (code == error_codes::encode_error ||
+        code == error_codes::unsupported_transfer_syntax ||
+        code == error_codes::invalid_sequence) {
+        return false;
+    }
+
+    if (code == error_codes::file_write_error || code == -4 || code == -6 ||
+        code == error_codes::database_open_error ||
+        code == error_codes::database_connection_error ||
+        code == error_codes::database_transaction_error) {
+        return true;
+    }
+
+    // Positive SQLite base/extended codes for resource exhaustion or contention:
+    // SQLITE_BUSY(5), SQLITE_LOCKED(6), SQLITE_NOMEM(7), SQLITE_READONLY(8),
+    // SQLITE_IOERR(10), SQLITE_FULL(13), SQLITE_CANTOPEN(14).
+    if (code > 0) {
+        const int base = code & 0xFF;
+        if (base == 5 || base == 6 || base == 7 || base == 8 ||
+            base == 10 || base == 13 || base == 14) {
+            return true;
+        }
+    }
+
+    std::string lower;
+    lower.reserve(message.size());
+    for (unsigned char ch : message) {
+        lower.push_back(static_cast<char>(std::tolower(ch)));
+    }
+
+    static constexpr std::array<std::string_view, 14> kResourcePatterns = {
+        "database is locked",
+        "table is locked",
+        "database or disk is full",
+        "disk full",
+        "no space left",
+        "disk i/o error",
+        "out of memory",
+        "unable to open",
+        "readonly",
+        "read-only",
+        "failed to write",
+        "failed to rename",
+        "failed to create directory",
+        "failed to open file for writing",
+    };
+
+    return std::any_of(kResourcePatterns.begin(), kResourcePatterns.end(),
+                       [&](std::string_view pattern) {
+                           return lower.find(pattern) != std::string::npos;
+                       });
+}
+
+void remove_file_and_empty_parents(const std::filesystem::path& file_path,
+                                   const std::filesystem::path& root_path) {
+    if (file_path.empty()) {
+        return;
+    }
+    std::error_code ec;
+    std::filesystem::remove(file_path, ec);
+    auto parent = file_path.parent_path();
+    while (!parent.empty() && parent != root_path) {
+        std::error_code dir_ec;
+        if (std::filesystem::is_empty(parent, dir_ec) && !dir_ec) {
+            if (!std::filesystem::remove(parent, dir_ec) || dir_ec) {
+                break;
+            }
+            parent = parent.parent_path();
+        } else {
+            break;
+        }
+    }
+}
+
+void remove_unindexed_file(file_storage& files,
+                           std::string_view sop_uid,
+                           const std::filesystem::path& file_path) {
+    if (files.max_index_entries() > 0) {
+        (void)files.remove(sop_uid);
+    }
+    remove_file_and_empty_parents(file_path, files.root_path());
+}
+
 struct scoped_index_transaction {
     index_database& database;
     bool owns_transaction{false};
@@ -97,30 +192,32 @@ struct scoped_index_transaction {
         }
     }
 
-    [[nodiscard]] auto begin() -> std::optional<std::string> {
+    [[nodiscard]] auto begin() -> std::optional<index_error> {
         if (database.in_transaction()) {
             return std::nullopt;
         }
         if (auto res = database.begin_transaction(); res.is_err()) {
-            return "begin transaction: " + res.error().message;
+            return index_error{res.error().code,
+                               "begin transaction: " + res.error().message};
         }
         owns_transaction = true;
         return std::nullopt;
     }
 
-    [[nodiscard]] auto commit() -> std::optional<std::string> {
+    [[nodiscard]] auto commit() -> std::optional<index_error> {
         if (!owns_transaction) {
             return std::nullopt;
         }
         owns_transaction = false;
         if (auto res = database.commit(); res.is_err()) {
-            return "commit transaction: " + res.error().message;
+            return index_error{res.error().code,
+                               "commit transaction: " + res.error().message};
         }
         return std::nullopt;
     }
 };
 
-[[nodiscard]] std::optional<std::string> index_rows(index_database& database, const core::dicom_dataset& text,
+[[nodiscard]] std::optional<index_error> index_rows(index_database& database, const core::dicom_dataset& text,
                                                     const std::filesystem::path& file_path, std::string_view syntax_uid) {
     scoped_index_transaction tx(database);
     if (auto err = tx.begin()) {
@@ -129,20 +226,20 @@ struct scoped_index_transaction {
     auto patient = database.upsert_patient(text.get_string(tags::patient_id), text.get_string(tags::patient_name),
                                            text.get_string(tags::patient_birth_date), indexed_sex(text.get_string(tags::patient_sex)));
     if (patient.is_err()) {
-        return "patient row: "+patient.error().message;
+        return index_error{patient.error().code, "patient row: " + patient.error().message};
     }
     auto study = database.upsert_study(patient.value(), text.get_string(tags::study_instance_uid), text.get_string(tags::study_id),
                                        text.get_string(tags::study_date), text.get_string(tags::study_time),
                                        text.get_string(tags::accession_number), text.get_string(tags::referring_physician_name),
                                        text.get_string(tags::study_description));
     if (study.is_err()) {
-        return "study row: "+study.error().message;
+        return index_error{study.error().code, "study row: " + study.error().message};
     }
     auto series = database.upsert_series(study.value(), text.get_string(tags::series_instance_uid), text.get_string(tags::modality),
                                          number_of(text, tags::series_number), text.get_string(tags::series_description),
                                          text.get_string(body_part_examined_tag), text.get_string(tags::station_name));
     if (series.is_err()) {
-        return "series row: "+series.error().message;
+        return index_error{series.error().code, "series row: " + series.error().message};
     }
     instance_record record;
     record.series_pk = series.value();
@@ -165,7 +262,7 @@ struct scoped_index_transaction {
     record.file_size = ignored ? 0 : static_cast<int64_t>(size);
     auto instance = database.upsert_instance(record);
     if (instance.is_err()) {
-        return "instance row: "+instance.error().message;
+        return index_error{instance.error().code, "instance row: " + instance.error().message};
     }
     return tx.commit();
 }
@@ -199,25 +296,48 @@ auto archive_instance(file_storage& files, index_database& database, const core:
     const auto sop_uid = text.get_string(tags::sop_instance_uid);
 
     const std::scoped_lock lock(lock_for(sop_uid));
-    // Held means filed and indexed. A file without its index rows is what a store ends with when the
-    // process dies between the two; nothing can find it, so it is replaced rather than refusing the
-    // object as a duplicate of it for ever.
-    const bool filed = files.exists(sop_uid);
-    const bool held = filed && database.find_instance(sop_uid).has_value();
-    if (filed && !held) {
-        (void)files.remove(sop_uid);
+    // Held means filed and indexed. Use the SQLite index and the expected target path directly
+    // so duplicate detection remains O(1)/O(log N) regardless of LRU cache capacity.
+    const auto existing_record = database.find_instance(sop_uid);
+    const auto expected_path = files.expected_file_path(dataset);
+
+    std::error_code ec;
+    const bool indexed_file_exists = existing_record.has_value() &&
+                                     !existing_record->file_path.empty() &&
+                                     std::filesystem::is_regular_file(existing_record->file_path, ec);
+    const bool expected_file_exists = !expected_path.empty() &&
+                                      std::filesystem::is_regular_file(expected_path, ec);
+
+    const bool held = existing_record.has_value() && indexed_file_exists;
+    if (!held && expected_file_exists) {
+        // An unindexed file at the target path was left behind by a crash between rename and index.
+        remove_file_and_empty_parents(expected_path, files.root_path());
     }
     if (held && files.duplicate_handling() == duplicate_policy::reject) {
-        return {archive_status::duplicate_refused, "SOP Instance "+sop_uid+" is already held", files.get_file_path(sop_uid)};
+        return {archive_status::duplicate_refused, "SOP Instance " + sop_uid + " is already held",
+                std::filesystem::path(existing_record->file_path)};
     }
     if (held && files.duplicate_handling() == duplicate_policy::ignore) {
-        return {archive_status::duplicate_ignored, "SOP Instance "+sop_uid+" is already held", files.get_file_path(sop_uid)};
+        return {archive_status::duplicate_ignored, "SOP Instance " + sop_uid + " is already held",
+                std::filesystem::path(existing_record->file_path)};
     }
 
     if (auto written = files.store(dataset, syntax); written.is_err()) {
-        return {archive_status::failed, written.error().message, {}};
+        const auto status = is_resource_error(written.error().code, written.error().message)
+                                ? archive_status::out_of_resources
+                                : archive_status::failed;
+        return {status, written.error().message, {}};
     }
-    const auto file_path = files.get_file_path(sop_uid);
+
+    std::filesystem::path file_path;
+    if (files.max_index_entries() > 0) {
+        file_path = files.get_file_path(sop_uid);
+    } else if (!expected_path.empty() && std::filesystem::is_regular_file(expected_path, ec)) {
+        file_path = expected_path;
+    } else {
+        file_path = files.get_file_path(sop_uid);
+    }
+
     const auto problem = [&] {
         const std::scoped_lock writing(index_writer());
         return index_rows(database, text, file_path, syntax.uid());
@@ -225,10 +345,20 @@ auto archive_instance(file_storage& files, index_database& database, const core:
     if (problem) {
         if (!held) {
             // Nobody could find it, and a later copy would be refused as a duplicate of it.
-            (void)files.remove(sop_uid);
+            remove_unindexed_file(files, sop_uid, file_path);
         }
-        return {archive_status::failed, "Cannot index SOP Instance "+sop_uid+": "+*problem, {}};
+        const auto status = is_resource_error(problem->code, problem->message)
+                                ? archive_status::out_of_resources
+                                : archive_status::failed;
+        return {status, "Cannot index SOP Instance " + sop_uid + ": " + problem->message, {}};
     }
+
+    if (held && files.duplicate_handling() == duplicate_policy::replace &&
+        !existing_record->file_path.empty() &&
+        existing_record->file_path != file_path.string()) {
+        remove_file_and_empty_parents(existing_record->file_path, files.root_path());
+    }
+
     return {archive_status::stored, {}, file_path};
 }
 

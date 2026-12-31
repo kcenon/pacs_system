@@ -307,7 +307,8 @@ class Faults(Validation):
             full = self.state(name)
             flag.unlink()
             code, stored = self.send(name, files, f'{name}-space')
-        require(len(refused) == 3 and not any(status.startswith('Success') for status in refused.values()),
+        require(len(refused) == 3 and all('0xa7' in status.lower() or 'out of resources' in status.lower()
+                                           or 'outofresources' in status.lower() for status in refused.values()),
                 f'with the disk full storescu saw {refused}')
         require(not full['indexed'] and not full['filed'] and not full['temporary'], f'a full disk left {full}')
         require(len(stored) == 3 and all(status.startswith('Success') for status in stored.values()), f'with space again: {stored}')
@@ -341,7 +342,9 @@ class Faults(Validation):
                 holder.join()
             require(process.poll() is None, 'pacs_server ended while its index was locked')
             code, stored = self.send(name, files[1:3], f'{name}-unlocked')
-        require(len(refused) == 2 and not any(status.startswith('Success') for status in refused.values()), f'locked: {refused}')
+        require(len(refused) == 2 and all('0xa7' in status.lower() or 'out of resources' in status.lower()
+                                           or 'outofresources' in status.lower() for status in refused.values()),
+                f'locked: {refused}')
         require(set(busy['filed']) == set(first) and not busy['temporary'], f'the locked index left files: {busy}')
         require(all(status.startswith('Success') for status in stored.values()) and len(stored) == 2, f'unlocked: {stored}')
         self.consistent(name, self.state(name), set(first) | set(stored))

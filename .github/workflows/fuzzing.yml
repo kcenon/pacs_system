@@ -114,24 +114,30 @@ jobs:
       run: |
         mkdir -p fuzz_corpus/${{ matrix.target }}
         mkdir -p fuzz_artifacts/${{ matrix.target }}
+        mkdir -p fuzz_evidence
 
         # Copy seed corpus into the working corpus directory
         if ls fuzz/seed_corpus/*.bin 1>/dev/null 2>&1; then
           cp fuzz/seed_corpus/*.bin fuzz_corpus/${{ matrix.target }}/
         fi
 
-        # Run libFuzzer with:
+        # Replay the committed seed corpus deterministically, run libFuzzer with
         #   -max_total_time  : wall-clock time limit
         #   -max_len=4096    : cap input size to keep execution fast
         #   -print_final_stats=1 : summary at end
         #   -artifact_prefix : where to write crash/timeout inputs
-        ./build/bin/${{ matrix.target }} \
-          fuzz_corpus/${{ matrix.target }} \
-          -dict=fuzz/dicom.dict \
-          -max_total_time=${{ steps.duration.outputs.seconds }} \
-          -max_len=4096 \
-          -print_final_stats=1 \
-          -artifact_prefix=fuzz_artifacts/${{ matrix.target }}/
+        # and record SHA-bound JSON evidence for cross-workflow verification.
+        python3 validation/reliability/fuzz_evidence.py record \
+          --target ${{ matrix.target }} \
+          --binary ./build/bin/${{ matrix.target }} \
+          --seed-dir fuzz/seed_corpus \
+          --corpus-dir fuzz_corpus/${{ matrix.target }} \
+          --artifacts-dir fuzz_artifacts/${{ matrix.target }} \
+          --dict fuzz/dicom.dict \
+          --source-revision "${{ github.sha }}" \
+          --duration "${{ steps.duration.outputs.seconds }}" \
+          --max-len 4096 \
+          --output fuzz_evidence/fuzz-evidence-${{ matrix.target }}.json
       env:
         ASAN_OPTIONS: "halt_on_error=1 detect_leaks=1 symbolize=1"
         UBSAN_OPTIONS: "print_stacktrace=1 halt_on_error=1"
@@ -169,6 +175,15 @@ jobs:
         retention-days: 7
         if-no-files-found: ignore
 
+    - name: Upload target fuzz evidence
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: fuzz-evidence-${{ matrix.target }}
+        path: pacs_system/fuzz_evidence/fuzz-evidence-${{ matrix.target }}.json
+        retention-days: 30
+        if-no-files-found: ignore
+
   fuzz-summary:
     name: Fuzzing Summary
     needs: fuzz
@@ -176,22 +191,34 @@ jobs:
     if: always()
 
     steps:
-    - name: Generate summary
+    - name: Checkout pacs_system
+      uses: actions/checkout@v7
+
+    - name: Download target fuzz evidence
+      uses: actions/download-artifact@v8
+      with:
+        pattern: fuzz-evidence-*
+        path: fuzz_evidence_inputs
+        merge-multiple: true
+
+    - name: Aggregate fuzz evidence and generate summary
       run: |
-        echo "# Fuzzing Results" >> $GITHUB_STEP_SUMMARY
-        echo "" >> $GITHUB_STEP_SUMMARY
-        echo "## Fuzz Targets" >> $GITHUB_STEP_SUMMARY
-        echo "" >> $GITHUB_STEP_SUMMARY
-        echo "| Target | Component | Status |" >> $GITHUB_STEP_SUMMARY
-        echo "|--------|-----------|--------|" >> $GITHUB_STEP_SUMMARY
-        echo "| fuzz_dicom_file_parser | DICOM Part 10 File Parser | ${{ contains(needs.fuzz.result, 'success') && 'PASS' || 'CHECK' }} |" >> $GITHUB_STEP_SUMMARY
-        echo "| fuzz_implicit_vr_codec | Implicit VR LE Codec | ${{ contains(needs.fuzz.result, 'success') && 'PASS' || 'CHECK' }} |" >> $GITHUB_STEP_SUMMARY
-        echo "| fuzz_explicit_vr_codec | Explicit VR LE Codec | ${{ contains(needs.fuzz.result, 'success') && 'PASS' || 'CHECK' }} |" >> $GITHUB_STEP_SUMMARY
-        echo "| fuzz_pdu_decoder | PDU Network Protocol Decoder | ${{ contains(needs.fuzz.result, 'success') && 'PASS' || 'CHECK' }} |" >> $GITHUB_STEP_SUMMARY
-        echo "| fuzz_rle_codec | RLE Lossless Compression | ${{ contains(needs.fuzz.result, 'success') && 'PASS' || 'CHECK' }} |" >> $GITHUB_STEP_SUMMARY
-        echo "| fuzz_dimse_message | DIMSE Message Decoder | ${{ contains(needs.fuzz.result, 'success') && 'PASS' || 'CHECK' }} |" >> $GITHUB_STEP_SUMMARY
-        echo "" >> $GITHUB_STEP_SUMMARY
-        echo "Crash artifacts (if any) are available in the workflow artifacts." >> $GITHUB_STEP_SUMMARY
+        mkdir -p fuzz_evidence_inputs fuzz_evidence_summary
+        python3 validation/reliability/fuzz_evidence.py aggregate \
+          --input-dir fuzz_evidence_inputs \
+          --seed-dir fuzz/seed_corpus \
+          --source-revision "${{ github.sha }}" \
+          --output fuzz_evidence_summary/fuzz-evidence.json \
+          --summary-md "$GITHUB_STEP_SUMMARY"
+
+    - name: Upload aggregated fuzz evidence
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: fuzz-evidence
+        path: fuzz_evidence_summary/fuzz-evidence.json
+        retention-days: 30
+        if-no-files-found: ignore
 
   # Report once after all jobs, including matrices and summaries, finish.
   notify-scheduled-failure:

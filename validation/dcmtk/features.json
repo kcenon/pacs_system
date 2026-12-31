@@ -717,10 +717,8 @@
         "peer.tls"
       ],
       "gaps": [
-        "Endurance: the 24-hour run declared in validation/reliability/endurance.json failed its RSS limit, 426.39 MB of growth after the warm-up against 64 MB, because file_storage keeps an in-memory index entry of about 1 KB for every stored object. The other four limits held.",
-        "Power loss and block-device failure: no acknowledged object is flushed to the device (no fsync, SQLite synchronous=NORMAL), and nothing tests it; docs/DURABILITY.md states the limit.",
-        "Fuzz corpus replay runs in the hosted Fuzzing workflow (clang, libFuzzer and ASan over fuzz/seed_corpus), not in this gate: its runner image has GCC only, so it holds no fuzz case.",
-        "A failed write or an unavailable index is answered 0xC001 (Cannot Understand) rather than 0xA7xx (Out of Resources), because the archive cannot yet tell a resource failure from an object it cannot encode."
+        "Endurance: the prior 24-hour run (before #1326 bounded file_storage::index_ with a 4096-entry LRU cache and on-demand/SQLite path resolution) failed its RSS limit with 426.39 MB of growth against 64 MB; a fresh 86,400 s endurance run on the updated server remains to be executed.",
+        "Power loss and block-device failure: no acknowledged object is flushed to the device (no fsync, SQLite synchronous=NORMAL), and nothing tests it; docs/DURABILITY.md states the limit."
       ],
       "known_issues": []
     },
@@ -1675,6 +1673,17 @@
       "issue": 1328,
       "change": "Lanes separate what a run selects from overall completeness (step 3 of #1328 only). The full lane keeps the previous rule: every component and interop case in every profile, no validation error and no declared gap. The pr lane, run by pull requests and pushes, may leave out only components whose lane_exclusion names a provider, endurance or platform requirement, fails on any selected case that does not pass, and reports gaps and left-out components as not certified. ai.actual-provider moved from component.ai_contract to component.ai_provider, which only the full lane runs; no gap was removed or changed.",
       "previous_gaps": {}
+    },
+    {
+      "issue": 1326,
+      "change": "Bounded file_storage::index_ with a 4096-entry LRU cache plus SQLite/on-demand path resolution (removing unbounded RSS growth), added 0xA700 Out-of-Resources status distinction for storage write and index lock/resource failures, added in-gate deterministic fuzz/seed_corpus replay across all 6 fuzz target entrypoints inside component.network_tests, and wired fuzzing.yml to emit SHA-bound fuzz-evidence.json via validation/reliability/fuzz_evidence.py. The fresh 86,400 s endurance re-run on the updated server stays open under reliability.",
+      "previous_gaps": {
+        "reliability": [
+          "Endurance: the 24-hour run declared in validation/reliability/endurance.json failed its RSS limit, 426.39 MB of growth after the warm-up against 64 MB, because file_storage keeps an in-memory index entry of about 1 KB for every stored object. The other four limits held.",
+          "Fuzz corpus replay runs in the hosted Fuzzing workflow (clang, libFuzzer and ASan over fuzz/seed_corpus), not in this gate: its runner image has GCC only, so it holds no fuzz case.",
+          "A failed write or an unavailable index is answered 0xC001 (Cannot Understand) rather than 0xA7xx (Out of Resources), because the archive cannot yet tell a resource failure from an object it cannot encode."
+        ]
+      }
     }
   ]
 }
