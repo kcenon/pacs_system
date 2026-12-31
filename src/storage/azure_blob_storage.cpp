@@ -459,10 +459,12 @@ public:
       options.Retry.MaxRetries = static_cast<int32_t>(config.max_retries);
       options.Retry.RetryDelay =
           std::chrono::milliseconds(config.retry_delay_ms);
-      const auto scaled_delay_ms =
-          static_cast<std::uint64_t>(config.retry_delay_ms) * 4ULL;
-      const auto max_delay_ms = (std::max)(
-          scaled_delay_ms, static_cast<std::uint64_t>(config.request_timeout_ms));
+      const std::uint64_t scaled_delay_ms =
+          static_cast<std::uint64_t>(config.retry_delay_ms) *
+          std::uint64_t{4};
+      const std::uint64_t max_delay_ms = (std::max)<std::uint64_t>(
+          scaled_delay_ms,
+          static_cast<std::uint64_t>(config.request_timeout_ms));
       options.Retry.MaxRetryDelay = std::chrono::milliseconds(max_delay_ms);
 
       if (!config.connection_string.empty()) {

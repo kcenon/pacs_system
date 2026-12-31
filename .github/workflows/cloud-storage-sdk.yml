@@ -70,8 +70,8 @@ jobs:
         extra-cache-key: 'pacs-cloud-sdk'
         manifest-dir: 'pacs_system'
 
-    - name: Cache vcpkg installed (AWS + Azure SDKs)
-      uses: actions/cache@v6
+    - name: Restore vcpkg installed cache (AWS + Azure SDKs)
+      uses: actions/cache/restore@v6
       id: vcpkg-installed
       with:
         path: ${{ github.workspace }}/pacs_system/vcpkg_installed
@@ -89,6 +89,13 @@ jobs:
           --x-feature=storage \
           --x-feature=aws \
           --x-feature=azure
+
+    - name: Save vcpkg installed cache (AWS + Azure SDKs)
+      if: steps.vcpkg-installed.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ github.workspace }}/pacs_system/vcpkg_installed
+        key: ${{ steps.vcpkg-installed.outputs.cache-primary-key }}
 
     - name: Verify strict CMake SDK contract (no silent mock fallback)
       working-directory: pacs_system
