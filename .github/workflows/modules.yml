@@ -61,9 +61,9 @@ jobs:
             cxx: clang++-18
             scan_deps: clang-scan-deps-18
           - os: ubuntu-24.04
-            compiler: gcc-14
-            cc: gcc-14
-            cxx: g++-14
+            compiler: gcc-15
+            cc: gcc-15
+            cxx: g++-15
             scan_deps: ''
           - os: windows-2022
             compiler: msvc
@@ -93,8 +93,11 @@ jobs:
         if [ "${{ matrix.compiler }}" = "clang-18" ]; then
           # clang-tools-18 provides clang-scan-deps-18 for CMake module scanning
           sudo apt-get install -y clang-18 clang-tools-18 lld-18
-        elif [ "${{ matrix.compiler }}" = "gcc-14" ]; then
-          sudo apt-get install -y gcc-14 g++-14
+        elif [ "${{ matrix.compiler }}" = "gcc-15" ]; then
+          sudo apt-get install -y software-properties-common
+          sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
+          sudo apt-get update
+          sudo apt-get install -y gcc-15 g++-15
         fi
 
     - name: Setup MSVC (Windows)
@@ -222,6 +225,7 @@ jobs:
       working-directory: pacs_system
       shell: pwsh
       run: |
+        $env:PATH = "${{ github.workspace }}\pacs_system\vcpkg_installed\x64-windows\bin;$env:PATH"
         .\build\bin\module_example.exe
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         .\build\bin\module_example.exe tools\integration_tests\test_data\ct_minimal.dcm

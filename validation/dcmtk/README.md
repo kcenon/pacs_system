@@ -579,7 +579,7 @@ python3 validation/dcmtk/tests/ai_probe.py --output /tmp/ai --build-dir build \
 Supporting matrix jobs emit per-commit JSON evidence outside `dcmtk-validation.yml`:
 
 - `.github/workflows/source-install.yml`: runs `scripts/check-source-install.sh` and `tests/cmake_consumer` (Part 10 round-trip) across Linux x86_64 (`gcc`, `clang`, `minimal-optional`) and Linux arm64 (`gcc`).
-- `.github/workflows/modules.yml`: builds `pacs_system_modules`, `module_example`, and `module_tests` across `ubuntu-24.04` (`clang-18`, `gcc-14`), `ubuntu-24.04-arm` (`clang-18`), and `windows-2022` (`msvc`).
+- `.github/workflows/modules.yml`: builds `pacs_system_modules`, `module_example`, and `module_tests` across `ubuntu-24.04` (`clang-18`, `gcc-15`), `ubuntu-24.04-arm` (`clang-18`), and `windows-2022` (`msvc`).
 - `.github/workflows/ci.yml` (`option-matrix` and `native-cli-dcmtk`): runs `scripts/verify_build_options.py` (option profiles, CTest discovery diff, and negative CMake/CTest contracts) and `scripts/verify_native_cli_dcmtk.py` (native `echo_scu`, `store_scu`, `query_scu`, `retrieve_scu`, and `worklist_scu` against `dcmtk-docker` on Linux x86_64/arm64, loopback `pacs_server` on Windows, or `--mode external-dcmtk`, recording OS diagnostic tool availability as platform properties).
 
 ### Nested worklists and normalized request identity (#1316)

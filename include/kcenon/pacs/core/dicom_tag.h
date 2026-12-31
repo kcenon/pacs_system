@@ -225,7 +225,15 @@ public:
      * they are sorted first by group, then by element.
      */
     [[nodiscard]] constexpr auto operator<=>(const dicom_tag& other) const noexcept
-        -> std::strong_ordering = default;
+        -> std::strong_ordering {
+        if (combined_ < other.combined_) {
+            return std::strong_ordering::less;
+        }
+        if (combined_ > other.combined_) {
+            return std::strong_ordering::greater;
+        }
+        return std::strong_ordering::equal;
+    }
 
     /**
      * @brief Equality comparison
