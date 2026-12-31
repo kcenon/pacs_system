@@ -492,7 +492,9 @@ TEST_CASE("prefetch_manager persists rules on a fresh index database", "[prefetc
 #endif
         auto node_repo = std::make_shared<kcenon::pacs::storage::node_repository>(handle);
         auto job_repo = std::make_shared<kcenon::pacs::storage::job_repository>(handle);
-        auto node_mgr = std::make_shared<remote_node_manager>(node_repo);
+        node_manager_config node_cfg;
+        node_cfg.auto_start_health_check = false;
+        auto node_mgr = std::make_shared<remote_node_manager>(node_repo, node_cfg);
         auto job_mgr = std::make_shared<job_manager>(job_repo, node_mgr);
 
 #ifdef PACS_WITH_DATABASE_SYSTEM

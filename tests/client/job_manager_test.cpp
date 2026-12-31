@@ -386,6 +386,8 @@ TEST_CASE("job_manager C-GET retrieve requires an instance archiver", "[job_mana
     static std::atomic<uint64_t> counter{0};
     const auto temp_dir = std::filesystem::temp_directory_path() /
         ("pacs_job_mgr_cget_" + std::to_string(counter.fetch_add(1)));
+    std::error_code pre_ec;
+    std::filesystem::remove_all(temp_dir, pre_ec);
     std::filesystem::create_directories(temp_dir);
 
     {
@@ -402,7 +404,9 @@ TEST_CASE("job_manager C-GET retrieve requires an instance archiver", "[job_mana
         auto job_repo = std::make_shared<kcenon::pacs::storage::job_repository>(handle);
         auto logger = std::make_shared<MockLogger>();
 
-        auto node_mgr = std::make_shared<remote_node_manager>(node_repo, node_manager_config{}, logger);
+        node_manager_config node_cfg;
+        node_cfg.auto_start_health_check = false;
+        auto node_mgr = std::make_shared<remote_node_manager>(node_repo, node_cfg, logger);
         remote_node node;
         node.node_id = "cget-only-node";
         node.name = "C-GET Node";
@@ -437,6 +441,7 @@ TEST_CASE("job_manager C-GET retrieve requires an instance archiver", "[job_mana
         }
 
         REQUIRE(finished.has_value());
+        INFO("job error_message: " << finished->error_message);
         CHECK(finished->status == job_status::failed);
         CHECK(finished->error_message.find("No local archive configured for C-GET persistence") !=
               std::string::npos);

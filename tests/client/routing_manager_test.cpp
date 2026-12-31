@@ -333,7 +333,9 @@ TEST_CASE("routing_manager delayed routing scheduler", "[routing_manager][delay]
         auto job_repo = std::make_shared<kcenon::pacs::storage::job_repository>(handle);
         auto routing_repo = std::make_shared<kcenon::pacs::storage::routing_repository>(handle);
 
-        auto node_mgr = std::make_shared<remote_node_manager>(node_repo);
+        node_manager_config node_cfg;
+        node_cfg.auto_start_health_check = false;
+        auto node_mgr = std::make_shared<remote_node_manager>(node_repo, node_cfg);
         job_manager_config job_cfg;
         job_cfg.worker_count = 1;
         job_cfg.auto_retry_failed = false;
@@ -394,7 +396,9 @@ TEST_CASE("routing_manager delayed routing scheduler", "[routing_manager][delay]
         auto job_repo = std::make_shared<kcenon::pacs::storage::job_repository>(handle);
         auto routing_repo = std::make_shared<kcenon::pacs::storage::routing_repository>(handle);
 
-        auto node_mgr = std::make_shared<remote_node_manager>(node_repo);
+        node_manager_config node_cfg;
+        node_cfg.auto_start_health_check = false;
+        auto node_mgr = std::make_shared<remote_node_manager>(node_repo, node_cfg);
         job_manager_config job_cfg;
         job_cfg.worker_count = 1;
         job_cfg.auto_retry_failed = false;
@@ -451,7 +455,9 @@ TEST_CASE("routing_manager delayed routing scheduler", "[routing_manager][delay]
         auto job_repo = std::make_shared<kcenon::pacs::storage::job_repository>(handle);
         auto routing_repo = std::make_shared<kcenon::pacs::storage::routing_repository>(handle);
 
-        auto node_mgr = std::make_shared<remote_node_manager>(node_repo);
+        node_manager_config node_cfg;
+        node_cfg.auto_start_health_check = false;
+        auto node_mgr = std::make_shared<remote_node_manager>(node_repo, node_cfg);
         auto job_mgr = std::make_shared<job_manager>(job_repo, node_mgr);
         auto routing_mgr = std::make_shared<routing_manager>(routing_repo, job_mgr);
         routing_mgr->set_delay_unit(std::chrono::milliseconds{100});
