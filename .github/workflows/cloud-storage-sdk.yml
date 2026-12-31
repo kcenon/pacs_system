@@ -1,0 +1,182 @@
+# Cloud Storage SDK Validation (#1324 Phase 1)
+# Builds with real AWS SDK and Azure SDK (Mock OFF) and verifies against
+# containerized VersityGW (S3) and Azurite (Azure Blob) emulators.
+
+name: Cloud Storage SDK Validation
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'include/kcenon/pacs/storage/**'
+      - 'src/storage/**'
+      - 'tests/storage/**'
+      - 'cmake/**'
+      - 'CMakeLists.txt'
+      - 'vcpkg.json'
+      - 'vcpkg-configuration.json'
+      - 'validation/peers/storage/**'
+      - '.github/workflows/cloud-storage-sdk.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'include/kcenon/pacs/storage/**'
+      - 'src/storage/**'
+      - 'tests/storage/**'
+      - 'cmake/**'
+      - 'CMakeLists.txt'
+      - 'vcpkg.json'
+      - 'vcpkg-configuration.json'
+      - 'validation/peers/storage/**'
+      - '.github/workflows/cloud-storage-sdk.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  cloud-sdk-emulators:
+    name: Real AWS/Azure SDK + Emulators (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+    - name: Checkout pacs_system
+      uses: actions/checkout@v7
+      with:
+        path: pacs_system
+
+    - name: Checkout kcenon dependencies (pinned versions)
+      uses: ./pacs_system/.github/actions/checkout-kcenon-deps
+      with:
+        patch-werror: 'true'
+
+    - name: Install system build dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          cmake build-essential ninja-build pkg-config \
+          curl zip unzip tar autoconf automake libtool bison flex python3-jinja2 \
+          libsqlite3-dev libssl-dev libfmt-dev libjpeg-turbo8-dev libicu-dev
+
+    - name: Setup vcpkg
+      uses: kcenon/common_system/.github/actions/setup-vcpkg@main
+      with:
+        vcpkg-commit: '33f8517b96502c15c69b22512bbd7797195f24fc'
+        extra-cache-key: 'pacs-cloud-sdk'
+        manifest-dir: 'pacs_system'
+
+    - name: Cache vcpkg installed (AWS + Azure SDKs)
+      uses: actions/cache@v6
+      id: vcpkg-installed
+      with:
+        path: ${{ github.workspace }}/pacs_system/vcpkg_installed
+        key: ${{ runner.os }}-gcc-vcpkg-installed-x64-linux-storage-aws-azure-${{ hashFiles('pacs_system/vcpkg.json', 'pacs_system/vcpkg-configuration.json') }}
+        restore-keys: |
+          ${{ runner.os }}-gcc-vcpkg-installed-x64-linux-storage-aws-azure-
+
+    - name: Install AWS and Azure SDKs with vcpkg
+      if: steps.vcpkg-installed.outputs.cache-hit != 'true'
+      run: |
+        ${{ env.VCPKG_ROOT }}/vcpkg install \
+          --x-manifest-root=pacs_system \
+          --x-install-root=${{ github.workspace }}/pacs_system/vcpkg_installed \
+          --triplet x64-linux \
+          --x-feature=storage \
+          --x-feature=aws \
+          --x-feature=azure
+
+    - name: Verify strict CMake SDK contract (no silent mock fallback)
+      working-directory: pacs_system
+      run: |
+        set -euo pipefail
+        common_args=(
+          -G Ninja
+          -DPACS_BUILD_TESTS=ON
+          -DPACS_BUILD_EXAMPLES=OFF
+          -DPACS_BUILD_STORAGE=ON
+          -DCMAKE_TOOLCHAIN_FILE="${{ env.CMAKE_TOOLCHAIN_FILE }}"
+          -DVCPKG_INSTALLED_DIR="${{ github.workspace }}/pacs_system/vcpkg_installed"
+          -DVCPKG_TARGET_TRIPLET=x64-linux
+          -DVCPKG_MANIFEST_FEATURES="storage;aws;azure"
+          -DVCPKG_MANIFEST_INSTALL=OFF
+        )
+
+        expect_fail() {
+          local name="$1"
+          shift
+          local bdir="/tmp/neg-$name"
+          rm -rf "$bdir"
+          if cmake -S . -B "$bdir" "${common_args[@]}" "$@"; then
+            echo "ERROR: $name unexpectedly succeeded" >&2
+            return 1
+          fi
+          echo "PASS (expected failure): $name"
+          rm -rf "$bdir"
+        }
+
+        expect_fail missing-aws -DCMAKE_BUILD_TYPE=Release -DPACS_WITH_AWS_SDK=ON -DPACS_USE_MOCK_S3=OFF -DCMAKE_DISABLE_FIND_PACKAGE_AWSSDK=TRUE
+        expect_fail missing-az  -DCMAKE_BUILD_TYPE=Release -DPACS_WITH_AZURE_SDK=ON -DPACS_USE_MOCK_AZURE=OFF -DCMAKE_DISABLE_FIND_PACKAGE_azure-storage-blobs-cpp=TRUE
+        expect_fail rel-mock-s3 -DCMAKE_BUILD_TYPE=Release -DPACS_USE_MOCK_S3=ON
+        expect_fail rel-mock-az -DCMAKE_BUILD_TYPE=Release -DPACS_USE_MOCK_AZURE=ON
+
+    - name: Configure and build with real AWS and Azure SDKs (Mock OFF)
+      working-directory: pacs_system
+      run: |
+        cmake -S . -B build \
+          -G Ninja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF \
+          -DPACS_WARNINGS_AS_ERRORS=OFF \
+          -DPACS_BUILD_TESTS=ON \
+          -DPACS_BUILD_EXAMPLES=OFF \
+          -DPACS_BUILD_STORAGE=ON \
+          -DPACS_WITH_AWS_SDK=ON \
+          -DPACS_WITH_AZURE_SDK=ON \
+          -DPACS_USE_MOCK_S3=OFF \
+          -DPACS_USE_MOCK_AZURE=OFF \
+          -DCMAKE_TOOLCHAIN_FILE="${{ env.CMAKE_TOOLCHAIN_FILE }}" \
+          -DVCPKG_INSTALLED_DIR="${{ github.workspace }}/pacs_system/vcpkg_installed" \
+          -DVCPKG_TARGET_TRIPLET=x64-linux \
+          -DVCPKG_MANIFEST_FEATURES="storage;aws;azure" \
+          -DVCPKG_MANIFEST_INSTALL=OFF
+        cmake --build build --target storage_tests cloud_storage_sdk_tests --parallel
+        ctest --test-dir build -R storage --output-on-failure --no-tests=error
+
+    - name: Start pinned S3 and Azurite emulators
+      run: |
+        docker compose -f pacs_system/validation/peers/storage/compose.yaml up -d --wait
+
+    - name: Run cloud SDK emulator probe and independent verification
+      env:
+        PACS_SOURCE_REVISION: ${{ github.sha }}
+      run: |
+        python3 pacs_system/validation/peers/storage/cloud_probe.py \
+          --binary pacs_system/build/bin/cloud_storage_sdk_tests \
+          --evidence-out cloud-sdk-artifacts/cloud-sdk-evidence.json \
+          --junit-out cloud-sdk-artifacts/cloud-sdk-junit.xml
+
+    - name: Dump emulator logs on failure
+      if: failure()
+      run: |
+        docker compose -f pacs_system/validation/peers/storage/compose.yaml logs --no-color || true
+
+    - name: Tear down emulators
+      if: always()
+      run: |
+        docker compose -f pacs_system/validation/peers/storage/compose.yaml down -v || true
+
+    - name: Upload cloud SDK validation evidence
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: cloud-sdk-evidence
+        path: |
+          cloud-sdk-artifacts/cloud-sdk-evidence.json
+          cloud-sdk-artifacts/cloud-sdk-junit.xml
+        retention-days: 14
+        if-no-files-found: ignore

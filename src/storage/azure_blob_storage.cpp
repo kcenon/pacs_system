@@ -20,9 +20,13 @@
 #include <kcenon/pacs/encoding/vr_type.h>
 
 #include <algorithm>
+#include <cctype>
+#include <chrono>
+#include <exception>
 #include <iomanip>
 #include <set>
 #include <sstream>
+#include <string_view>
 
 #if defined(PACS_WITH_AZURE_SDK) && !defined(PACS_USE_MOCK_AZURE)
 #include <azure/storage/blobs.hpp>
@@ -63,14 +67,59 @@ auto compute_content_hash(const std::vector<std::uint8_t> &data)
 }
 
 /**
- * @brief Generate a unique block ID for block blob upload
+ * @brief Encode raw ASCII/binary bytes as RFC 4648 Base64 for Azure block IDs
+ * @param input Bytes to encode
+ * @return Base64-encoded string
+ */
+auto base64_encode(std::string_view input) -> std::string {
+  static constexpr char kAlphabet[] =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  std::string encoded;
+  encoded.reserve(((input.size() + 2) / 3) * 4);
+
+  std::size_t i = 0;
+  while (i + 3 <= input.size()) {
+    const auto b0 = static_cast<unsigned char>(input[i]);
+    const auto b1 = static_cast<unsigned char>(input[i + 1]);
+    const auto b2 = static_cast<unsigned char>(input[i + 2]);
+    const unsigned int triple = (static_cast<unsigned int>(b0) << 16) |
+                                (static_cast<unsigned int>(b1) << 8) |
+                                static_cast<unsigned int>(b2);
+    encoded.push_back(kAlphabet[(triple >> 18) & 0x3FU]);
+    encoded.push_back(kAlphabet[(triple >> 12) & 0x3FU]);
+    encoded.push_back(kAlphabet[(triple >> 6) & 0x3FU]);
+    encoded.push_back(kAlphabet[triple & 0x3FU]);
+    i += 3;
+  }
+
+  const std::size_t rem = input.size() - i;
+  if (rem == 1) {
+    const auto b0 = static_cast<unsigned char>(input[i]);
+    encoded.push_back(kAlphabet[(b0 >> 2) & 0x3FU]);
+    encoded.push_back(kAlphabet[(b0 & 0x03U) << 4]);
+    encoded.push_back('=');
+    encoded.push_back('=');
+  } else if (rem == 2) {
+    const auto b0 = static_cast<unsigned char>(input[i]);
+    const auto b1 = static_cast<unsigned char>(input[i + 1]);
+    encoded.push_back(kAlphabet[(b0 >> 2) & 0x3FU]);
+    encoded.push_back(kAlphabet[((b0 & 0x03U) << 4) | ((b1 >> 4) & 0x0FU)]);
+    encoded.push_back(kAlphabet[(b1 & 0x0FU) << 2]);
+    encoded.push_back('=');
+  }
+
+  return encoded;
+}
+
+/**
+ * @brief Generate a unique RFC 4648 Base64 block ID for block blob upload
  * @param block_index Block index
- * @return Block ID string
+ * @return Fixed-width valid Base64 block ID string
  */
 auto generate_block_id(std::size_t block_index) -> std::string {
   std::ostringstream oss;
   oss << "block_" << std::setfill('0') << std::setw(6) << block_index;
-  return oss.str();
+  return base64_encode(oss.str());
 }
 
 } // namespace
@@ -248,6 +297,14 @@ public:
           kConnectionError, "Azure client not connected",
           "azure_blob_storage");
     }
+    if (block_id.empty() || block_id.size() % 4 != 0 ||
+        !std::all_of(block_id.begin(), block_id.end(), [](unsigned char ch) {
+          return std::isalnum(ch) != 0 || ch == '+' || ch == '/' || ch == '=';
+        })) {
+      return make_error<std::monostate>(
+          kUploadError, "Invalid Base64 block ID: " + block_id,
+          "azure_blob_storage");
+    }
     staged_blocks_[blob_name][block_id] = data;
     return ok();
   }
@@ -330,6 +387,63 @@ private:
 
 #if defined(PACS_WITH_AZURE_SDK) && !defined(PACS_USE_MOCK_AZURE)
 
+namespace {
+
+/**
+ * @brief Rewrite or append BlobEndpoint= in an Azure connection string
+ * @param connection_string Base connection string containing AccountName/AccountKey
+ * @param endpoint_url Explicit blob endpoint URL (e.g., Azurite container endpoint)
+ * @return Merged connection string preserving SharedKey credentials
+ */
+auto apply_blob_endpoint(std::string_view connection_string,
+                         std::string_view endpoint_url) -> std::string {
+  auto equals_ci = [](std::string_view lhs, std::string_view rhs) -> bool {
+    if (lhs.size() != rhs.size()) {
+      return false;
+    }
+    for (std::size_t i = 0; i < lhs.size(); ++i) {
+      if (std::tolower(static_cast<unsigned char>(lhs[i])) !=
+          std::tolower(static_cast<unsigned char>(rhs[i]))) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  std::string merged;
+  std::size_t start = 0;
+  while (start < connection_string.size()) {
+    const std::size_t sep = connection_string.find(';', start);
+    const std::size_t end =
+        (sep == std::string_view::npos) ? connection_string.size() : sep;
+    const std::string_view token = connection_string.substr(start, end - start);
+    if (!token.empty()) {
+      const std::size_t eq = token.find('=');
+      const std::string_view key =
+          (eq == std::string_view::npos) ? token : token.substr(0, eq);
+      if (!equals_ci(key, "BlobEndpoint")) {
+        if (!merged.empty()) {
+          merged.push_back(';');
+        }
+        merged.append(token);
+      }
+    }
+    if (sep == std::string_view::npos) {
+      break;
+    }
+    start = sep + 1;
+  }
+
+  if (!merged.empty()) {
+    merged.push_back(';');
+  }
+  merged.append("BlobEndpoint=");
+  merged.append(endpoint_url);
+  return merged;
+}
+
+} // namespace
+
 /**
  * @brief Production Azure Blob client using Azure SDK for C++
  *
@@ -340,47 +454,87 @@ class azure_sdk_client
     : public azure_blob_storage::azure_client_interface {
 public:
   explicit azure_sdk_client(const azure_storage_config &config) {
-    if (config.endpoint_url.has_value()) {
-      // Azurite or custom endpoint
-      container_client_ =
-          std::make_unique<Azure::Storage::Blobs::BlobContainerClient>(
-              config.endpoint_url.value() + "/" + config.container_name);
-    } else {
-      container_client_ =
-          std::make_unique<Azure::Storage::Blobs::BlobContainerClient>(
-              Azure::Storage::Blobs::BlobContainerClient::
-                  CreateFromConnectionString(config.connection_string,
-                                             config.container_name));
+    try {
+      Azure::Storage::Blobs::BlobClientOptions options;
+      options.Retry.MaxRetries = static_cast<int32_t>(config.max_retries);
+      options.Retry.RetryDelay =
+          std::chrono::milliseconds(config.retry_delay_ms);
+      const auto scaled_delay_ms =
+          static_cast<std::uint64_t>(config.retry_delay_ms) * 4ULL;
+      const auto max_delay_ms = (std::max)(
+          scaled_delay_ms, static_cast<std::uint64_t>(config.request_timeout_ms));
+      options.Retry.MaxRetryDelay = std::chrono::milliseconds(max_delay_ms);
+
+      if (!config.connection_string.empty()) {
+        const std::string effective_conn =
+            (config.endpoint_url.has_value() && !config.endpoint_url->empty())
+                ? apply_blob_endpoint(config.connection_string,
+                                      config.endpoint_url.value())
+                : config.connection_string;
+        container_client_ =
+            std::make_unique<Azure::Storage::Blobs::BlobContainerClient>(
+                Azure::Storage::Blobs::BlobContainerClient::
+                    CreateFromConnectionString(effective_conn,
+                                               config.container_name, options));
+      } else if (config.endpoint_url.has_value() &&
+                 !config.endpoint_url->empty()) {
+        std::string base = config.endpoint_url.value();
+        while (!base.empty() && base.back() == '/') {
+          base.pop_back();
+        }
+        container_client_ =
+            std::make_unique<Azure::Storage::Blobs::BlobContainerClient>(
+                base + "/" + config.container_name, options);
+      } else {
+        init_error_ = "Azure connection string or endpoint URL is required";
+      }
+    } catch (const std::exception &e) {
+      init_error_ = e.what();
+      container_client_.reset();
     }
   }
 
   [[nodiscard]] auto put_blob(const std::string &blob_name,
                               const std::vector<std::uint8_t> &data)
       -> VoidResult override {
+    if (!container_client_) {
+      return make_error<std::monostate>(
+          kConnectionError,
+          init_error_.empty() ? "Azure client not initialized" : init_error_,
+          "azure_blob_storage");
+    }
     try {
       auto blob_client = container_client_->GetBlockBlobClient(blob_name);
       Azure::Core::IO::MemoryBodyStream stream(data);
-      blob_client.Upload(stream);
+      Azure::Storage::Blobs::UploadBlockBlobOptions upload_options;
+      upload_options.HttpHeaders.ContentType = "application/dicom";
+      blob_client.Upload(stream, upload_options);
       return ok();
     } catch (const Azure::Storage::StorageException &e) {
       return make_error<std::monostate>(
           kUploadError,
           "Azure PutBlob failed: " + std::string(e.what()),
           "azure_blob_storage");
+    } catch (const std::exception &e) {
+      return make_error<std::monostate>(
+          kConnectionError,
+          "Azure PutBlob transport error: " + std::string(e.what()),
+          "azure_blob_storage");
     }
   }
 
   [[nodiscard]] auto get_blob(const std::string &blob_name)
       -> Result<std::vector<std::uint8_t>> override {
+    if (!container_client_) {
+      return make_error<std::vector<std::uint8_t>>(
+          kConnectionError,
+          init_error_.empty() ? "Azure client not initialized" : init_error_,
+          "azure_blob_storage");
+    }
     try {
       auto blob_client = container_client_->GetBlobClient(blob_name);
       auto response = blob_client.Download();
-      auto &body = response.Value.BodyStream;
-
-      std::vector<std::uint8_t> result(
-          static_cast<std::size_t>(body->Length()));
-      body->ReadToCount(result.data(), result.size());
-      return result;
+      return response.Value.BodyStream->ReadToEnd();
     } catch (const Azure::Storage::StorageException &e) {
       if (e.StatusCode == Azure::Core::Http::HttpStatusCode::NotFound) {
         return make_error<std::vector<std::uint8_t>>(
@@ -391,11 +545,22 @@ public:
           kDownloadError,
           "Azure GetBlob failed: " + std::string(e.what()),
           "azure_blob_storage");
+    } catch (const std::exception &e) {
+      return make_error<std::vector<std::uint8_t>>(
+          kConnectionError,
+          "Azure GetBlob transport error: " + std::string(e.what()),
+          "azure_blob_storage");
     }
   }
 
   [[nodiscard]] auto delete_blob(const std::string &blob_name)
       -> VoidResult override {
+    if (!container_client_) {
+      return make_error<std::monostate>(
+          kConnectionError,
+          init_error_.empty() ? "Azure client not initialized" : init_error_,
+          "azure_blob_storage");
+    }
     try {
       auto blob_client = container_client_->GetBlobClient(blob_name);
       blob_client.Delete();
@@ -405,44 +570,61 @@ public:
           kUploadError,
           "Azure DeleteBlob failed: " + std::string(e.what()),
           "azure_blob_storage");
+    } catch (const std::exception &e) {
+      return make_error<std::monostate>(
+          kConnectionError,
+          "Azure DeleteBlob transport error: " + std::string(e.what()),
+          "azure_blob_storage");
     }
   }
 
   [[nodiscard]] auto head_blob(const std::string &blob_name) const
       -> bool override {
+    if (!container_client_) {
+      return false;
+    }
     try {
       auto blob_client = container_client_->GetBlobClient(blob_name);
       blob_client.GetProperties();
       return true;
-    } catch (const Azure::Storage::StorageException &) {
+    } catch (const std::exception &) {
       return false;
     }
   }
 
   [[nodiscard]] auto get_blob_size(const std::string &blob_name) const
       -> std::size_t override {
+    if (!container_client_) {
+      return 0;
+    }
     try {
       auto blob_client = container_client_->GetBlobClient(blob_name);
       auto props = blob_client.GetProperties();
       return static_cast<std::size_t>(props.Value.BlobSize);
-    } catch (const Azure::Storage::StorageException &) {
+    } catch (const std::exception &) {
       return 0;
     }
   }
 
   [[nodiscard]] auto get_blob_etag(const std::string &blob_name) const
       -> std::string override {
+    if (!container_client_) {
+      return {};
+    }
     try {
       auto blob_client = container_client_->GetBlobClient(blob_name);
       auto props = blob_client.GetProperties();
       return props.Value.ETag.ToString();
-    } catch (const Azure::Storage::StorageException &) {
+    } catch (const std::exception &) {
       return {};
     }
   }
 
   [[nodiscard]] auto get_blob_md5(const std::string &blob_name) const
       -> std::string override {
+    if (!container_client_) {
+      return {};
+    }
     try {
       auto blob_client = container_client_->GetBlobClient(blob_name);
       auto props = blob_client.GetProperties();
@@ -456,7 +638,7 @@ public:
             << static_cast<int>(byte);
       }
       return oss.str();
-    } catch (const Azure::Storage::StorageException &) {
+    } catch (const std::exception &) {
       return {};
     }
   }
@@ -464,6 +646,9 @@ public:
   [[nodiscard]] auto list_blobs() const
       -> std::vector<std::string> override {
     std::vector<std::string> names;
+    if (!container_client_) {
+      return names;
+    }
     try {
       for (auto page = container_client_->ListBlobs(); page.HasPage();
            page.MoveToNextPage()) {
@@ -471,7 +656,7 @@ public:
           names.push_back(blob.Name);
         }
       }
-    } catch (const Azure::Storage::StorageException &) {
+    } catch (const std::exception &) {
       // Return whatever was collected
     }
     return names;
@@ -485,6 +670,12 @@ public:
                                  const std::string &block_id,
                                  const std::vector<std::uint8_t> &data)
       -> VoidResult override {
+    if (!container_client_) {
+      return make_error<std::monostate>(
+          kConnectionError,
+          init_error_.empty() ? "Azure client not initialized" : init_error_,
+          "azure_blob_storage");
+    }
     try {
       auto blob_client = container_client_->GetBlockBlobClient(blob_name);
       Azure::Core::IO::MemoryBodyStream stream(data);
@@ -495,20 +686,38 @@ public:
           kUploadError,
           "Azure StageBlock failed: " + std::string(e.what()),
           "azure_blob_storage");
+    } catch (const std::exception &e) {
+      return make_error<std::monostate>(
+          kConnectionError,
+          "Azure StageBlock transport error: " + std::string(e.what()),
+          "azure_blob_storage");
     }
   }
 
   [[nodiscard]] auto commit_blocks(const std::string &blob_name,
                                    const std::vector<std::string> &block_ids)
       -> VoidResult override {
+    if (!container_client_) {
+      return make_error<std::monostate>(
+          kConnectionError,
+          init_error_.empty() ? "Azure client not initialized" : init_error_,
+          "azure_blob_storage");
+    }
     try {
       auto blob_client = container_client_->GetBlockBlobClient(blob_name);
-      blob_client.CommitBlockList(block_ids);
+      Azure::Storage::Blobs::CommitBlockListOptions commit_options;
+      commit_options.HttpHeaders.ContentType = "application/dicom";
+      blob_client.CommitBlockList(block_ids, commit_options);
       return ok();
     } catch (const Azure::Storage::StorageException &e) {
       return make_error<std::monostate>(
           kUploadError,
           "Azure CommitBlockList failed: " + std::string(e.what()),
+          "azure_blob_storage");
+    } catch (const std::exception &e) {
+      return make_error<std::monostate>(
+          kConnectionError,
+          "Azure CommitBlockList transport error: " + std::string(e.what()),
           "azure_blob_storage");
     }
   }
@@ -516,6 +725,12 @@ public:
   [[nodiscard]] auto set_tier(const std::string &blob_name,
                               const std::string &tier)
       -> VoidResult override {
+    if (!container_client_) {
+      return make_error<std::monostate>(
+          kConnectionError,
+          init_error_.empty() ? "Azure client not initialized" : init_error_,
+          "azure_blob_storage");
+    }
     try {
       auto blob_client = container_client_->GetBlobClient(blob_name);
       Azure::Storage::Blobs::Models::AccessTier access_tier;
@@ -535,12 +750,18 @@ public:
           kTierChangeError,
           "Azure SetAccessTier failed: " + std::string(e.what()),
           "azure_blob_storage");
+    } catch (const std::exception &e) {
+      return make_error<std::monostate>(
+          kConnectionError,
+          "Azure SetAccessTier transport error: " + std::string(e.what()),
+          "azure_blob_storage");
     }
   }
 
 private:
   std::unique_ptr<Azure::Storage::Blobs::BlobContainerClient>
       container_client_;
+  std::string init_error_;
 };
 
 #endif // PACS_WITH_AZURE_SDK && !PACS_USE_MOCK_AZURE
@@ -688,9 +909,10 @@ auto azure_blob_storage::retrieve_file_with_progress(
   // Download from Azure
   auto download_result = client_->get_blob(blob_name);
   if (download_result.is_err()) {
-    return make_error<core::dicom_file>(kDownloadError,
-                                           "Failed to download from Azure",
-                                           "azure_blob_storage");
+    return make_error<core::dicom_file>(
+        kDownloadError,
+        "Failed to download from Azure: " + download_result.error().message,
+        "azure_blob_storage");
   }
 
   const auto &data = download_result.value();
@@ -912,7 +1134,8 @@ auto azure_blob_storage::set_access_tier(std::string_view sop_instance_uid,
   if (result.is_err()) {
     return make_error<std::monostate>(
         kTierChangeError,
-        "Failed to change access tier: " + std::string{sop_instance_uid},
+        "Failed to change access tier: " + std::string{sop_instance_uid} +
+            " (" + result.error().message + ")",
         "azure_blob_storage");
   }
 
@@ -972,9 +1195,11 @@ auto azure_blob_storage::upload_block_blob(
 
     auto stage_result = client_->stage_block(blob_name, block_id, block_data);
     if (stage_result.is_err()) {
-      return make_error<std::monostate>(kUploadError,
-                                        "Failed to stage block: " + block_id,
-                                        "azure_blob_storage");
+      return make_error<std::monostate>(
+          kUploadError,
+          "Failed to stage block " + block_id + ": " +
+              stage_result.error().message,
+          "azure_blob_storage");
     }
 
     bytes_uploaded += block_size;
@@ -990,8 +1215,10 @@ auto azure_blob_storage::upload_block_blob(
   // Commit blocks
   auto commit_result = client_->commit_blocks(blob_name, block_ids);
   if (commit_result.is_err()) {
-    return make_error<std::monostate>(kUploadError, "Failed to commit blocks",
-                                      "azure_blob_storage");
+    return make_error<std::monostate>(
+        kUploadError,
+        "Failed to commit blocks: " + commit_result.error().message,
+        "azure_blob_storage");
   }
 
   return ok();

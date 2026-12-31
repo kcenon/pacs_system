@@ -618,7 +618,7 @@
       ],
       "interop": [],
       "gaps": [
-        "S3/Azure SDK builds against emulators and real provider semantics; existing tests use mocks."
+        "Real AWS S3 and Azure Blob provider accounts (IAM/STS, KMS/SSE-C, lifecycle/Glacier, Azure AAD/SAS, Archive rehydration, immutability/soft-delete); Phase 1 real-SDK builds and emulator validation run in cloud-storage-sdk.yml against pinned VersityGW and Azurite peers."
       ],
       "known_issues": []
     },
@@ -1219,7 +1219,8 @@
       "syntaxes": [],
       "build_os": "supported configurations from case discovery",
       "prerequisites": [
-        "feature-specific peer/build prerequisites"
+        "Phase 1 real AWS/Azure SDK + emulator suite runs in cloud-storage-sdk.yml",
+        "Phase 2 real AWS/Azure cloud provider accounts (external blocker)"
       ],
       "assignment_status": "unverified"
     },
@@ -1239,7 +1240,8 @@
       "syntaxes": [],
       "build_os": "supported configurations from case discovery",
       "prerequisites": [
-        "feature-specific peer/build prerequisites"
+        "Phase 1 real AWS/Azure SDK + emulator negative checks run in cloud-storage-sdk.yml",
+        "Phase 2 real AWS/Azure cloud provider accounts (external blocker)"
       ],
       "assignment_status": "unverified"
     },
@@ -1702,6 +1704,15 @@
       "previous_gaps": {
         "ihe": [
           "External XDS registry/repository/ATNA receiver; current registry tests use an in-process mock."
+        ]
+      }
+    },
+    {
+      "issue": 1324,
+      "change": "Completed Phase 1 cloud storage validation: replaced silent CMake SDK fallback warnings with strict REQUIRED resolution, added PACS_USE_MOCK_AZURE and Release mock bans, fixed HTTP scheme/checksum/error propagation in aws_s3_client and Base64 block IDs/SharedKey connection_string/transport handling in azure_sdk_client, added real-SDK suite cloud_storage_sdk_tests with containerized VersityGW and Azurite peers in validation/peers/storage/, and added .github/workflows/cloud-storage-sdk.yml emitting SHA-bound cloud-sdk-evidence.json. Phase 2 real AWS/Azure account semantics remain an open external blocker.",
+      "previous_gaps": {
+        "cloud": [
+          "S3/Azure SDK builds against emulators and real provider semantics; existing tests use mocks."
         ]
       }
     }

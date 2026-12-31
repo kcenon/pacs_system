@@ -61,20 +61,20 @@ auto create_test_config() -> cloud_storage_config {
 // Construction Tests
 // ============================================================================
 
-TEST_CASE("s3_storage: construction with config", "[storage][s3_storage]") {
+TEST_CASE("s3_storage: construction with config", "[storage][s3_storage][mock]") {
   auto config = create_test_config();
 
   REQUIRE_NOTHROW(s3_storage{config});
 }
 
-TEST_CASE("s3_storage: bucket_name accessor", "[storage][s3_storage]") {
+TEST_CASE("s3_storage: bucket_name accessor", "[storage][s3_storage][mock]") {
   auto config = create_test_config();
   s3_storage storage{config};
 
   CHECK(storage.bucket_name() == "test-dicom-bucket");
 }
 
-TEST_CASE("s3_storage: is_connected returns true", "[storage][s3_storage]") {
+TEST_CASE("s3_storage: is_connected returns true", "[storage][s3_storage][mock]") {
   auto config = create_test_config();
   s3_storage storage{config};
 
@@ -85,7 +85,7 @@ TEST_CASE("s3_storage: is_connected returns true", "[storage][s3_storage]") {
 // Store and Retrieve Tests
 // ============================================================================
 
-TEST_CASE("s3_storage: store and retrieve", "[storage][s3_storage]") {
+TEST_CASE("s3_storage: store and retrieve", "[storage][s3_storage][mock]") {
   auto config = create_test_config();
   s3_storage storage{config};
 
@@ -112,7 +112,7 @@ TEST_CASE("s3_storage: store and retrieve", "[storage][s3_storage]") {
   }
 }
 
-TEST_CASE("s3_storage: store requires UIDs", "[storage][s3_storage]") {
+TEST_CASE("s3_storage: store requires UIDs", "[storage][s3_storage][mock]") {
   auto config = create_test_config();
   s3_storage storage{config};
 
@@ -154,7 +154,7 @@ TEST_CASE("s3_storage: store requires UIDs", "[storage][s3_storage]") {
 // Exists Tests
 // ============================================================================
 
-TEST_CASE("s3_storage: exists check", "[storage][s3_storage]") {
+TEST_CASE("s3_storage: exists check", "[storage][s3_storage][mock]") {
   auto config = create_test_config();
   s3_storage storage{config};
 
@@ -172,7 +172,7 @@ TEST_CASE("s3_storage: exists check", "[storage][s3_storage]") {
 // Remove Tests
 // ============================================================================
 
-TEST_CASE("s3_storage: remove", "[storage][s3_storage]") {
+TEST_CASE("s3_storage: remove", "[storage][s3_storage][mock]") {
   auto config = create_test_config();
   s3_storage storage{config};
 
@@ -193,7 +193,7 @@ TEST_CASE("s3_storage: remove", "[storage][s3_storage]") {
 // Find Tests
 // ============================================================================
 
-TEST_CASE("s3_storage: find", "[storage][s3_storage]") {
+TEST_CASE("s3_storage: find", "[storage][s3_storage][mock]") {
   auto config = create_test_config();
   s3_storage storage{config};
 
@@ -241,7 +241,7 @@ TEST_CASE("s3_storage: find", "[storage][s3_storage]") {
 // Statistics Tests
 // ============================================================================
 
-TEST_CASE("s3_storage: get_statistics", "[storage][s3_storage]") {
+TEST_CASE("s3_storage: get_statistics", "[storage][s3_storage][mock]") {
   auto config = create_test_config();
   s3_storage storage{config};
 
@@ -270,7 +270,7 @@ TEST_CASE("s3_storage: get_statistics", "[storage][s3_storage]") {
 // Integrity Verification Tests
 // ============================================================================
 
-TEST_CASE("s3_storage: verify_integrity", "[storage][s3_storage]") {
+TEST_CASE("s3_storage: verify_integrity", "[storage][s3_storage][mock]") {
   auto config = create_test_config();
   s3_storage storage{config};
 
@@ -285,7 +285,7 @@ TEST_CASE("s3_storage: verify_integrity", "[storage][s3_storage]") {
 // Object Key Tests
 // ============================================================================
 
-TEST_CASE("s3_storage: get_object_key", "[storage][s3_storage]") {
+TEST_CASE("s3_storage: get_object_key", "[storage][s3_storage][mock]") {
   auto config = create_test_config();
   s3_storage storage{config};
 
@@ -309,7 +309,7 @@ TEST_CASE("s3_storage: get_object_key", "[storage][s3_storage]") {
 // Rebuild Index Tests
 // ============================================================================
 
-TEST_CASE("s3_storage: rebuild_index", "[storage][s3_storage]") {
+TEST_CASE("s3_storage: rebuild_index", "[storage][s3_storage][mock]") {
   auto config = create_test_config();
 
   // First, store some data
@@ -334,7 +334,7 @@ TEST_CASE("s3_storage: rebuild_index", "[storage][s3_storage]") {
 // Batch Operation Tests (inherited from storage_interface)
 // ============================================================================
 
-TEST_CASE("s3_storage: store_batch", "[storage][s3_storage][batch]") {
+TEST_CASE("s3_storage: store_batch", "[storage][s3_storage][batch][mock]") {
   auto config = create_test_config();
   s3_storage storage{config};
 
@@ -354,7 +354,7 @@ TEST_CASE("s3_storage: store_batch", "[storage][s3_storage][batch]") {
   CHECK(storage.exists("1.2.3.3.1.1"));
 }
 
-TEST_CASE("s3_storage: retrieve_batch", "[storage][s3_storage][batch]") {
+TEST_CASE("s3_storage: retrieve_batch", "[storage][s3_storage][batch][mock]") {
   auto config = create_test_config();
   s3_storage storage{config};
 
@@ -387,7 +387,7 @@ TEST_CASE("s3_storage: retrieve_batch", "[storage][s3_storage][batch]") {
 // ============================================================================
 
 TEST_CASE("s3_storage: store_with_progress",
-          "[storage][s3_storage][progress]") {
+          "[storage][s3_storage][progress][mock]") {
   auto config = create_test_config();
   s3_storage storage{config};
 
@@ -412,7 +412,7 @@ TEST_CASE("s3_storage: store_with_progress",
 }
 
 TEST_CASE("s3_storage: retrieve_with_progress",
-          "[storage][s3_storage][progress]") {
+          "[storage][s3_storage][progress][mock]") {
   auto config = create_test_config();
   s3_storage storage{config};
 
@@ -440,7 +440,7 @@ TEST_CASE("s3_storage: retrieve_with_progress",
 // Cloud Storage Config Tests
 // ============================================================================
 
-TEST_CASE("cloud_storage_config: default values", "[storage][s3_storage]") {
+TEST_CASE("cloud_storage_config: default values", "[storage][s3_storage][mock]") {
   cloud_storage_config config;
 
   CHECK(config.bucket_name.empty());
@@ -458,7 +458,7 @@ TEST_CASE("cloud_storage_config: default values", "[storage][s3_storage]") {
 }
 
 TEST_CASE("s3_storage: transfer syntax and encapsulation survive persistence",
-          "[storage][s3_storage][encapsulated]") {
+          "[storage][s3_storage][encapsulated][mock]") {
     s3_storage storage{create_test_config()};
     storage_syntax_test::check_representation(storage,
         create_test_dataset("1.2.3.1292", "1.2.3.1292.1", "1.2.3.1292.1.1"));

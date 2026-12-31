@@ -309,12 +309,10 @@ if(PACS_BUILD_TESTS)
 
     # Storage tests
     if(TARGET pacs_storage)
-        add_executable(storage_tests
+        set(PACS_STORAGE_TEST_SOURCES
             tests/storage/storage_interface_test.cpp
             tests/storage/file_storage_test.cpp
             tests/storage/instance_archive_test.cpp
-            tests/storage/s3_storage_test.cpp
-            tests/storage/azure_blob_storage_test.cpp
             tests/storage/hsm_storage_test.cpp
             tests/storage/migration_runner_test.cpp
             tests/storage/index_database_test.cpp
@@ -339,6 +337,17 @@ if(PACS_BUILD_TESTS)
             tests/integration/annotation_api_test.cpp
             tests/integration/measurement_api_test.cpp
         )
+        if(NOT PACS_WITH_AWS_SDK OR PACS_USE_MOCK_S3)
+            list(APPEND PACS_STORAGE_TEST_SOURCES
+                tests/storage/s3_storage_test.cpp
+            )
+        endif()
+        if(NOT PACS_WITH_AZURE_SDK OR PACS_USE_MOCK_AZURE)
+            list(APPEND PACS_STORAGE_TEST_SOURCES
+                tests/storage/azure_blob_storage_test.cpp
+            )
+        endif()
+        add_executable(storage_tests ${PACS_STORAGE_TEST_SOURCES})
         target_link_libraries(storage_tests
             PRIVATE
                 pacs_storage
@@ -346,10 +355,25 @@ if(PACS_BUILD_TESTS)
                 Catch2::Catch2WithMain
                 $<$<TARGET_EXISTS:database>:database>
         )
-        # Use mock S3/Azure clients in tests regardless of SDK availability (Issue #724)
-        target_compile_definitions(storage_tests PRIVATE PACS_USE_MOCK_S3 PACS_USE_MOCK_AZURE)
         # Link integrated_database and monitoring_system for database adapter tests (Issue #642)
         pacs_link_database_deps(storage_tests)
+
+        # Real AWS/Azure SDK cloud storage integration tests (#1324 Phase 1).
+        # Deliberately NOT registered with CTest: requires live S3/Azurite
+        # emulator endpoints (driven by validation/peers/storage/cloud_probe.py).
+        if((PACS_WITH_AWS_SDK AND NOT PACS_USE_MOCK_S3) OR
+           (PACS_WITH_AZURE_SDK AND NOT PACS_USE_MOCK_AZURE))
+            add_executable(cloud_storage_sdk_tests
+                tests/storage/cloud_storage_sdk_test.cpp
+            )
+            target_link_libraries(cloud_storage_sdk_tests
+                PRIVATE
+                    pacs_storage
+                    Catch2::Catch2WithMain
+            )
+            message(STATUS
+                "  [OK] cloud_storage_sdk_tests: ON (real AWS/Azure SDK emulator suite)")
+        endif()
     endif()
 
     # AI tests (Issue #204 - AI result handler for SR/SEG/PR objects,

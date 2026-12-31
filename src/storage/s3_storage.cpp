@@ -25,7 +25,9 @@
 
 #if defined(PACS_WITH_AWS_SDK) && !defined(PACS_USE_MOCK_S3)
 #include <aws/core/Aws.h>
+#include <aws/core/VersionConfig.h>
 #include <aws/core/auth/AWSCredentials.h>
+#include <aws/core/http/HttpResponse.h>
 #include <aws/s3/S3Client.h>
 #include <aws/s3/model/DeleteObjectRequest.h>
 #include <aws/s3/model/GetObjectRequest.h>
@@ -240,26 +242,43 @@ private:
 class aws_s3_client : public s3_storage::s3_client_interface {
 public:
   explicit aws_s3_client(const cloud_storage_config &config)
-      : bucket_(config.bucket_name) {
+      : bucket_(config.bucket_name),
+        enable_encryption_(config.enable_encryption) {
     aws_sdk_guard::ensure_initialized();
 
-    Aws::Client::ClientConfiguration client_config;
-    client_config.region = config.region;
-    client_config.connectTimeoutMs = config.connect_timeout_ms;
-    client_config.requestTimeoutMs = config.request_timeout_ms;
-    client_config.maxConnections = static_cast<unsigned>(config.max_connections);
+    Aws::Client::ClientConfigurationInitValues init_values;
+    init_values.shouldDisableIMDS = true;
+    Aws::S3::S3ClientConfiguration s3_config(init_values);
+    s3_config.region = config.region;
+    s3_config.connectTimeoutMs = config.connect_timeout_ms;
+    s3_config.requestTimeoutMs = config.request_timeout_ms;
+    s3_config.maxConnections = static_cast<unsigned>(config.max_connections);
 
-    if (config.endpoint_url.has_value()) {
-      client_config.endpointOverride = config.endpoint_url.value();
-      // For S3-compatible services (MinIO), use path-style addressing
+    if (config.endpoint_url.has_value() && !config.endpoint_url->empty()) {
+      const auto &endpoint = config.endpoint_url.value();
+      s3_config.endpointOverride = endpoint;
+      // Custom S3-compatible endpoints (e.g., VersityGW, MinIO) use path-style.
       use_path_style_ = true;
+      s3_config.useVirtualAddressing = false;
+      if (endpoint.rfind("http://", 0) == 0) {
+        s3_config.scheme = Aws::Http::Scheme::HTTP;
+        s3_config.verifySSL = false;
+      }
+#if defined(AWS_SDK_VERSION_MAJOR) &&                                          \
+    (AWS_SDK_VERSION_MAJOR > 1 ||                                              \
+     (AWS_SDK_VERSION_MAJOR == 1 &&                                            \
+      (AWS_SDK_VERSION_MINOR > 11 ||                                           \
+       (AWS_SDK_VERSION_MINOR == 11 && AWS_SDK_VERSION_PATCH >= 490))))
+      s3_config.checksumConfig.requestChecksumCalculation =
+          Aws::Client::RequestChecksumCalculation::WHEN_REQUIRED;
+      s3_config.checksumConfig.responseChecksumValidation =
+          Aws::Client::ResponseChecksumValidation::WHEN_REQUIRED;
+#endif
     }
 
     Aws::Auth::AWSCredentials credentials(config.access_key_id,
                                           config.secret_access_key);
 
-    Aws::S3::S3ClientConfiguration s3_config(client_config);
-    s3_config.useVirtualAddressing = !use_path_style_;
     client_ = std::make_unique<Aws::S3::S3Client>(credentials, nullptr,
                                                    s3_config);
   }
@@ -271,6 +290,11 @@ public:
     request.SetBucket(bucket_);
     request.SetKey(key);
     request.SetContentType("application/dicom");
+    request.SetContentLength(static_cast<long long>(data.size()));
+    if (enable_encryption_) {
+      request.SetServerSideEncryption(
+          Aws::S3::Model::ServerSideEncryption::AES256);
+    }
 
     auto stream = Aws::MakeShared<Aws::StringStream>("PutObjectStream");
     stream->write(reinterpret_cast<const char *>(data.data()),
@@ -298,8 +322,8 @@ public:
     auto outcome = client_->GetObject(request);
     if (!outcome.IsSuccess()) {
       const auto &error = outcome.GetError();
-      if (error.GetErrorType() ==
-          Aws::S3::S3Errors::NO_SUCH_KEY) {
+      if (error.GetErrorType() == Aws::S3::S3Errors::NO_SUCH_KEY ||
+          error.GetResponseCode() == Aws::Http::HttpResponseCode::NOT_FOUND) {
         return make_error<std::vector<std::uint8_t>>(
             kObjectNotFound, "Object not found: " + key, "s3_storage");
       }
@@ -400,6 +424,10 @@ public:
     create_request.SetBucket(bucket_);
     create_request.SetKey(key);
     create_request.SetContentType("application/dicom");
+    if (enable_encryption_) {
+      create_request.SetServerSideEncryption(
+          Aws::S3::Model::ServerSideEncryption::AES256);
+    }
 
     auto create_outcome = client_->CreateMultipartUpload(create_request);
     if (!create_outcome.IsSuccess()) {
@@ -494,6 +522,7 @@ private:
   std::string bucket_;
   std::unique_ptr<Aws::S3::S3Client> client_;
   bool use_path_style_{false};
+  bool enable_encryption_{false};
 };
 
 #endif // PACS_WITH_AWS_SDK && !PACS_USE_MOCK_S3
@@ -638,7 +667,9 @@ auto s3_storage::retrieve_file_with_progress(std::string_view sop_instance_uid,
   auto download_result = client_->get_object(object_key);
   if (download_result.is_err()) {
     return make_error<core::dicom_file>(
-        kDownloadError, "Failed to download from S3", "s3_storage");
+        kDownloadError,
+        "Failed to download from S3: " + download_result.error().message,
+        "s3_storage");
   }
 
   const auto &data = download_result.value();
