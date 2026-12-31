@@ -706,6 +706,7 @@ void pacs_server_app::setup_jobs() {
 #else
     auto sync_repo = std::make_shared<storage::sync_repository>(handle);
     auto prefetch_repo = std::make_shared<storage::prefetch_repository>(handle);
+    (void)prefetch_repo->initialize_tables();
     sync_manager_ = std::make_shared<client::sync_manager>(
         sync_repo, node_manager_, job_manager_, std::make_shared<services::query_scu>());
     prefetch_manager_ = std::make_shared<client::prefetch_manager>(

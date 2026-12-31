@@ -283,7 +283,7 @@ std::vector<client::routing_action> parse_actions(const std::string& body) {
         action.destination_node_id = string_member(item, "destination_node_id");
         action.priority = priority_from_string(string_member(item, "priority"));
         if (auto delay = int_member(item, "delay_minutes")) {
-            action.delay = std::chrono::minutes(std::max<int64_t>(0, *delay));
+            action.delay = std::chrono::minutes((std::max)(int64_t{0}, *delay));
         }
         action.delete_after_send = bool_member(item, "delete_after_send", false);
         action.notify_on_failure = bool_member(item, "notify_on_failure", true);

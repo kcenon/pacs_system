@@ -1213,7 +1213,7 @@ public:
             std::unique_lock<std::mutex> wait_lock(status_mutex_);
             status_cv_.wait_until(
                 wait_lock,
-                std::min(deadline, std::chrono::steady_clock::now() + config_.polling_interval),
+                (std::min)(deadline, std::chrono::steady_clock::now() + config_.polling_interval),
                 [&]() {
                     if (!initialized_.load()) {
                         return true;

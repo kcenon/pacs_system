@@ -277,7 +277,12 @@ class AiContract(Validation):
             self.command(['storescu', '-aet', 'AI_SCU', '-aec', 'PACS_AI_HOST', '127.0.0.1', pacs_dimse, self.source],
                          timeout=60)
             st, ai_stat = self.hosted_api(pacs_http, api_token, 'GET', '/ai/status')
-            require(st == 200 and ai_stat.get('initialized') is True, f'/ai/status: {st} {ai_stat}')
+            require(
+                st == 200
+                and ai_stat.get('connector_initialized') is True
+                and ai_stat.get('connector_healthy') is True
+                and ai_stat.get('result_handler_available') is True,
+                f'/ai/status: {st} {ai_stat}')
             st, models = self.hosted_api(pacs_http, api_token, 'GET', '/ai/models')
             require(st == 200 and any(m.get('model_id') == 'chest-cad' for m in models.get('models', [])),
                     f'/ai/models: {st} {models}')
