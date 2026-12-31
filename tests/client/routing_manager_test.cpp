@@ -6,15 +6,29 @@
  * @see Issue #530 - PACS Client System Support (Parent Epic)
  */
 
+#include <kcenon/pacs/client/job_manager.h>
+#include <kcenon/pacs/client/remote_node_manager.h>
 #include <kcenon/pacs/client/routing_manager.h>
 #include <kcenon/pacs/client/routing_types.h>
 #include <kcenon/pacs/core/dicom_dataset.h>
 #include <kcenon/pacs/core/dicom_tag_constants.h>
+#include <kcenon/pacs/encoding/vr_type.h>
+#include <kcenon/pacs/storage/index_database.h>
+#include <kcenon/pacs/storage/job_repository.h>
+#include <kcenon/pacs/storage/node_repository.h>
+#include <kcenon/pacs/storage/routing_repository.h>
+#ifdef PACS_WITH_DATABASE_SYSTEM
+#include <kcenon/pacs/storage/pacs_database_adapter.h>
+#endif
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <atomic>
+#include <chrono>
+#include <filesystem>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace kcenon::pacs::client;
@@ -272,4 +286,197 @@ TEST_CASE("multiple destinations", "[routing_types]") {
     CHECK(rule.actions[1].destination_node_id == "backup-archive");
     CHECK(rule.actions[2].destination_node_id == "cloud-archive");
     CHECK(rule.actions[2].delay.count() == 60);
+}
+
+TEST_CASE("routing_manager delayed routing scheduler", "[routing_manager][delay]") {
+    struct temp_dir_guard {
+        std::filesystem::path path;
+        explicit temp_dir_guard(const char* prefix) {
+            static std::atomic<uint64_t> counter{0};
+            path = std::filesystem::temp_directory_path() /
+                   (std::string(prefix) + std::to_string(counter.fetch_add(1)));
+            std::filesystem::create_directories(path);
+        }
+        ~temp_dir_guard() {
+            std::error_code ec;
+            std::filesystem::remove_all(path, ec);
+        }
+    };
+
+    auto make_ct = [](std::string_view sop_uid) {
+        kcenon::pacs::core::dicom_dataset ds;
+        ds.set_string(kcenon::pacs::core::tags::sop_class_uid,
+                      kcenon::pacs::encoding::vr_type::UI, "1.2.840.10008.5.1.4.1.1.2");
+        ds.set_string(kcenon::pacs::core::tags::sop_instance_uid,
+                      kcenon::pacs::encoding::vr_type::UI, sop_uid);
+        ds.set_string(kcenon::pacs::core::tags::study_instance_uid,
+                      kcenon::pacs::encoding::vr_type::UI, "1.2.3.400.1");
+        ds.set_string(kcenon::pacs::core::tags::series_instance_uid,
+                      kcenon::pacs::encoding::vr_type::UI, "1.2.3.400.1.1");
+        ds.set_string(kcenon::pacs::core::tags::modality,
+                      kcenon::pacs::encoding::vr_type::CS, "CT");
+        return ds;
+    };
+
+    SECTION("delayed rule defers job start until due time elapses") {
+        temp_dir_guard dir("pacs_delay_due_");
+        auto db_res = kcenon::pacs::storage::index_database::open((dir.path / "index.db").string());
+        REQUIRE(db_res.is_ok());
+        auto& db = db_res.value();
+
+#ifdef PACS_WITH_DATABASE_SYSTEM
+        auto handle = db->db_adapter();
+#else
+        auto handle = db->native_handle();
+#endif
+        auto node_repo = std::make_shared<kcenon::pacs::storage::node_repository>(handle);
+        auto job_repo = std::make_shared<kcenon::pacs::storage::job_repository>(handle);
+        auto routing_repo = std::make_shared<kcenon::pacs::storage::routing_repository>(handle);
+
+        node_manager_config node_cfg;
+        node_cfg.auto_start_health_check = false;
+        auto node_mgr = std::make_shared<remote_node_manager>(node_repo, node_cfg);
+        job_manager_config job_cfg;
+        job_cfg.worker_count = 1;
+        job_cfg.auto_retry_failed = false;
+        auto job_mgr = std::make_shared<job_manager>(job_cfg, job_repo, node_mgr);
+        job_mgr->start_workers();
+
+        auto routing_mgr = std::make_shared<routing_manager>(routing_repo, job_mgr);
+        routing_mgr->set_delay_unit(std::chrono::milliseconds{300});
+        routing_mgr->enable();
+
+        routing_rule rule;
+        rule.rule_id = "delayed-ct";
+        rule.name = "Delayed CT";
+        rule.enabled = true;
+        rule.conditions.push_back({routing_field::modality, "CT"});
+        rule.actions.push_back({"unregistered-dest", job_priority::normal, std::chrono::minutes{2}});
+        REQUIRE(routing_mgr->add_rule(rule).is_ok());
+
+        routing_mgr->route(make_ct("1.2.3.400.1.1.1"));
+
+        CHECK(routing_mgr->pending_delayed_count() == 1);
+        const auto initial_jobs = job_mgr->list_jobs();
+        REQUIRE(initial_jobs.size() == 1);
+        const auto job_id = initial_jobs.front().job_id;
+        CHECK(initial_jobs.front().status == job_status::pending);
+
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
+        std::optional<job_record> updated;
+        while (std::chrono::steady_clock::now() < deadline) {
+            updated = job_mgr->get_job(job_id);
+            if (routing_mgr->pending_delayed_count() == 0 && updated &&
+                updated->is_finished()) {
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds{15});
+        }
+
+        CHECK(routing_mgr->pending_delayed_count() == 0);
+        REQUIRE(updated.has_value());
+        CHECK(updated->status == job_status::failed);
+
+        routing_mgr.reset();
+        job_mgr->stop_workers();
+    }
+
+    SECTION("cancelling a pending delayed job prevents start when due") {
+        temp_dir_guard dir("pacs_delay_cancel_");
+        auto db_res = kcenon::pacs::storage::index_database::open((dir.path / "index.db").string());
+        REQUIRE(db_res.is_ok());
+        auto& db = db_res.value();
+
+#ifdef PACS_WITH_DATABASE_SYSTEM
+        auto handle = db->db_adapter();
+#else
+        auto handle = db->native_handle();
+#endif
+        auto node_repo = std::make_shared<kcenon::pacs::storage::node_repository>(handle);
+        auto job_repo = std::make_shared<kcenon::pacs::storage::job_repository>(handle);
+        auto routing_repo = std::make_shared<kcenon::pacs::storage::routing_repository>(handle);
+
+        node_manager_config node_cfg;
+        node_cfg.auto_start_health_check = false;
+        auto node_mgr = std::make_shared<remote_node_manager>(node_repo, node_cfg);
+        job_manager_config job_cfg;
+        job_cfg.worker_count = 1;
+        job_cfg.auto_retry_failed = false;
+        auto job_mgr = std::make_shared<job_manager>(job_cfg, job_repo, node_mgr);
+        job_mgr->start_workers();
+
+        auto routing_mgr = std::make_shared<routing_manager>(routing_repo, job_mgr);
+        routing_mgr->set_delay_unit(std::chrono::milliseconds{300});
+        routing_mgr->enable();
+
+        routing_rule rule;
+        rule.rule_id = "cancel-delayed-ct";
+        rule.name = "Cancel Delayed CT";
+        rule.enabled = true;
+        rule.conditions.push_back({routing_field::modality, "CT"});
+        rule.actions.push_back({"unregistered-dest", job_priority::normal, std::chrono::minutes{3}});
+        REQUIRE(routing_mgr->add_rule(rule).is_ok());
+
+        routing_mgr->route(make_ct("1.2.3.400.1.1.2"));
+
+        const auto initial_jobs = job_mgr->list_jobs();
+        REQUIRE(initial_jobs.size() == 1);
+        const auto job_id = initial_jobs.front().job_id;
+        REQUIRE(job_mgr->cancel_job(job_id).is_ok());
+
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
+        while (std::chrono::steady_clock::now() < deadline &&
+               routing_mgr->pending_delayed_count() > 0) {
+            std::this_thread::sleep_for(std::chrono::milliseconds{15});
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds{50});
+
+        CHECK(routing_mgr->pending_delayed_count() == 0);
+        const auto after = job_mgr->get_job(job_id);
+        REQUIRE(after.has_value());
+        CHECK(after->status == job_status::cancelled);
+
+        routing_mgr.reset();
+        job_mgr->stop_workers();
+    }
+
+    SECTION("destroying routing_manager while delayed work is queued exits cleanly") {
+        temp_dir_guard dir("pacs_delay_dtor_");
+        auto db_res = kcenon::pacs::storage::index_database::open((dir.path / "index.db").string());
+        REQUIRE(db_res.is_ok());
+        auto& db = db_res.value();
+
+#ifdef PACS_WITH_DATABASE_SYSTEM
+        auto handle = db->db_adapter();
+#else
+        auto handle = db->native_handle();
+#endif
+        auto node_repo = std::make_shared<kcenon::pacs::storage::node_repository>(handle);
+        auto job_repo = std::make_shared<kcenon::pacs::storage::job_repository>(handle);
+        auto routing_repo = std::make_shared<kcenon::pacs::storage::routing_repository>(handle);
+
+        node_manager_config node_cfg;
+        node_cfg.auto_start_health_check = false;
+        auto node_mgr = std::make_shared<remote_node_manager>(node_repo, node_cfg);
+        auto job_mgr = std::make_shared<job_manager>(job_repo, node_mgr);
+        auto routing_mgr = std::make_shared<routing_manager>(routing_repo, job_mgr);
+        routing_mgr->set_delay_unit(std::chrono::milliseconds{100});
+        routing_mgr->enable();
+
+        routing_rule rule;
+        rule.rule_id = "dtor-delayed-ct";
+        rule.name = "Dtor Delayed CT";
+        rule.enabled = true;
+        rule.conditions.push_back({routing_field::modality, "CT"});
+        rule.actions.push_back({"unregistered-dest", job_priority::normal, std::chrono::minutes{50}});
+        REQUIRE(routing_mgr->add_rule(rule).is_ok());
+
+        routing_mgr->route(make_ct("1.2.3.400.1.1.3"));
+        REQUIRE(routing_mgr->pending_delayed_count() == 1);
+
+        const auto started = std::chrono::steady_clock::now();
+        routing_mgr.reset();
+        const auto elapsed = std::chrono::steady_clock::now() - started;
+        CHECK(elapsed < std::chrono::seconds{2});
+    }
 }

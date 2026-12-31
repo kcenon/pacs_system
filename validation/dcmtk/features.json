@@ -239,17 +239,6 @@
       "timeout_seconds": 600
     },
     {
-      "id": "component.ai_provider",
-      "kind": "ai-provider",
-      "args": [],
-      "timeout_seconds": 300,
-      "lanes": ["full"],
-      "lane_exclusion": {
-        "category": "provider",
-        "reason": "ai.actual-provider needs an inference provider endpoint and account, which no pull request or push run has; tests/ai_probe.py --provider reports it blocked until a provider is declared (#1323)."
-      }
-    },
-    {
       "id": "component.reliability_faults",
       "kind": "reliability",
       "args": [],
@@ -645,9 +634,6 @@
       ],
       "interop": [],
       "gaps": [
-        "Delayed routing is not implemented: a rule action with delay_minutes starts its forward job at once.",
-        "Retrieval by C-GET stores nothing in this archive, so sync and prefetch use C-MOVE only and a node without C-MOVE fails them.",
-        "sync_manager and prefetch_manager now start the jobs they create, but pacs_server hosts neither and no case runs them; the sync and prefetch cases here are job_manager's own job types.",
         "pacs_server answers a SOP Instance it holds with 0x0111 (duplicate policy reject, not settable on its command line); Orthanc counts that as a completed sub-operation, so a repeated retrieve completes while nothing is stored. The refusals show only in the audit trail and the metrics."
       ],
       "known_issues": []
@@ -656,17 +642,10 @@
       "id": "ai",
       "components": [
         "component.ai_tests",
-        "component.ai_contract",
-        "component.ai_provider"
+        "component.ai_contract"
       ],
       "interop": [],
-      "gaps": [
-        "No inference provider is declared and none is reachable here: ai.actual-provider is blocked, and the contract service does not close it.",
-        "Completion by callback: the connector sends callback_url, but nothing in PACS receives the call; completion is learned by polling.",
-        "The result handler checks only that the source study is archived; series and instance references in SR evidence and SEG Referenced Series are not checked, and get_cad_findings and get_segment_info return nothing.",
-        "Result records and source links live in memory: a restarted program no longer knows which result belongs to which source.",
-        "pacs_server hosts neither the connector nor the result handler, so results reach its archive only through a program built on pacs_ai."
-      ],
+      "gaps": [],
       "known_issues": []
     },
     {
@@ -695,8 +674,7 @@
       "interop": [],
       "gaps": [
         "DI replacement is not exercised: no case swaps a logger, a storage or another service while the server runs.",
-        "An externally received audit trail (an ATNA syslog receiver) belongs to #1325; the trail checked here is pacs_server's own table.",
-        "GET /api/v1/system/metrics counts C-STORE, C-FIND and associations; C-ECHO, C-MOVE and C-GET as an SCP and the normalized services are not counted."
+        "An externally received audit trail (an ATNA syslog receiver) belongs to #1325; the trail checked here is pacs_server's own table."
       ],
       "known_issues": []
     },
@@ -1704,6 +1682,27 @@
       "previous_gaps": {
         "ihe": [
           "External XDS registry/repository/ATNA receiver; current registry tests use an in-process mock."
+        ]
+      }
+    },
+    {
+      "issue": 1323,
+      "change": "Implemented delayed routing scheduler in routing_manager with --routing-delay-unit-ms override, SCP role selection and streaming C-GET archive persistence across job_manager/sync/prefetch, hosted sync_manager, prefetch_manager, ai_service_connector, ai_result_handler, and POST /api/v1/ai/callbacks webhook in pacs_server/rest_server, SR/SEG series+instance reference validation with CAD finding & segment extractors and SQLite ai_results restart persistence, and C-ECHO/C-MOVE/C-GET/N-* DIMSE counters in /api/v1/system/metrics. Clarified PAC-DEC-08 scope in docs (external AI REST contract client, callback receiver, SR/SEG/PR handler/archiver only; no bundled inference provider) and retired component.ai_provider.",
+      "previous_gaps": {
+        "workflow": [
+          "Delayed routing is not implemented: a rule action with delay_minutes starts its forward job at once.",
+          "Retrieval by C-GET stores nothing in this archive, so sync and prefetch use C-MOVE only and a node without C-MOVE fails them.",
+          "sync_manager and prefetch_manager now start the jobs they create, but pacs_server hosts neither and no case runs them; the sync and prefetch cases here are job_manager's own job types."
+        ],
+        "ai": [
+          "No inference provider is declared and none is reachable here: ai.actual-provider is blocked, and the contract service does not close it.",
+          "Completion by callback: the connector sends callback_url, but nothing in PACS receives the call; completion is learned by polling.",
+          "The result handler checks only that the source study is archived; series and instance references in SR evidence and SEG Referenced Series are not checked, and get_cad_findings and get_segment_info return nothing.",
+          "Result records and source links live in memory: a restarted program no longer knows which result belongs to which source.",
+          "pacs_server hosts neither the connector nor the result handler, so results reach its archive only through a program built on pacs_ai."
+        ],
+        "monitoring_di": [
+          "GET /api/v1/system/metrics counts C-STORE, C-FIND and associations; C-ECHO, C-MOVE and C-GET as an SCP and the normalized services are not counted."
         ]
       }
     },

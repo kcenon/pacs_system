@@ -156,7 +156,8 @@ TEST_CASE("a completed inference's results reach the archive tied to their sourc
     for (const auto& model : models.value()) {
         ids.push_back(model.model_id);
     }
-    CHECK(ids == std::vector<std::string>{"chest-cad", "always-fails", "never-finishes", "bad-reference"});
+    CHECK(ids == std::vector<std::string>{
+                     "chest-cad", "always-fails", "never-finishes", "bad-reference", "bad-instance-reference"});
 
     const auto submitted = ai::ai_service_connector::request_inference(fixture.request("chest-cad"));
     INFO((submitted.is_err() ? submitted.error().message : std::string{}));
@@ -169,9 +170,17 @@ TEST_CASE("a completed inference's results reach the archive tied to their sourc
     CHECK_FALSE(status.error_message.has_value());
     REQUIRE(status.result_uids.size() == 2);
 
+    std::string sr_uid;
+    std::string seg_uid;
     for (const auto& uid : status.result_uids) {
         const auto result = fixture.result(uid);
-        const auto stored = result.get_string(core::tags::sop_class_uid) == segmentation_class
+        const bool is_seg = result.get_string(core::tags::sop_class_uid) == segmentation_class;
+        if (is_seg) {
+            seg_uid = uid;
+        } else {
+            sr_uid = uid;
+        }
+        const auto stored = is_seg
                                 ? fixture.handler->receive_segmentation(result)
                                 : fixture.handler->receive_structured_report(result);
         INFO(uid << ": " << (stored.is_err() ? stored.error().message : std::string{}));
@@ -181,9 +190,45 @@ TEST_CASE("a completed inference's results reach the archive tied to their sourc
         REQUIRE(source.is_ok());
         CHECK(source.value().study_instance_uid == fixture.study());
     }
+    REQUIRE_FALSE(sr_uid.empty());
+    REQUIRE_FALSE(seg_uid.empty());
+
+    const auto findings = fixture.handler->get_cad_findings(sr_uid);
+    REQUIRE(findings.is_ok());
+    REQUIRE_FALSE(findings.value().empty());
+    bool has_nodule_finding = false;
+    for (const auto& f : findings.value()) {
+        if (f.measurement && f.measurement->find("nodule, 6 mm") != std::string::npos) {
+            has_nodule_finding = true;
+        }
+    }
+    CHECK(has_nodule_finding);
+
+    const auto segments = fixture.handler->get_segment_info(seg_uid);
+    REQUIRE(segments.is_ok());
+    REQUIRE(segments.value().size() == 1);
+    CHECK(segments.value()[0].segment_label == "nodule");
+
     const auto listed = fixture.handler->find_ai_results_for_study(fixture.study());
     REQUIRE(listed.is_ok());
     CHECK(listed.value().size() == 2);
+
+    // Reconstruct a new handler over the persisted index + storage and confirm state survives restart
+    const auto work = std::filesystem::path(environment("PACS_AI_WORK"));
+    storage::file_storage_config files_cfg;
+    files_cfg.root_path = work / "archive";
+    auto reopened_files = std::make_shared<storage::file_storage>(files_cfg);
+    auto reopened_db = storage::index_database::open((work / "index.db").string());
+    REQUIRE(reopened_db.is_ok());
+    auto restarted_handler = ai::ai_result_handler::create(reopened_files, std::move(reopened_db.value()));
+    CHECK(restarted_handler->exists(sr_uid));
+    CHECK(restarted_handler->exists(seg_uid));
+    const auto persisted = restarted_handler->find_ai_results_for_study(fixture.study());
+    REQUIRE(persisted.is_ok());
+    CHECK(persisted.value().size() == 2);
+    const auto persisted_src = restarted_handler->get_source_reference(sr_uid);
+    REQUIRE(persisted_src.is_ok());
+    CHECK(persisted_src.value().study_instance_uid == fixture.study());
 }
 
 TEST_CASE("a failed inference reports the service's error and no result", "[.][ai-contract]") {
@@ -212,6 +257,22 @@ TEST_CASE("an inference that never finishes times out and is cancelled at the se
 TEST_CASE("a result about a study the archive does not hold is refused and leaves nothing", "[.][ai-contract]") {
     contract_fixture fixture;
     const auto submitted = ai::ai_service_connector::request_inference(fixture.request("bad-reference"));
+    REQUIRE(submitted.is_ok());
+    const auto status = finish(submitted.value(), std::chrono::seconds(10));
+    CHECK(status.status == ai::inference_status_code::completed);
+    REQUIRE(status.result_uids.size() == 1);
+    const auto uid = status.result_uids.front();
+    const auto stored = fixture.handler->receive_structured_report(fixture.result(uid));
+    REQUIRE(stored.is_err());
+    CHECK(stored.error().message.find("is not in the archive") != std::string::npos);
+    CHECK_FALSE(fixture.handler->exists(uid));
+    CHECK(fixture.handler->get_source_reference(uid).is_err());
+}
+
+TEST_CASE("a result referencing an unknown instance in an archived study is refused", "[.][ai-contract]") {
+    contract_fixture fixture;
+    const auto submitted = ai::ai_service_connector::request_inference(
+        fixture.request("bad-instance-reference"));
     REQUIRE(submitted.is_ok());
     const auto status = finish(submitted.value(), std::chrono::seconds(10));
     CHECK(status.status == ai::inference_status_code::completed);

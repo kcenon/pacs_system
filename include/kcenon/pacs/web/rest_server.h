@@ -61,7 +61,13 @@ namespace kcenon::pacs::client {
 class remote_node_manager;
 class job_manager;
 class routing_manager;
+class sync_manager;
+class prefetch_manager;
 } // namespace kcenon::pacs::client
+
+namespace kcenon::pacs::ai {
+class ai_result_handler;
+} // namespace kcenon::pacs::ai
 
 namespace kcenon::pacs::web {
 
@@ -190,6 +196,24 @@ public:
    * @param manager Routing manager instance
    */
   void set_routing_manager(std::shared_ptr<client::routing_manager> manager);
+
+  /**
+   * @brief Set sync manager for remote synchronization endpoints
+   * @param manager Sync manager instance
+   */
+  void set_sync_manager(std::shared_ptr<client::sync_manager> manager);
+
+  /**
+   * @brief Set prefetch manager for proactive prior-study retrieval endpoints
+   * @param manager Prefetch manager instance
+   */
+  void set_prefetch_manager(std::shared_ptr<client::prefetch_manager> manager);
+
+  /**
+   * @brief Set AI result handler for inference result ingestion and queries
+   * @param handler AI result handler instance
+   */
+  void set_ai_result_handler(std::shared_ptr<ai::ai_result_handler> handler);
 
   /**
    * @brief Set DICOM server for live association management

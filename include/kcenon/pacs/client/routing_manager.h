@@ -22,10 +22,14 @@
 #include "kcenon/pacs/di/ilogger.h"
 
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <memory>
+#include <mutex>
 #include <shared_mutex>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 // Forward declarations
@@ -352,7 +356,32 @@ public:
      */
     [[nodiscard]] auto config() const noexcept -> const routing_manager_config&;
 
+    /**
+     * @brief Set the unit duration per delay_minutes tick for delayed routing
+     *
+     * Defaults to 60 seconds (1 minute per unit in routing_action::delay).
+     * Tests may set a shorter unit (e.g. 100 ms or 1 s) while preserving
+     * positive integer delay_minutes schemas.
+     *
+     * @param unit Positive duration representing one delay_minutes unit
+     */
+    void set_delay_unit(std::chrono::milliseconds unit);
+
+    /**
+     * @brief Get the number of delayed forwards currently waiting to start
+     *
+     * @return Count of scheduled but not yet started delayed forward actions
+     */
+    [[nodiscard]] auto pending_delayed_count() const -> size_t;
+
 private:
+    struct delayed_forward {
+        std::chrono::steady_clock::time_point due_at;
+        std::string job_id;
+        std::string sop_instance_uid;
+        std::string destination_node_id;
+    };
+
     // =========================================================================
     // Private Implementation
     // =========================================================================
@@ -389,6 +418,26 @@ private:
      */
     void load_rules();
 
+    /**
+     * @brief Start background scheduler for delayed forwarding actions
+     */
+    void start_delay_worker();
+
+    /**
+     * @brief Stop background scheduler for delayed forwarding actions
+     */
+    void stop_delay_worker();
+
+    /**
+     * @brief Background worker loop for delayed forwarding actions
+     */
+    void delay_scheduler_loop();
+
+    /**
+     * @brief Start a previously scheduled store job once its delay expires
+     */
+    void dispatch_delayed_forward(const delayed_forward& item);
+
     // =========================================================================
     // Member Variables
     // =========================================================================
@@ -412,6 +461,14 @@ private:
 
     // Storage SCP attachment state
     services::storage_scp* attached_scp_{nullptr};
+
+    // Delayed routing scheduler state (thread declared last for safe destruction order)
+    mutable std::mutex delay_mutex_;
+    std::condition_variable delay_cv_;
+    std::vector<delayed_forward> delayed_queue_;
+    bool delay_stopping_{false};
+    std::chrono::milliseconds delay_unit_{std::chrono::minutes{1}};
+    std::thread delay_thread_;
 };
 
 }  // namespace kcenon::pacs::client

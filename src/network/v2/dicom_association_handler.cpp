@@ -212,6 +212,11 @@ void dicom_association_handler::set_error_callback(handler_error_callback callba
     error_callback_ = std::move(callback);
 }
 
+void dicom_association_handler::set_dimse_handled_callback(dimse_handled_callback callback) {
+    std::lock_guard<std::mutex> lock(callback_mutex_);
+    dimse_handled_callback_ = std::move(callback);
+}
+
 void dicom_association_handler::set_session_closer(session_closer closer) {
     session_closer_ = std::move(closer);
 }
@@ -876,7 +881,21 @@ Result<std::monostate> dicom_association_handler::dispatch_to_service(
 
     // No handler lock may be held across service/network waits.
     lock.unlock();
-    return service->handle_message(association_, context_id, msg);
+    const auto started = clock::now();
+    auto result = service->handle_message(association_, context_id, msg);
+    const auto elapsed =
+        std::chrono::duration_cast<std::chrono::microseconds>(clock::now() - started);
+
+    dimse_handled_callback cb;
+    {
+        std::lock_guard<std::mutex> cb_lock(callback_mutex_);
+        cb = dimse_handled_callback_;
+    }
+    if (cb) {
+        cb(msg.command(), result.is_ok(), elapsed);
+    }
+
+    return result;
 }
 
 services::scp_service* dicom_association_handler::find_service(

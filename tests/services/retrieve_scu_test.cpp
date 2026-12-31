@@ -12,6 +12,7 @@
 #include <kcenon/pacs/network/dimse/status_codes.h>
 #include <kcenon/pacs/core/dicom_dataset.h>
 #include <kcenon/pacs/core/dicom_tag_constants.h>
+#include <kcenon/pacs/encoding/transfer_syntax.h>
 #include <kcenon/pacs/encoding/vr_type.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -601,4 +602,87 @@ TEST_CASE("retrieve_scu ends on Warning B000 instead of waiting for more", "[ser
     CHECK(result.value().final_status == status_warning_subops_complete_failures);
     CHECK(result.value().completed == 2);
     CHECK(result.value().failed == 1);
+}
+
+TEST_CASE("retrieve_scu streams C-GET C-STORE-RQ datasets into c_get_store_handler",
+          "[services][retrieve_scu]") {
+    constexpr const char* ct_sop_class = "1.2.840.10008.5.1.4.1.1.2";
+    constexpr const char* explicit_le = "1.2.840.10008.1.2.1";
+    constexpr const char* instance_uid = "1.2.3.4.5.99.1";
+
+    association_config proposed;
+    proposed.calling_ae_title = "GET_SCU";
+    proposed.called_ae_title = "GET_SCP";
+    proposed.proposed_contexts.emplace_back(
+        1, std::string(study_root_get_sop_class_uid), std::vector<std::string>{explicit_le});
+    proposed.proposed_contexts.emplace_back(
+        3, std::string(ct_sop_class), std::vector<std::string>{explicit_le});
+    proposed.role_selections.emplace_back(std::string(ct_sop_class), false, true);
+
+    auto requester = association::propose(proposed);
+    scp_config accepted;
+    accepted.ae_title = "GET_SCP";
+    accepted.supported_abstract_syntaxes = {
+        std::string(study_root_get_sop_class_uid), std::string(ct_sop_class)};
+    accepted.supported_transfer_syntaxes = {explicit_le};
+    accepted.supported_requestor_roles.emplace_back(std::string(ct_sop_class), false, true);
+
+    auto receiver = association::accept(requester.build_associate_rq(), accepted);
+    REQUIRE(requester.process_associate_ac(receiver.build_associate_ac()));
+    requester.set_peer(&receiver);
+    receiver.set_peer(&requester);
+
+    retrieve_scu_config config;
+    config.timeout = std::chrono::milliseconds{500};
+    retrieve_scu scu(config);
+
+    std::string captured_uid;
+    std::string captured_ts;
+    int handler_calls = 0;
+    scu.set_c_get_store_handler(
+        [&](const dicom_dataset& ds, const kcenon::pacs::encoding::transfer_syntax& syntax) {
+            ++handler_calls;
+            captured_uid = ds.get_string(tags::sop_instance_uid);
+            captured_ts = std::string(syntax.uid());
+            return static_cast<uint16_t>(status_success);
+        });
+
+    dicom_dataset store_ds;
+    store_ds.set_string(tags::sop_class_uid, kcenon::pacs::encoding::vr_type::UI, ct_sop_class);
+    store_ds.set_string(tags::sop_instance_uid, kcenon::pacs::encoding::vr_type::UI, instance_uid);
+    store_ds.set_string(tags::study_instance_uid, kcenon::pacs::encoding::vr_type::UI, "1.2.3.4.5");
+    store_ds.set_string(tags::series_instance_uid, kcenon::pacs::encoding::vr_type::UI, "1.2.3.4.5.99");
+
+    auto store_rq = make_c_store_rq(17, ct_sop_class, instance_uid);
+    store_rq.set_dataset(std::move(store_ds));
+    REQUIRE(receiver.send_dimse(3, store_rq).is_ok());
+
+    dimse_message get_rsp{command_field::c_get_rsp, 0};
+    get_rsp.set_affected_sop_class_uid(study_root_get_sop_class_uid);
+    get_rsp.set_message_id_responded_to(1);
+    get_rsp.set_status(status_success);
+    get_rsp.set_completed_subops(1);
+    get_rsp.set_failed_subops(0);
+    get_rsp.set_warning_subops(0);
+    REQUIRE(receiver.send_dimse(1, get_rsp).is_ok());
+
+    dicom_dataset keys;
+    keys.set_string(tags::query_retrieve_level, kcenon::pacs::encoding::vr_type::CS, "STUDY");
+    keys.set_string(tags::study_instance_uid, kcenon::pacs::encoding::vr_type::UI, "1.2.3.4.5");
+
+    const auto result = scu.get(requester, keys);
+    REQUIRE(result.is_ok());
+    CHECK(handler_calls == 1);
+    CHECK(captured_uid == instance_uid);
+    CHECK(captured_ts == explicit_le);
+    CHECK(result.value().received_instances.empty());
+    CHECK(result.value().completed == 1);
+
+    // Clear requester's C-GET-RQ first if queued at receiver, then read C-STORE-RSP
+    auto first = receiver.receive_dimse(std::chrono::milliseconds{200});
+    REQUIRE(first.is_ok());
+    auto second = receiver.receive_dimse(std::chrono::milliseconds{200});
+    REQUIRE(second.is_ok());
+    CHECK(second.value().second.command() == command_field::c_store_rsp);
+    CHECK(second.value().second.status() == status_success);
 }

@@ -294,14 +294,26 @@ network::Result<retrieve_result> retrieve_scu::perform_get(
             }
 
         } else if (cmd == command_field::c_store_rq) {
-            // Incoming C-STORE sub-operation - store the received instance
+            // Incoming C-STORE sub-operation - stream to handler or collect in memory
+            uint16_t store_status = status_success;
             if (msg.has_dataset()) {
                 auto dataset_result = msg.dataset();
                 if (dataset_result.is_ok()) {
-                    result.received_instances.push_back(dataset_result.value().get());
+                    const auto& dataset = dataset_result.value().get();
+                    if (c_get_store_handler_) {
+                        auto syntax_res = assoc.context_transfer_syntax(recv_context_id);
+                        const auto syntax = syntax_res.is_ok()
+                            ? syntax_res.value()
+                            : encoding::transfer_syntax::explicit_vr_little_endian;
+                        store_status = c_get_store_handler_(dataset, syntax);
+                    } else {
+                        result.received_instances.push_back(dataset);
+                    }
 
                     // Update bytes transferred (approximate)
                     bytes_retrieved_.fetch_add(1024, std::memory_order_relaxed);
+                } else {
+                    store_status = status_error_cannot_understand;
                 }
             }
 
@@ -313,7 +325,7 @@ network::Result<retrieve_result> retrieve_scu::perform_get(
                 msg.message_id(),
                 sop_class,
                 sop_instance,
-                status_success
+                store_status
             );
 
             auto send_rsp_result = assoc.send_dimse(recv_context_id, store_rsp);
@@ -432,6 +444,10 @@ network::Result<std::monostate> retrieve_scu::cancel(
 
 void retrieve_scu::set_config(const retrieve_scu_config& config) {
     config_ = config;
+}
+
+void retrieve_scu::set_c_get_store_handler(c_get_store_handler handler) {
+    c_get_store_handler_ = std::move(handler);
 }
 
 void retrieve_scu::set_move_destination(std::string_view ae_title) {

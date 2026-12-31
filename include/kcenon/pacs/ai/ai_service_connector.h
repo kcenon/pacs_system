@@ -449,6 +449,39 @@ public:
     [[nodiscard]] static auto check_health() -> bool;
 
     /**
+     * @brief Notify the connector of a completion callback delivered via webhook
+     *
+     * Updates the internal job tracker with the callback payload, wakes any thread
+     * blocked inside wait_for_completion(), and invokes the registered completion callback.
+     *
+     * @param status Inference job status delivered by the external service callback
+     * @return Result indicating success or error if the connector is not initialized
+     */
+    [[nodiscard]] static auto handle_completion_callback(const inference_status& status)
+        -> Result<std::monostate>;
+
+    /**
+     * @brief Register a listener invoked whenever handle_completion_callback() updates a job
+     *
+     * @param callback Status callback invoked on completion webhook delivery
+     */
+    static void set_completion_callback(status_callback callback);
+
+    /**
+     * @brief Fetch raw DICOM bytes for a completed inference result object
+     *
+     * Requests GET /inference/{job_id}/results/{sop_instance_uid} from the configured
+     * AI service endpoint so webhook callbacks or callers can ingest produced objects.
+     *
+     * @param job_id Inference job identifier
+     * @param sop_instance_uid Produced DICOM SOP Instance UID
+     * @return Raw Part-10 DICOM bytes on success or error
+     */
+    [[nodiscard]] static auto fetch_result_bytes(const std::string& job_id,
+                                                 const std::string& sop_instance_uid)
+        -> Result<std::vector<uint8_t>>;
+
+    /**
      * @brief Get current latency to the AI service
      *
      * @return Round-trip time to the service, or nullopt if unavailable

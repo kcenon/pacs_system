@@ -83,7 +83,7 @@ accountability; they neither appoint an individual nor record an approval.
 | PAC-DEC-05 | Included libraries, services, UI, tools, codecs, rendered output, workflows and external AI functions | Product and software |
 | PAC-DEC-06 | Supported OS/browser, schema, storage, network, certificates, peers and deployment configurations | Software and operations |
 | PAC-DEC-07 | Adopted standards, editions, national versions, amendments, interpretations and justified exclusions | Regulatory and quality |
-| PAC-DEC-08 | AI role: result storage, inference orchestration or model supplier; model ownership, learning behavior and additional controls | Product, software and regulatory |
+| PAC-DEC-08 | AI role (repository scope clarified: external AI REST contract client, completion callback receiver, and DICOM SR/SEG/PR result validator/archiver only; no bundled inference engine or vendor model supplier); model ownership, learning behavior, clinical claims, and provider controls remain with the external provider/operator | Product, software and regulatory |
 | PAC-DEC-09 | Support period, supplier monitoring, update commitments, complaint intake, incident response and retirement | Management and operations |
 | PAC-DEC-10 | Responsibilities and evidence exchanged with downstream viewers, AI providers, integrators and hospitals | Product, quality and integration owners |
 

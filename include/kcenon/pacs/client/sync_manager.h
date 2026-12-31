@@ -432,6 +432,28 @@ public:
      */
     void set_conflict_callback(sync_conflict_callback callback);
 
+    /// Function returning true if a study UID is already held in the local archive.
+    using study_presence = std::function<bool(std::string_view)>;
+
+    /**
+     * @brief Set callback used to determine whether a study already exists locally
+     *
+     * Without a local presence callback, compare_with_local() treats all remote
+     * studies as missing locally. Set before running sync or compare operations.
+     *
+     * @param presence Predicate returning true when a Study Instance UID exists locally
+     */
+    void set_study_presence(study_presence presence);
+
+    /**
+     * @brief Get retrieve job IDs scheduled during a specific sync execution
+     *
+     * @param sync_job_id Job ID returned by sync_now(), full_sync(), or incremental_sync()
+     * @return Vector of job_manager job IDs queued for that sync pass
+     */
+    [[nodiscard]] auto get_retrieve_job_ids(std::string_view sync_job_id) const
+        -> std::vector<std::string>;
+
     // =========================================================================
     // Configuration
     // =========================================================================

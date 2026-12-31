@@ -10,7 +10,14 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
+#include <cstring>
 #include <thread>
+#if !defined(_WIN32)
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
 
 using namespace kcenon::pacs::ai;
 
@@ -410,4 +417,113 @@ TEST_CASE("ai_service_connector thread safety",
 
         REQUIRE(true);  // No crashes means success
     }
+}
+
+TEST_CASE("ai_service_connector handle_completion_callback notifies listener and waiters",
+          "[ai_service_connector][callback]") {
+    SECTION("completion callback triggers listener and resolves cached wait_for_completion") {
+        ai_connector_test_fixture fixture;
+
+        std::string observed_job;
+        inference_status_code observed_code = inference_status_code::pending;
+        ai_service_connector::set_completion_callback([&](const inference_status& st) {
+            observed_job = st.job_id;
+            observed_code = st.status;
+        });
+
+        inference_status st;
+        st.job_id = "cb-cached-job";
+        st.status = inference_status_code::completed;
+        st.progress = 100;
+        st.result_uids = {"1.2.3.4.5"};
+
+        REQUIRE(ai_service_connector::handle_completion_callback(st).is_ok());
+        CHECK(observed_job == "cb-cached-job");
+        CHECK(observed_code == inference_status_code::completed);
+
+        auto waited = ai_service_connector::wait_for_completion(
+            "cb-cached-job", std::chrono::milliseconds{500});
+        REQUIRE(waited.is_ok());
+        CHECK(waited.value().status == inference_status_code::completed);
+        CHECK(waited.value().result_uids == std::vector<std::string>{"1.2.3.4.5"});
+        ai_service_connector::set_completion_callback(nullptr);
+    }
+
+#if !defined(_WIN32)
+    SECTION("completion callback wakes wait_for_completion before long polling interval") {
+        int listen_fd = ::socket(AF_INET, SOCK_STREAM, 0);
+        REQUIRE(listen_fd >= 0);
+
+        int opt = 1;
+        ::setsockopt(listen_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        addr.sin_port = 0;
+        REQUIRE(::bind(listen_fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
+        REQUIRE(::listen(listen_fd, 4) == 0);
+
+        socklen_t addr_len = sizeof(addr);
+        REQUIRE(::getsockname(listen_fd, reinterpret_cast<sockaddr*>(&addr), &addr_len) == 0);
+        const uint16_t port = ntohs(addr.sin_port);
+
+        std::atomic<bool> stop_server{false};
+        std::thread server_thread([listen_fd, &stop_server]() {
+            for (int i = 0; i < 4 && !stop_server.load(); ++i) {
+                int client_fd = ::accept(listen_fd, nullptr, nullptr);
+                if (client_fd < 0) {
+                    break;
+                }
+                char buf[2048]{};
+                const auto n = ::recv(client_fd, buf, sizeof(buf) - 1, 0);
+                const std::string_view req(buf, n > 0 ? static_cast<size_t>(n) : 0);
+                const bool is_health = req.find("/health") != std::string_view::npos;
+                const char* body = is_health
+                    ? R"({"status":"ok"})"
+                    : R"({"job_id":"cb-wake","status":"running","progress":50})";
+                const std::string reply =
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " +
+                    std::to_string(std::strlen(body)) + "\r\nConnection: close\r\n\r\n" + body;
+                (void)::send(client_fd, reply.data(), reply.size(), 0);
+                ::close(client_fd);
+                if (!is_health) {
+                    break;
+                }
+            }
+        });
+
+        ai_service_config cfg = ai_connector_test_fixture::default_config();
+        cfg.base_url = "http://127.0.0.1:" + std::to_string(port) + "/v1";
+        cfg.polling_interval = std::chrono::seconds{10};
+        ai_connector_test_fixture fixture(cfg);
+
+        std::thread cb_thread([]() {
+            std::this_thread::sleep_for(std::chrono::milliseconds{60});
+            inference_status done;
+            done.job_id = "cb-wake";
+            done.status = inference_status_code::completed;
+            done.progress = 100;
+            done.result_uids = {"1.2.840.99"};
+            (void)ai_service_connector::handle_completion_callback(done);
+        });
+
+        const auto started = std::chrono::steady_clock::now();
+        auto waited = ai_service_connector::wait_for_completion(
+            "cb-wake", std::chrono::seconds{5});
+        const auto elapsed = std::chrono::steady_clock::now() - started;
+
+        stop_server.store(true);
+        ::shutdown(listen_fd, SHUT_RDWR);
+        ::close(listen_fd);
+        cb_thread.join();
+        server_thread.join();
+
+        INFO((waited.is_err() ? waited.error().message : std::string{}));
+        REQUIRE(waited.is_ok());
+        CHECK(waited.value().status == inference_status_code::completed);
+        CHECK(waited.value().result_uids == std::vector<std::string>{"1.2.840.99"});
+        CHECK(elapsed < std::chrono::seconds{2});
+    }
+#endif
 }

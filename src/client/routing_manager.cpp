@@ -65,6 +65,7 @@ routing_manager::routing_manager(
     , logger_(logger ? std::move(logger) : di::null_logger()) {
 
     load_rules();
+    start_delay_worker();
 
     if (logger_) {
         logger_->info_fmt("routing_manager: Initialized with {} rules", rules_.size());
@@ -83,6 +84,7 @@ routing_manager::routing_manager(
 
     enabled_.store(config_.enabled);
     load_rules();
+    start_delay_worker();
 
     if (logger_) {
         logger_->info_fmt("routing_manager: Initialized with {} rules (enabled={})",
@@ -92,6 +94,7 @@ routing_manager::routing_manager(
 
 routing_manager::~routing_manager() {
     detach_from_storage_scp();
+    stop_delay_worker();
 }
 
 // =============================================================================
@@ -575,6 +578,19 @@ const routing_manager_config& routing_manager::config() const noexcept {
     return config_;
 }
 
+void routing_manager::set_delay_unit(std::chrono::milliseconds unit) {
+    if (unit.count() <= 0) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(delay_mutex_);
+    delay_unit_ = unit;
+}
+
+size_t routing_manager::pending_delayed_count() const {
+    std::lock_guard<std::mutex> lock(delay_mutex_);
+    return delayed_queue_.size();
+}
+
 // =============================================================================
 // Private Implementation
 // =============================================================================
@@ -680,6 +696,15 @@ void routing_manager::execute_actions(const std::string& sop_instance_uid,
             continue;
         }
 
+        if (!job_manager_) {
+            ++total_failed_;
+            if (logger_) {
+                logger_->warn_fmt("routing_manager: Cannot route UID {} without job_manager",
+                                 sop_instance_uid);
+            }
+            continue;
+        }
+
         // Create a store job via job_manager
         std::vector<std::string> instance_uids{sop_instance_uid};
 
@@ -687,10 +712,36 @@ void routing_manager::execute_actions(const std::string& sop_instance_uid,
             action.destination_node_id,
             instance_uids,
             action.priority);
+        if (job_id.empty()) {
+            ++total_failed_;
+            continue;
+        }
+
+        if (action.delay.count() > 0) {
+            {
+                std::lock_guard<std::mutex> lock(delay_mutex_);
+                const auto due_at = std::chrono::steady_clock::now() +
+                                    delay_unit_ * action.delay.count();
+                delayed_queue_.push_back(delayed_forward{
+                    due_at,
+                    job_id,
+                    sop_instance_uid,
+                    action.destination_node_id});
+            }
+            delay_cv_.notify_one();
+
+            if (logger_) {
+                logger_->info_fmt("routing_manager: Scheduled delayed forward job {} ({} min) for UID {} -> {}",
+                                 job_id, action.delay.count(), sop_instance_uid,
+                                 action.destination_node_id);
+            }
+            continue;
+        }
 
         // A created job only waits for a start; forwarding is the point of the rule.
         auto started = job_manager_->start_job(job_id);
         if (started.is_err()) {
+            ++total_failed_;
             if (logger_) {
                 logger_->warn_fmt("routing_manager: Forward job {} for UID {} did not start: {}",
                                  job_id, sop_instance_uid, started.error().message);
@@ -704,13 +755,83 @@ void routing_manager::execute_actions(const std::string& sop_instance_uid,
             logger_->info_fmt("routing_manager: Created forward job {} for UID {} -> {}",
                              job_id, sop_instance_uid, action.destination_node_id);
         }
+    }
+}
 
-        // Note: Delayed forwarding would require a scheduler/timer
-        // For now, jobs are created immediately
-        if (action.delay.count() > 0 && logger_) {
-            logger_->debug_fmt("routing_manager: Delayed forwarding ({} min) not yet implemented",
-                              action.delay.count());
+void routing_manager::start_delay_worker() {
+    std::lock_guard<std::mutex> lock(delay_mutex_);
+    if (delay_thread_.joinable()) {
+        return;
+    }
+    delay_stopping_ = false;
+    delay_thread_ = std::thread([this]() { delay_scheduler_loop(); });
+}
+
+void routing_manager::stop_delay_worker() {
+    {
+        std::lock_guard<std::mutex> lock(delay_mutex_);
+        delay_stopping_ = true;
+    }
+    delay_cv_.notify_all();
+    if (delay_thread_.joinable()) {
+        delay_thread_.join();
+    }
+}
+
+void routing_manager::delay_scheduler_loop() {
+    std::unique_lock<std::mutex> lock(delay_mutex_);
+    while (!delay_stopping_) {
+        if (delayed_queue_.empty()) {
+            delay_cv_.wait(lock, [this]() {
+                return delay_stopping_ || !delayed_queue_.empty();
+            });
+            continue;
         }
+
+        auto earliest = std::min_element(
+            delayed_queue_.begin(), delayed_queue_.end(),
+            [](const delayed_forward& a, const delayed_forward& b) {
+                return a.due_at < b.due_at;
+            });
+        const auto now = std::chrono::steady_clock::now();
+        if (earliest->due_at > now) {
+            delay_cv_.wait_until(lock, earliest->due_at);
+            continue;
+        }
+
+        delayed_forward item = std::move(*earliest);
+        delayed_queue_.erase(earliest);
+        lock.unlock();
+        dispatch_delayed_forward(item);
+        lock.lock();
+    }
+}
+
+void routing_manager::dispatch_delayed_forward(const delayed_forward& item) {
+    if (!job_manager_) {
+        return;
+    }
+
+    auto job = job_manager_->get_job(item.job_id);
+    if (!job || job->status != job_status::pending) {
+        return;
+    }
+
+    auto started = job_manager_->start_job(item.job_id);
+    if (started.is_err()) {
+        ++total_failed_;
+        if (logger_) {
+            logger_->warn_fmt("routing_manager: Delayed forward job {} for UID {} did not start: {}",
+                             item.job_id, item.sop_instance_uid, started.error().message);
+        }
+        return;
+    }
+
+    ++total_forwarded_;
+
+    if (logger_) {
+        logger_->info_fmt("routing_manager: Started delayed forward job {} for UID {} -> {}",
+                         item.job_id, item.sop_instance_uid, item.destination_node_id);
     }
 }
 

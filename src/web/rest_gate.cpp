@@ -61,6 +61,9 @@ bool is_closed_legacy_route(crow::HTTPMethod method, std::string_view url) {
       url == "/api/v1/users" || starts_with(url, "/api/v1/users/") ||
       url == "/api/v1/jobs" || starts_with(url, "/api/v1/jobs/") ||
       url == "/api/v1/routing" || starts_with(url, "/api/v1/routing/") ||
+      url == "/api/v1/sync" || starts_with(url, "/api/v1/sync/") ||
+      url == "/api/v1/prefetch" || starts_with(url, "/api/v1/prefetch/") ||
+      url == "/api/v1/ai" || starts_with(url, "/api/v1/ai/") ||
       url == "/api/v1/remote-nodes" ||
       starts_with(url, "/api/v1/remote-nodes/")) {
     return true;

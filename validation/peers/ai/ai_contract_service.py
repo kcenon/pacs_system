@@ -4,15 +4,17 @@
 It shares no code with PACS. Each model behaves in one declared way, so every outcome the connector must
 handle can be produced on demand:
 
-  chest-cad        running on the first poll, completed on the second; writes a Comprehensive SR and a
-                   Segmentation that reference the requested study, series and instance
-  always-fails     failed, with a fixed error message
-  never-finishes   running for ever, until cancelled
-  bad-reference    completed; its SR names a study the request did not
+  chest-cad               running on the first poll, completed on the second; writes a Comprehensive SR and a
+                          Segmentation that reference the requested study, series and instance
+  always-fails            failed, with a fixed error message
+  never-finishes          running for ever, until cancelled
+  bad-reference           completed; its SR names a study the request did not
+  bad-instance-reference  completed; its SR names the requested study and series but an absent instance
 
 Every request is appended to --log as one JSON line (method, path, whether the bearer token matched,
 the parsed body), so a run can be checked against what the service actually received. Result objects
-are written to --results-dir as <SOP Instance UID>.dcm.
+are written to --results-dir as <SOP Instance UID>.dcm. When an inference request includes callback_url,
+terminal-producing models invoke that webhook asynchronously with optional --callback-token bearer auth.
 """
 import argparse
 from datetime import datetime, timezone
@@ -20,6 +22,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import threading
+import time
+import urllib.error
+import urllib.request
 import uuid
 
 from pydicom.dataset import Dataset, FileMetaDataset
@@ -34,6 +39,8 @@ MODELS = [
     dict(model_id='always-fails', name='Always fails', description='fails every request', version='1.0.0'),
     dict(model_id='never-finishes', name='Never finishes', description='runs until cancelled', version='1.0.0'),
     dict(model_id='bad-reference', name='Bad reference', description='reports on another study', version='1.0.0'),
+    dict(model_id='bad-instance-reference', name='Bad instance reference',
+         description='reports on an unknown SOP instance in the requested study and series', version='1.0.0'),
 ]
 
 
@@ -70,11 +77,13 @@ class Results:
         return ds
 
     @staticmethod
-    def evidence(request, study):
+    def evidence(request, study, source_instance=None):
         """The objects the result was made from, as PS3.3 C.17.2 Current Requested Procedure Evidence lists them."""
         instance = Dataset()
         instance.ReferencedSOPClassUID = request.get('metadata', {}).get('source_sop_class', '')
-        instance.ReferencedSOPInstanceUID = request.get('metadata', {}).get('source_sop_instance', '')
+        instance.ReferencedSOPInstanceUID = (
+            source_instance if source_instance is not None
+            else request.get('metadata', {}).get('source_sop_instance', ''))
         series = Dataset()
         series.SeriesInstanceUID = request.get('series_instance_uid', '')
         series.ReferencedSOPSequence = Sequence([instance])
@@ -89,7 +98,7 @@ class Results:
         ds.save_as(path, write_like_original=False)
         return ds.SOPInstanceUID
 
-    def report(self, request, study):
+    def report(self, request, study, source_instance=None):
         ds = self.base(COMPREHENSIVE_SR, 'SR', request, study)
         ds.CompletionFlag, ds.VerificationFlag, ds.ValueType = 'COMPLETE', 'UNVERIFIED', 'CONTAINER'
         concept = Dataset()
@@ -103,7 +112,7 @@ class Results:
         finding.ConceptNameCodeSequence = Sequence([name])
         finding.TextValue = 'nodule, 6 mm'
         ds.ContentSequence = Sequence([finding])
-        ds.CurrentRequestedProcedureEvidenceSequence = self.evidence(request, study)
+        ds.CurrentRequestedProcedureEvidenceSequence = self.evidence(request, study, source_instance=source_instance)
         return self.write(ds)
 
     def segmentation(self, request, study):
@@ -142,7 +151,73 @@ class Service:
                    started_at=None, completed_at=None, result_uids=[], error_message=None)
         with self.lock:
             self.jobs[job['job_id']] = job
+        callback_url = body.get('callback_url') or ''
+        if callback_url and body['model_id'] != 'never-finishes':
+            threading.Thread(
+                target=self._deliver_callback,
+                args=(job['job_id'], callback_url),
+                daemon=True,
+            ).start()
         return 201, dict(job_id=job['job_id'], status='pending')
+
+    def _deliver_callback(self, job_id, callback_url):
+        time.sleep(0.05)
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                return
+            while job['status'] in ('pending', 'running'):
+                self.advance(job)
+            progress = dict(pending=0, running=50).get(job['status'], 100)
+            payload = dict(
+                job_id=job_id,
+                status=job['status'],
+                progress=progress,
+                message=f'{job["status"]} after {job["polls"]} polls',
+                error_message=job['error_message'],
+                created_at=job['created_at'],
+                started_at=job['started_at'],
+                completed_at=job['completed_at'],
+                result_uids=list(job['result_uids']),
+            )
+        headers = {'Content-Type': 'application/json'}
+        if self.args.callback_token:
+            headers['Authorization'] = f'Bearer {self.args.callback_token}'
+        req = urllib.request.Request(
+            callback_url,
+            data=json.dumps(payload).encode(),
+            headers=headers,
+            method='POST',
+        )
+        cb_status = 0
+        cb_reply = None
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                cb_status = resp.status
+                raw_reply = resp.read().decode(errors='replace')
+                try:
+                    cb_reply = json.loads(raw_reply) if raw_reply else None
+                except ValueError:
+                    cb_reply = raw_reply
+        except urllib.error.HTTPError as exc:
+            cb_status = exc.code
+            raw_reply = exc.read().decode(errors='replace') if exc.fp else str(exc)
+            try:
+                cb_reply = json.loads(raw_reply) if raw_reply else None
+            except ValueError:
+                cb_reply = raw_reply
+        except Exception as exc:  # noqa: BLE001
+            cb_status = 0
+            cb_reply = dict(error=str(exc))
+        self.record(dict(
+            time=now(),
+            method='CALLBACK_POST',
+            path=callback_url,
+            authorized=bool(self.args.callback_token),
+            body=payload,
+            status=cb_status,
+            reply=cb_reply,
+        ))
 
     def advance(self, job):
         """One poll moves a job along the path its model declares."""
@@ -161,6 +236,22 @@ class Service:
                        result_uids=[self.results.report(request, study), self.results.segmentation(request, study)])
         elif model == 'bad-reference':
             job.update(status='completed', completed_at=now(), result_uids=[self.results.report(request, new_uid())])
+        elif model == 'bad-instance-reference':
+            study = request['study_instance_uid']
+            job.update(status='completed', completed_at=now(),
+                       result_uids=[self.results.report(request, study, source_instance=new_uid())])
+
+    def result_bytes(self, job_id, sop_uid):
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                return 404, dict(error=f'no job {job_id}')
+            if sop_uid not in job['result_uids']:
+                return 404, dict(error=f'no result {sop_uid} for job {job_id}')
+        path = self.results.directory / f'{sop_uid}.dcm'
+        if not path.is_file():
+            return 404, dict(error=f'missing result file {sop_uid}')
+        return 200, path.read_bytes()
 
     def status(self, job_id):
         with self.lock:
@@ -199,6 +290,14 @@ def handler_for(service):
             self.end_headers()
             self.wfile.write(data)
 
+        def reply_bytes(self, status, data, content_type):
+            self.send_response(status)
+            self.send_header('Content-Type', content_type)
+            self.send_header('Content-Length', str(len(data)))
+            self.send_header('Connection', 'close')
+            self.end_headers()
+            self.wfile.write(data)
+
         def route(self, method, authorized, body):
             if not self.path.startswith(service.args.base):
                 return 404, dict(error='unknown path')
@@ -214,6 +313,11 @@ def handler_for(service):
                 return (200, found[0]) if found else (404, dict(error='unknown model'))
             if route == '/inference' and method == 'POST':
                 return service.submit(body)
+            if route.startswith('/inference/') and '/results/' in route and method == 'GET':
+                job_id, _, sop_uid = route[len('/inference/'):].partition('/results/')
+                if '/' in sop_uid or not job_id or not sop_uid:
+                    return 404, dict(error='unknown route')
+                return service.result_bytes(job_id, sop_uid)
             if route.startswith('/inference/') and method == 'GET':
                 return service.status(route[len('/inference/'):])
             if route.startswith('/inference/') and method == 'DELETE':
@@ -229,9 +333,15 @@ def handler_for(service):
                 body = raw.decode(errors='replace')
             authorized = not service.args.token or self.headers.get('Authorization') == f'Bearer {service.args.token}'
             status, document = self.route(method, authorized, body)
-            service.record(dict(time=now(), method=method, path=self.path, authorized=authorized, body=body,
-                                status=status, reply=document))
-            self.reply(status, document)
+            if isinstance(document, (bytes, bytearray)):
+                raw_bytes = bytes(document)
+                service.record(dict(time=now(), method=method, path=self.path, authorized=authorized, body=body,
+                                    status=status, reply=dict(bytes=len(raw_bytes))))
+                self.reply_bytes(status, raw_bytes, 'application/dicom')
+            else:
+                service.record(dict(time=now(), method=method, path=self.path, authorized=authorized, body=body,
+                                    status=status, reply=document))
+                self.reply(status, document)
 
         def do_GET(self):
             self.handle_any('GET')
@@ -252,6 +362,7 @@ def main():
     parser.add_argument('--results-dir', required=True)
     parser.add_argument('--log', required=True)
     parser.add_argument('--token', default='')
+    parser.add_argument('--callback-token', default='')
     args = parser.parse_args()
     server = ThreadingHTTPServer(('127.0.0.1', args.port), handler_for(Service(args)))
     server.serve_forever()

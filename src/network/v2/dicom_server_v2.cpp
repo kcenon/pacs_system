@@ -394,6 +394,11 @@ void dicom_server_v2::on_error(error_callback callback) {
     on_error_cb_ = std::move(callback);
 }
 
+void dicom_server_v2::on_dimse_handled(dimse_handled_callback callback) {
+    std::lock_guard<std::mutex> lock(callback_mutex_);
+    on_dimse_handled_cb_ = std::move(callback);
+}
+
 // =============================================================================
 // Network System Callbacks
 // =============================================================================
@@ -602,6 +607,18 @@ void dicom_server_v2::create_handler(
     handler->set_error_callback(
         [this](const std::string& /*sid*/, const std::string& error) {
             report_error(error);
+        });
+
+    handler->set_dimse_handled_callback(
+        [this](dimse::command_field cmd, bool success, std::chrono::microseconds elapsed) {
+            dimse_handled_callback cb;
+            {
+                std::lock_guard<std::mutex> lock(callback_mutex_);
+                cb = on_dimse_handled_cb_;
+            }
+            if (cb) {
+                cb(cmd, success, elapsed);
+            }
         });
 
     // Register handler

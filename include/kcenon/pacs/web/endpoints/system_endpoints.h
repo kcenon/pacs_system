@@ -53,7 +53,13 @@ namespace kcenon::pacs::client {
 class remote_node_manager;
 class job_manager;
 class routing_manager;
+class sync_manager;
+class prefetch_manager;
 } // namespace kcenon::pacs::client
+
+namespace kcenon::pacs::ai {
+class ai_result_handler;
+} // namespace kcenon::pacs::ai
 
 namespace kcenon::pacs::web {
 
@@ -90,6 +96,15 @@ struct rest_server_context {
 
   /// Routing manager for auto-forwarding rules
   std::shared_ptr<client::routing_manager> routing_manager;
+
+  /// Sync manager for remote PACS synchronization
+  std::shared_ptr<client::sync_manager> sync_manager;
+
+  /// Prefetch manager for proactive study retrieval
+  std::shared_ptr<client::prefetch_manager> prefetch_manager;
+
+  /// AI result handler for SR/SEG/PR ingestion and provenance queries
+  std::shared_ptr<ai::ai_result_handler> ai_result_handler;
 
   /// DICOM server for live association management
   std::shared_ptr<network::dicom_server> dicom_server;

@@ -140,6 +140,10 @@ public:
     /// Callback type for error events
     using error_callback = std::function<void(const std::string& error)>;
 
+    /// Callback type invoked after a DIMSE request is dispatched to a service
+    using dimse_handled_callback =
+        kcenon::pacs::network::v2::dimse_handled_callback;
+
     // =========================================================================
     // Construction / Destruction
     // =========================================================================
@@ -276,6 +280,12 @@ public:
      * @param callback Function to call on server errors
      */
     void on_error(error_callback callback);
+
+    /**
+     * @brief Set callback invoked after a DIMSE request completes service dispatch
+     * @param callback Function called with command field, success state, and elapsed duration
+     */
+    void on_dimse_handled(dimse_handled_callback callback);
 
     // =========================================================================
     // Security / Access Control
@@ -466,6 +476,9 @@ private:
 
     /// Error callback
     error_callback on_error_cb_;
+
+    /// DIMSE handled callback
+    dimse_handled_callback on_dimse_handled_cb_;
 
     /// Callback mutex
     mutable std::mutex callback_mutex_;

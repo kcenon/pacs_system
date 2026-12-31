@@ -25,6 +25,7 @@
 #include "query_scu.h"
 #include "retrieve_scp.h"
 #include "kcenon/pacs/core/dicom_dataset.h"
+#include "kcenon/pacs/encoding/transfer_syntax.h"
 #include "kcenon/pacs/network/association.h"
 #include "kcenon/pacs/network/dimse/dimse_message.h"
 #include "kcenon/pacs/di/ilogger.h"
@@ -195,7 +196,20 @@ using retrieve_progress_callback = std::function<void(const retrieve_progress&)>
  * @param dataset The received DICOM dataset
  * @return true to continue receiving, false to cancel
  */
+/// Callback type for receiving instances during C-GET
 using instance_receive_callback = std::function<bool(const core::dicom_dataset&)>;
+
+/**
+ * @brief Streaming C-STORE sub-operation handler for C-GET retrieval
+ *
+ * When registered on retrieve_scu, invoked synchronously for every incoming
+ * C-STORE-RQ on the C-GET association with the decoded dataset and negotiated
+ * presentation-context transfer syntax, returning the DIMSE C-STORE-RSP status
+ * code (e.g. 0x0000 success, 0x0111 duplicate refusal, 0xA700 out of resources).
+ */
+using c_get_store_handler = std::function<uint16_t(
+    const core::dicom_dataset& dataset,
+    const encoding::transfer_syntax& syntax)>;
 
 // =============================================================================
 // Retrieve SCU Configuration
@@ -499,6 +513,17 @@ public:
     void set_config(const retrieve_scu_config& config);
 
     /**
+     * @brief Register a streaming handler for incoming C-STORE sub-operations during C-GET
+     *
+     * When set, each incoming dataset during perform_get() is passed directly to @p handler
+     * instead of accumulating copies in retrieve_result::received_instances, and the
+     * returned DIMSE status code is sent in C-STORE-RSP.
+     *
+     * @param handler Callback archiving each received dataset, or empty to buffer in memory
+     */
+    void set_c_get_store_handler(c_get_store_handler handler);
+
+    /**
      * @brief Set the move destination AE title
      *
      * @param ae_title The destination AE title for C-MOVE operations
@@ -603,6 +628,9 @@ private:
 
     /// Configuration
     retrieve_scu_config config_;
+
+    /// Optional streaming handler for incoming C-GET C-STORE sub-operations
+    c_get_store_handler c_get_store_handler_;
 
     /// Message ID counter
     std::atomic<uint16_t> message_id_counter_{1};

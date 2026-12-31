@@ -5,13 +5,27 @@
  * @see Issue #541 - Implement Prefetch Manager for Proactive Data Loading
  */
 
+#include <kcenon/pacs/client/job_manager.h>
 #include <kcenon/pacs/client/prefetch_manager.h>
 #include <kcenon/pacs/client/prefetch_types.h>
+#include <kcenon/pacs/client/remote_node_manager.h>
 #include <kcenon/pacs/di/ilogger.h>
+#include <kcenon/pacs/storage/index_database.h>
+#include <kcenon/pacs/storage/job_repository.h>
+#include <kcenon/pacs/storage/node_repository.h>
+#ifdef PACS_WITH_DATABASE_SYSTEM
+#include <kcenon/pacs/storage/pacs_database_adapter.h>
+#include <kcenon/pacs/storage/prefetch_history_repository.h>
+#include <kcenon/pacs/storage/prefetch_rule_repository.h>
+#else
+#include <kcenon/pacs/storage/prefetch_repository.h>
+#endif
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <atomic>
 #include <chrono>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -458,4 +472,58 @@ TEST_CASE("prefetch_manager cleanup on destruction", "[prefetch_manager]") {
         // If we get here without hanging, threads were stopped properly
         CHECK(true);
     }
+}
+
+TEST_CASE("prefetch_manager persists rules on a fresh index database", "[prefetch_manager][persistence]") {
+    static std::atomic<uint64_t> counter{0};
+    const auto temp_dir = std::filesystem::temp_directory_path() /
+        ("pacs_prefetch_fresh_" + std::to_string(counter.fetch_add(1)));
+    std::filesystem::create_directories(temp_dir);
+
+    {
+        auto db_res = kcenon::pacs::storage::index_database::open((temp_dir / "index.db").string());
+        REQUIRE(db_res.is_ok());
+        auto& db = db_res.value();
+
+#ifdef PACS_WITH_DATABASE_SYSTEM
+        auto handle = db->db_adapter();
+#else
+        auto handle = db->native_handle();
+#endif
+        auto node_repo = std::make_shared<kcenon::pacs::storage::node_repository>(handle);
+        auto job_repo = std::make_shared<kcenon::pacs::storage::job_repository>(handle);
+        node_manager_config node_cfg;
+        node_cfg.auto_start_health_check = false;
+        auto node_mgr = std::make_shared<remote_node_manager>(node_repo, node_cfg);
+        auto job_mgr = std::make_shared<job_manager>(job_repo, node_mgr);
+
+#ifdef PACS_WITH_DATABASE_SYSTEM
+        prefetch_repositories repos{
+            std::make_shared<kcenon::pacs::storage::prefetch_rule_repository>(handle),
+            std::make_shared<kcenon::pacs::storage::prefetch_history_repository>(handle)};
+        auto manager = std::make_unique<prefetch_manager>(repos, node_mgr, job_mgr);
+#else
+        auto prefetch_repo = std::make_shared<kcenon::pacs::storage::prefetch_repository>(handle);
+        REQUIRE(prefetch_repo->initialize_tables().is_ok());
+        auto manager = std::make_unique<prefetch_manager>(prefetch_repo, node_mgr, job_mgr);
+#endif
+
+        prefetch_rule rule;
+        rule.rule_id = "fresh-db-rule";
+        rule.name = "Fresh DB Rule";
+        rule.enabled = true;
+        rule.trigger = prefetch_trigger::prior_studies;
+        rule.modality_filter = "OT";
+        rule.source_node_ids = {"node-a"};
+        rule.max_prior_studies = 5;
+        REQUIRE(manager->add_rule(rule).is_ok());
+
+        const auto listed = manager->list_rules();
+        REQUIRE(listed.size() == 1);
+        CHECK(listed.front().rule_id == "fresh-db-rule");
+        CHECK(listed.front().name == "Fresh DB Rule");
+    }
+
+    std::error_code ec;
+    std::filesystem::remove_all(temp_dir, ec);
 }

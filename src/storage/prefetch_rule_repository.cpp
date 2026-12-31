@@ -67,8 +67,34 @@ namespace {
 }  // namespace
 
 prefetch_rule_repository::prefetch_rule_repository(
-    std::shared_ptr<pacs_database_adapter> db)
-    : base_repository(std::move(db), "prefetch_rules", "rule_id") {}
+    std::shared_ptr<pacs_database_adapter> db_adapter)
+    : base_repository(std::move(db_adapter), "prefetch_rules", "rule_id") {
+    if (db() && db()->is_connected()) {
+        (void)db()->open_session().execute(R"(
+            CREATE TABLE IF NOT EXISTS prefetch_rules (
+                pk INTEGER PRIMARY KEY AUTOINCREMENT,
+                rule_id TEXT UNIQUE NOT NULL,
+                name TEXT NOT NULL,
+                enabled INTEGER DEFAULT 1,
+                trigger_type TEXT NOT NULL,
+                modality_filter TEXT,
+                body_part_filter TEXT,
+                station_ae_filter TEXT,
+                prior_lookback_hours INTEGER DEFAULT 8760,
+                max_prior_studies INTEGER DEFAULT 3,
+                prior_modalities_json TEXT,
+                source_node_ids_json TEXT NOT NULL,
+                schedule_cron TEXT,
+                advance_time_minutes INTEGER DEFAULT 60,
+                triggered_count INTEGER DEFAULT 0,
+                studies_prefetched INTEGER DEFAULT 0,
+                last_triggered TIMESTAMP,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        )");
+    }
+}
 
 auto prefetch_rule_repository::find_by_rule_id(std::string_view rule_id)
     -> result_type {

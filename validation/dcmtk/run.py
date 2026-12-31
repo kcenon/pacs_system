@@ -812,8 +812,6 @@ class Validation:
             except Exception as exc:
                 counts['detail'] += f'; no individual results from ai/ai-contract.xml: {exc}'
             return counts
-        if spec.get('kind') == 'ai-provider':
-            return self.probe_matrix(spec, HERE/'tests/ai_probe.py', 'ai-provider', extra=['--provider'])
         if spec.get('kind') == 'ihe-xds':
             counts = self.probe_matrix(spec, HERE/'tests/ihe_xds_probe.py', 'ihe-xds')
             try:

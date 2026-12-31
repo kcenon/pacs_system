@@ -20,9 +20,12 @@
 #include "kcenon/pacs/storage/index_database.h"
 #include "kcenon/pacs/core/dicom_file.h"
 #include "kcenon/pacs/core/dicom_tag_constants.h"
+#include "kcenon/pacs/encoding/transfer_syntax.h"
 #include "kcenon/pacs/encoding/vr_type.h"
+#include "kcenon/pacs/network/pdu_types.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -75,6 +78,70 @@ std::string generate_uuid() {
     return oss.str();
 }
 
+struct c_get_contexts {
+    std::vector<std::string> sop_classes;
+    std::vector<network::scp_scu_role_selection> role_selections;
+};
+
+[[nodiscard]] c_get_contexts build_c_get_contexts() {
+    c_get_contexts ctx;
+    ctx.sop_classes.push_back(std::string(services::study_root_get_sop_class_uid));
+
+    static constexpr std::array<std::string_view, 42> kStorageSops = {
+        "1.2.840.10008.5.1.4.1.1.1",        // CR Image Storage
+        "1.2.840.10008.5.1.4.1.1.1.1",      // DX Image Storage - For Presentation
+        "1.2.840.10008.5.1.4.1.1.1.1.1",    // DX Image Storage - For Processing
+        "1.2.840.10008.5.1.4.1.1.1.2",      // MG Image Storage - For Presentation
+        "1.2.840.10008.5.1.4.1.1.1.2.1",    // MG Image Storage - For Processing
+        "1.2.840.10008.5.1.4.1.1.2",        // CT Image Storage
+        "1.2.840.10008.5.1.4.1.1.2.1",      // Enhanced CT Image Storage
+        "1.2.840.10008.5.1.4.1.1.3.1",      // US Multi-frame Image Storage
+        "1.2.840.10008.5.1.4.1.1.4",        // MR Image Storage
+        "1.2.840.10008.5.1.4.1.1.4.1",      // Enhanced MR Image Storage
+        "1.2.840.10008.5.1.4.1.1.6.1",      // US Image Storage
+        "1.2.840.10008.5.1.4.1.1.7",        // Secondary Capture Image Storage
+        "1.2.840.10008.5.1.4.1.1.7.1",      // Multi-frame Single Bit SC
+        "1.2.840.10008.5.1.4.1.1.7.2",      // Multi-frame Grayscale Byte SC
+        "1.2.840.10008.5.1.4.1.1.7.3",      // Multi-frame Grayscale Word SC
+        "1.2.840.10008.5.1.4.1.1.7.4",      // Multi-frame True Color SC
+        "1.2.840.10008.5.1.4.1.1.11.1",     // Grayscale Softcopy PS
+        "1.2.840.10008.5.1.4.1.1.11.2",     // Color Softcopy PS
+        "1.2.840.10008.5.1.4.1.1.11.3",     // Pseudo-Color Softcopy PS
+        "1.2.840.10008.5.1.4.1.1.11.4",     // Blending Softcopy PS
+        "1.2.840.10008.5.1.4.1.1.12.1",     // X-Ray Angiographic Image Storage
+        "1.2.840.10008.5.1.4.1.1.12.2",     // X-Ray Radiofluoroscopic Image Storage
+        "1.2.840.10008.5.1.4.1.1.13.1.3",   // Breast Tomosynthesis Image Storage
+        "1.2.840.10008.5.1.4.1.1.20",       // Nuclear Medicine Image Storage
+        "1.2.840.10008.5.1.4.1.1.66",       // Raw Data Storage
+        "1.2.840.10008.5.1.4.1.1.66.4",     // Segmentation Storage
+        "1.2.840.10008.5.1.4.1.1.66.5",     // Surface Segmentation Storage
+        "1.2.840.10008.5.1.4.1.1.77.1.5.1", // Ophthalmic Photography 8 Bit
+        "1.2.840.10008.5.1.4.1.1.77.1.5.2", // Ophthalmic Photography 16 Bit
+        "1.2.840.10008.5.1.4.1.1.77.1.6",   // VL Whole Slide Microscopy Image Storage
+        "1.2.840.10008.5.1.4.1.1.88.11",    // Basic Text SR Storage
+        "1.2.840.10008.5.1.4.1.1.88.22",    // Enhanced SR Storage
+        "1.2.840.10008.5.1.4.1.1.88.33",    // Comprehensive SR Storage
+        "1.2.840.10008.5.1.4.1.1.88.34",    // Comprehensive 3D SR Storage
+        "1.2.840.10008.5.1.4.1.1.104.1",    // Encapsulated PDF Storage
+        "1.2.840.10008.5.1.4.1.1.128",      // PET Image Storage
+        "1.2.840.10008.5.1.4.1.1.481.1",    // RT Image Storage
+        "1.2.840.10008.5.1.4.1.1.481.2",    // RT Dose Storage
+        "1.2.840.10008.5.1.4.1.1.481.3",    // RT Structure Set Storage
+        "1.2.840.10008.5.1.4.1.1.481.5",    // RT Plan Storage
+        "1.2.840.10008.5.1.4.1.1.2.2",      // Legacy Converted Enhanced CT
+        "1.2.840.10008.5.1.4.1.1.4.4",      // Legacy Converted Enhanced MR
+    };
+
+    ctx.sop_classes.reserve(1 + kStorageSops.size());
+    ctx.role_selections.reserve(kStorageSops.size());
+    for (const auto sop : kStorageSops) {
+        std::string uid(sop);
+        ctx.sop_classes.push_back(uid);
+        ctx.role_selections.emplace_back(std::move(uid), false, true);
+    }
+    return ctx;
+}
+
 }  // namespace
 
 // =============================================================================
@@ -113,6 +180,9 @@ struct job_manager::impl {
 
     /// Whether this archive holds a study; sync and prefetch jobs retrieve the studies it lacks
     job_manager::study_presence presence;
+
+    /// Where C-GET retrieve/sync/prefetch jobs archive received instances
+    job_manager::instance_archiver archiver;
 
     // Job cache (for quick access)
     std::unordered_map<std::string, job_record> job_cache;
@@ -473,10 +543,19 @@ struct job_manager::impl {
 
         // Determine SOP classes needed based on retrieve type
         std::vector<std::string> sop_classes;
+        std::vector<network::scp_scu_role_selection> role_selections;
+        const bool use_get = !node.supports_move && node.supports_get;
         if (node.supports_move) {
             sop_classes.push_back(std::string(services::study_root_move_sop_class_uid));
-        } else if (node.supports_get) {
-            sop_classes.push_back(std::string(services::study_root_get_sop_class_uid));
+        } else if (use_get) {
+            if (!archiver) {
+                complete_job(job.job_id, job_status::failed,
+                             "No local archive configured for C-GET persistence");
+                return;
+            }
+            auto cget = build_c_get_contexts();
+            sop_classes = std::move(cget.sop_classes);
+            role_selections = std::move(cget.role_selections);
         } else {
             complete_job(job.job_id, job_status::failed,
                          "Node does not support C-MOVE or C-GET");
@@ -485,7 +564,7 @@ struct job_manager::impl {
 
         // Acquire association
         auto assoc_result = node_manager->acquire_association(
-            job.source_node_id, sop_classes);
+            job.source_node_id, sop_classes, role_selections);
         if (assoc_result.is_err()) {
             complete_job(job.job_id, job_status::failed,
                          "Failed to acquire association: " + assoc_result.error().message);
@@ -496,9 +575,9 @@ struct job_manager::impl {
 
         // Configure retrieve SCU
         services::retrieve_scu_config retrieve_config;
-        retrieve_config.mode = node.supports_move
-            ? services::retrieve_mode::c_move
-            : services::retrieve_mode::c_get;
+        retrieve_config.mode = use_get
+            ? services::retrieve_mode::c_get
+            : services::retrieve_mode::c_move;
         retrieve_config.model = services::query_model::study_root;
 
         // Set level based on job scope
@@ -516,6 +595,9 @@ struct job_manager::impl {
         }
 
         services::retrieve_scu scu(retrieve_config, logger);
+        if (use_get) {
+            scu.set_c_get_store_handler(archiver);
+        }
 
         // Track progress
         job_progress progress;
@@ -1145,17 +1227,32 @@ struct job_manager::impl {
         std::string error;
     };
 
-    /// One study by C-MOVE to this archive. C-GET would hand the objects to this job, which has
-    /// nowhere to store them, so a node without C-MOVE fails rather than reporting a transfer.
+    /// Retrieve one study into this archive via C-MOVE, or via C-GET when the node supports
+    /// only C-GET and an instance_archiver is configured.
     study_transfer move_study(const remote_node& node, const std::string& study_uid) {
         study_transfer outcome;
-        if (!node.supports_move) {
-            outcome.error = "Node " + node.node_id + " does not support C-MOVE";
+        const bool use_get = !node.supports_move && node.supports_get;
+        if (!node.supports_move && !node.supports_get) {
+            outcome.error = "Node " + node.node_id + " does not support C-MOVE or C-GET";
             return outcome;
         }
-        const std::vector<std::string> sop_classes{
-            std::string(services::study_root_move_sop_class_uid)};
-        auto assoc_result = node_manager->acquire_association(node.node_id, sop_classes);
+        if (use_get && !archiver) {
+            outcome.error = "No local archive configured for C-GET persistence";
+            return outcome;
+        }
+
+        std::vector<std::string> sop_classes;
+        std::vector<network::scp_scu_role_selection> role_selections;
+        if (use_get) {
+            auto cget = build_c_get_contexts();
+            sop_classes = std::move(cget.sop_classes);
+            role_selections = std::move(cget.role_selections);
+        } else {
+            sop_classes.push_back(std::string(services::study_root_move_sop_class_uid));
+        }
+
+        auto assoc_result = node_manager->acquire_association(
+            node.node_id, sop_classes, role_selections);
         if (assoc_result.is_err()) {
             outcome.error = "Failed to acquire association: " + assoc_result.error().message;
             return outcome;
@@ -1163,11 +1260,18 @@ struct job_manager::impl {
         auto assoc = std::move(assoc_result.value());
 
         services::retrieve_scu_config retrieve_config;
-        retrieve_config.mode = services::retrieve_mode::c_move;
+        retrieve_config.mode = use_get
+            ? services::retrieve_mode::c_get
+            : services::retrieve_mode::c_move;
         retrieve_config.model = services::query_model::study_root;
         retrieve_config.level = services::query_level::study;
-        retrieve_config.move_destination = config.local_ae_title;
+        if (!use_get) {
+            retrieve_config.move_destination = config.local_ae_title;
+        }
         services::retrieve_scu scu(retrieve_config, logger);
+        if (use_get) {
+            scu.set_c_get_store_handler(archiver);
+        }
         auto result = scu.retrieve_study(*assoc, study_uid);
         node_manager->release_association(node.node_id, std::move(assoc));
 
@@ -1505,6 +1609,10 @@ void job_manager::set_instance_locator(instance_locator locator) {
 
 void job_manager::set_study_presence(study_presence presence) {
     impl_->presence = std::move(presence);
+}
+
+void job_manager::set_instance_archiver(instance_archiver archiver) {
+    impl_->archiver = std::move(archiver);
 }
 
 kcenon::pacs::VoidResult job_manager::start_job(std::string_view job_id) {

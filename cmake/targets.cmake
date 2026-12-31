@@ -898,6 +898,8 @@ if(TARGET Crow::Crow)
         src/web/endpoints/remote_nodes_endpoints.cpp
         src/web/endpoints/jobs_endpoints.cpp
         src/web/endpoints/routing_endpoints.cpp
+        src/web/endpoints/sync_endpoints.cpp
+        src/web/endpoints/prefetch_endpoints.cpp
         src/web/endpoints/thumbnail_endpoints.cpp
         src/web/endpoints/metadata_endpoints.cpp
         src/web/endpoints/annotation_endpoints.cpp
@@ -910,6 +912,15 @@ if(TARGET Crow::Crow)
         src/web/auth/jwks_provider.cpp
         src/web/auth/oauth2_middleware.cpp
     )
+
+    # Add AI endpoints conditionally (requires pacs_ai)
+    if(TARGET pacs_ai)
+        target_sources(pacs_web PRIVATE
+            src/web/endpoints/ai_endpoints.cpp
+        )
+        target_link_libraries(pacs_web PUBLIC pacs_ai)
+        target_compile_definitions(pacs_web PUBLIC PACS_WITH_AI)
+    endif()
 
     # Add metrics endpoints conditionally (use TARGET check, not CMake variable)
     if(TARGET database)

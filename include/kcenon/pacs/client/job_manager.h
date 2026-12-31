@@ -38,6 +38,14 @@
 #include <vector>
 
 // Forward declarations
+namespace kcenon::pacs::core {
+class dicom_dataset;
+}
+
+namespace kcenon::pacs::encoding {
+class transfer_syntax;
+}
+
 namespace kcenon::pacs::storage {
 class job_repository;
 }
@@ -253,13 +261,35 @@ public:
     /**
      * @brief Set how sync and prefetch jobs learn what this archive already holds
      *
-     * Sync and prefetch jobs query their node, then move by C-MOVE each study it holds and this
-     * says the archive does not. Without it they fail: they used to report completion after the
-     * query alone, without retrieving anything (#1323). Set it before jobs run.
+     * Sync and prefetch jobs query their node, then retrieve by C-MOVE or C-GET each study it
+     * holds and this says the archive does not. Without it they fail: they used to report completion
+     * after the query alone, without retrieving anything (#1323). Set it before jobs run.
      *
      * @param presence Function telling whether a study is held here
      */
     void set_study_presence(study_presence presence);
+
+    /**
+     * @brief Archives one dataset received during C-GET retrieval and returns its DIMSE status
+     *
+     * @param dataset Received DICOM dataset
+     * @param syntax Negotiated presentation context transfer syntax
+     * @return DIMSE C-STORE-RSP status (e.g. 0x0000 success, 0x0111 duplicate refusal)
+     */
+    using instance_archiver = std::function<uint16_t(
+        const core::dicom_dataset& dataset,
+        const encoding::transfer_syntax& syntax)>;
+
+    /**
+     * @brief Set where C-GET retrieve, sync and prefetch jobs archive received instances
+     *
+     * When set, incoming C-STORE sub-operations on a C-GET association are persisted to this
+     * archive instead of being discarded in memory, allowing retrieve/sync/prefetch jobs against
+     * C-GET-only nodes (#1323). Set before jobs run.
+     *
+     * @param archiver Callback persisting each received dataset and returning its C-STORE status
+     */
+    void set_instance_archiver(instance_archiver archiver);
 
     /**
      * @brief Pause a running or queued job

@@ -138,6 +138,26 @@ class LaneTests(unittest.TestCase):
     setUp = GateTests.setUp
     evaluate = GateTests.evaluate
 
+    def with_synthetic_provider_component(self):
+        """Inject a full-only provider component to exercise lane exclusion and validation contracts."""
+        comp_id = 'component.synthetic_provider'
+        if not any(c['id'] == comp_id for c in self.manifest['components']):
+            self.manifest['components'].append(dict(
+                id=comp_id,
+                kind='synthetic-provider',
+                args=[],
+                timeout_seconds=300,
+                lanes=['full'],
+                lane_exclusion=dict(
+                    category='provider',
+                    reason='Synthetic provider endpoint and account required for lane policy testing.')))
+            ai = next(f for f in self.manifest['features'] if f['id'] == 'ai')
+            ai['components'].append(comp_id)
+            for report in self.reports:
+                if report['profile'] == 'uncompressed':
+                    report['cases'].append(dict(id=comp_id, status='passed', tests=1, failed=0, skipped=0))
+        return comp_id
+
     def pr_lane(self):
         """Turn the complete evidence of setUp into what a pr-lane run records."""
         outside = [c['id'] for c in self.manifest['components'] if 'pr' not in c.get('lanes', self.manifest['lanes'])]
@@ -147,16 +167,16 @@ class LaneTests(unittest.TestCase):
             report['cases'] = [case for case in report['cases'] if case['id'] not in outside]
         return outside
 
-    def test_repository_manifest_leaves_only_the_provider_out_of_the_pr_lane(self):
+    def test_repository_manifest_has_no_retired_ai_provider_or_pr_exclusions(self):
         self.assertEqual(set(self.manifest['lanes']), {'full', 'pr'})
         outside = [c for c in self.manifest['components'] if 'pr' not in c.get('lanes', self.manifest['lanes'])]
-        self.assertEqual([c['id'] for c in outside], ['component.ai_provider'])
-        self.assertEqual(outside[0]['lanes'], ['full'])
-        self.assertEqual(outside[0]['lane_exclusion']['category'], 'provider')
+        self.assertEqual(outside, [])
+        self.assertFalse(any(c['id'] == 'component.ai_provider' for c in self.manifest['components']))
         ai = next(f for f in self.manifest['features'] if f['id'] == 'ai')
-        self.assertIn('component.ai_provider', ai['components'])
+        self.assertNotIn('component.ai_provider', ai['components'])
 
     def test_pr_lane_passes_its_cases_without_certifying_completeness(self):
+        comp_id = self.with_synthetic_provider_component()
         outside = self.pr_lane()
         result = self.evaluate()
         self.assertEqual(result['status'], 'passed')
@@ -165,7 +185,7 @@ class LaneTests(unittest.TestCase):
         self.assertTrue(result['coverage_gaps'])
         self.assertEqual([c['id'] for c in result['outside_lane']], outside)
         ai = next(f for f in result['features'] if f['id'] == 'ai')
-        self.assertEqual((ai['status'], ai['outside_lane']), ('incomplete', ['component.ai_provider']))
+        self.assertEqual((ai['status'], ai['outside_lane']), ('incomplete', [comp_id]))
 
     def test_pr_lane_fails_on_any_selected_case_that_did_not_pass(self):
         self.pr_lane()
@@ -182,19 +202,21 @@ class LaneTests(unittest.TestCase):
         self.assertIn('uncompressed: missing component.ai_contract', self.evaluate()['validation_errors'])
 
     def test_pr_lane_fails_when_a_left_out_component_reports_a_failure(self):
+        comp_id = self.with_synthetic_provider_component()
         self.pr_lane()
-        self.reports[0]['cases'].append(dict(id='component.ai_provider', status='failed', tests=1, failed=1, skipped=0))
-        self.assertIn('uncompressed: additional failure component.ai_provider', self.evaluate()['validation_errors'])
+        self.reports[0]['cases'].append(dict(id=comp_id, status='failed', tests=1, failed=1, skipped=0))
+        self.assertIn(f'uncompressed: additional failure {comp_id}', self.evaluate()['validation_errors'])
 
     def test_full_lane_requires_what_the_pr_lane_leaves_out(self):
+        comp_id = self.with_synthetic_provider_component()
         self.provenance['lane'] = 'full'
         for report in self.reports:
             report['lane'] = 'full'
-        self.reports[0]['cases'] = [case for case in self.reports[0]['cases'] if case['id'] != 'component.ai_provider']
+        self.reports[0]['cases'] = [case for case in self.reports[0]['cases'] if case['id'] != comp_id]
         result = self.evaluate()
         self.assertEqual(result['status'], 'failed')
         self.assertTrue(result['certifies_completeness'])
-        self.assertIn('uncompressed: missing component.ai_provider', result['validation_errors'])
+        self.assertIn(f'uncompressed: missing {comp_id}', result['validation_errors'])
 
     def test_a_report_from_another_lane_or_an_unknown_lane_fails(self):
         self.pr_lane()
@@ -208,12 +230,13 @@ class LaneTests(unittest.TestCase):
         self.assertIn('unknown lane: nightly', result['validation_errors'])
 
     def test_manifest_rejects_a_lane_exclusion_it_cannot_justify(self):
+        comp_id = self.with_synthetic_provider_component()
         for mutation in [dict(lanes=['pr']), dict(lanes=[]), dict(lanes=['full', 'full']), dict(lanes=['full', 'nightly']),
                          dict(lane_exclusion=dict(category='convenience', reason='slow')),
                          dict(lane_exclusion=dict(category='provider', reason='')), dict(lane_exclusion=None)]:
             with self.subTest(mutation=mutation):
                 manifest = copy.deepcopy(self.manifest)
-                target = next(c for c in manifest['components'] if c['id'] == 'component.ai_provider')
+                target = next(c for c in manifest['components'] if c['id'] == comp_id)
                 target.update(mutation)
                 if target['lane_exclusion'] is None:
                     del target['lane_exclusion']
@@ -232,6 +255,7 @@ class LaneTests(unittest.TestCase):
             validate_manifest(manifest)
 
     def test_summary_names_the_lane_and_what_it_does_not_certify(self):
+        comp_id = self.with_synthetic_provider_component()
         with tempfile.TemporaryDirectory() as directory:
             save_summary(directory, self.evaluate())
             self.assertTrue((Path(directory)/'summary.txt').read_text().startswith('PACS full validation: FAILED\n'))
@@ -243,7 +267,7 @@ class LaneTests(unittest.TestCase):
         self.assertTrue(text.startswith(
             'PACS validation, lane pr: PASSED\nCompleteness: not certified by this lane; the full lane judges it '
             f'(coverage gaps: {len(summary["coverage_gaps"])}; required components outside this lane: 1).\n'))
-        self.assertIn('\ncomponent.ai_provider (lanes: full; provider): ', text)
+        self.assertIn(f'\n{comp_id} (lanes: full; provider): ', text)
 
 
 class TopologyTests(unittest.TestCase):

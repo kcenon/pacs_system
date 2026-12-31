@@ -67,8 +67,30 @@ namespace {
 }  // namespace
 
 prefetch_history_repository::prefetch_history_repository(
-    std::shared_ptr<pacs_database_adapter> db)
-    : base_repository(std::move(db), "prefetch_history", "pk") {}
+    std::shared_ptr<pacs_database_adapter> db_adapter)
+    : base_repository(std::move(db_adapter), "prefetch_history", "pk") {
+    if (db() && db()->is_connected()) {
+        auto session = db()->open_session();
+        (void)session.execute(R"(
+            CREATE TABLE IF NOT EXISTS prefetch_history (
+                pk INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_id TEXT NOT NULL,
+                study_uid TEXT NOT NULL,
+                rule_id TEXT,
+                source_node_id TEXT NOT NULL,
+                job_id TEXT,
+                status TEXT NOT NULL,
+                prefetched_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        )");
+        (void)session.execute(
+            "CREATE INDEX IF NOT EXISTS idx_prefetch_history_patient ON prefetch_history(patient_id)");
+        (void)session.execute(
+            "CREATE INDEX IF NOT EXISTS idx_prefetch_history_study ON prefetch_history(study_uid)");
+        (void)session.execute(
+            "CREATE INDEX IF NOT EXISTS idx_prefetch_history_status ON prefetch_history(status)");
+    }
+}
 
 auto prefetch_history_repository::find_by_patient(
     std::string_view patient_id,

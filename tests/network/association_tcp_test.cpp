@@ -74,6 +74,7 @@ constexpr uint16_t V2_ECHO_PORT = 11361;
 constexpr uint16_t V2_STORE_PORT = 11362;
 constexpr uint16_t V2_CONCURRENT_PORT = 11363;
 constexpr uint16_t V2_ABORT_PORT = 11364;
+constexpr uint16_t V2_DIMSE_CALLBACK_PORT = 11365;
 
 /// Associations open at once in the concurrency test, and C-ECHOs on each
 constexpr int CONCURRENT_CLIENTS = 4;
@@ -878,6 +879,49 @@ TEST_CASE("association over TCP: dicom_server_v2 sees an SCU abort",
 
     CHECK(eventually([&] { return closed.load() == 1; }));
     CHECK(eventually([&] { return server.active_associations() == 0; }));
+    server.stop();
+}
+
+TEST_CASE("association over TCP: dicom_server_v2 invokes on_dimse_handled for C-ECHO",
+          "[association][tcp][server_v2]") {
+    v2::dicom_server_v2 server(make_v2_config("V2_TCP_METRICS", V2_DIMSE_CALLBACK_PORT));
+    server.register_service(std::make_shared<services::verification_scp>());
+
+    std::atomic<int> handled_count{0};
+    std::atomic<bool> saw_c_echo{false};
+    std::atomic<bool> all_ok{true};
+    server.on_dimse_handled(
+        [&](dimse::command_field cmd, bool success, std::chrono::microseconds duration) {
+            if (cmd == dimse::command_field::c_echo_rq) {
+                saw_c_echo.store(true);
+            }
+            if (!success || duration.count() < 0) {
+                all_ok.store(false);
+            }
+            handled_count.fetch_add(1);
+        });
+    REQUIRE(server.start().is_ok());
+
+    {
+        auto result = association::connect("localhost", V2_DIMSE_CALLBACK_PORT,
+                                           make_scu_config("V2_TCP_METRICS"), 5s);
+        REQUIRE(result.is_ok());
+        auto& assoc = result.value();
+
+        for (uint16_t id = 1; id <= 2; ++id) {
+            REQUIRE(assoc.send_dimse(CONTEXT_ID, dimse::make_c_echo_rq(id)).is_ok());
+            auto received = assoc.receive_dimse(5s);
+            REQUIRE(received.is_ok());
+            CHECK(received.value().second.command() == dimse::command_field::c_echo_rsp);
+            CHECK(received.value().second.status() == dimse::status_success);
+        }
+        CHECK(eventually([&] { return handled_count.load() == 2; }));
+        CHECK(saw_c_echo.load());
+        CHECK(all_ok.load());
+
+        REQUIRE(assoc.release(5s).is_ok());
+    }
+
     server.stop();
 }
 

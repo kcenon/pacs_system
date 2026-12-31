@@ -38,6 +38,11 @@ Options:
   --oauth2-issuer <url>   Require OAuth 2.0 bearer tokens from this issuer on DICOMweb
   --oauth2-audience <id>  Audience those tokens must name
   --oauth2-jwks <path>    JWKS file holding the keys that sign them
+  --routing-delay-unit-ms <ms>
+                          Unit duration per delay_minutes in routing rules (default: 60000)
+  --ai-service-url <url>  External AI inference service base URL
+  --ai-service-token <tok>
+                          Bearer token for the external AI inference service
   --help, -h              Show this help message
 
 Supported DICOM Services:
@@ -257,6 +262,38 @@ auto pacs_server_config::parse_args(int argc, char* argv[])
                 return std::nullopt;
             }
             (arg == "--print-spool" ? config.print_spool_directory : config.ups_directory) = argv[++i];
+            continue;
+        }
+
+        if (arg == "--routing-delay-unit-ms") {
+            if (i + 1 >= argc) {
+                std::cerr << "Error: --routing-delay-unit-ms requires a value\n";
+                return std::nullopt;
+            }
+            try {
+                const long long ms = std::stoll(argv[++i]);
+                if (ms <= 0) {
+                    throw std::out_of_range("routing-delay-unit-ms");
+                }
+                config.routing_delay_unit = std::chrono::milliseconds{ms};
+            } catch (const std::exception&) {
+                std::cerr << "Error: Invalid value for --routing-delay-unit-ms\n";
+                return std::nullopt;
+            }
+            continue;
+        }
+
+        if (arg == "--ai-service-url" || arg == "--ai-service-token") {
+            if (i + 1 >= argc) {
+                std::cerr << "Error: " << arg << " requires a value\n";
+                return std::nullopt;
+            }
+            const std::string value = argv[++i];
+            if (arg == "--ai-service-url") {
+                config.ai_service_url = value;
+            } else {
+                config.ai_service_token = value;
+            }
             continue;
         }
 

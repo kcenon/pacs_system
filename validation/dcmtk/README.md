@@ -172,7 +172,7 @@ The `pr` lane never certifies completeness. Its summary starts with
 gaps and the components it left out with their reasons; a feature with either reads
 `incomplete`. A component can leave the `pr` lane only through a `lane_exclusion` whose
 category is `provider`, `endurance` or `platform`, and every component stays in `full`;
-`validate_manifest` enforces both. Today only `component.ai_provider` is left out.
+`validate_manifest` enforces both. Components with no external provider/endurance/platform gate stay in both `pr` and `full` (`component.ai_provider` was retired once `PAC-DEC-08` fixed the AI scope).
 `summary.xml` lists feature completeness in both lanes, so in `pr` an `incomplete` feature
 still shows as a JUnit failure; the lane's verdict is the first line of `summary.txt`
 and `status` in `summary.json`. Each report records its lane, and a report from
@@ -560,12 +560,12 @@ a trend, never a pass.
 ### AI service contract (#1323)
 
 `component.ai_contract` runs `tests/ai_probe.py`. It starts `validation/peers/ai/ai_contract_service.py`, an inference service
-that shares no code with PACS, and runs the hidden `[ai-contract]` cases of `ai_tests` against it: completion with an SR and a
-SEG tied to the archived source, a failure, a timeout followed by a cancel, a result about a study the archive does not hold,
-and a request without the token. A case counts only together with what the service recorded that it received and wrote.
-`component.ai_provider` runs `tests/ai_probe.py --provider`, in the `full` lane only, and reports `ai.actual-provider`
-blocked: no provider is declared and none is reachable here, and the contract service does not stand in for one. Run
-either directly; Orthanc, DCMTK `storescu` and pydicom must be installed:
+that shares no code with PACS, runs the hidden `[ai-contract]` cases of `ai_tests` against it (completion with SR/SEG,
+CAD/segment extraction, failure, timeout/cancel, foreign study or absent instance rejection, and auth rejection), and
+verifies `pacs_server` end-to-end with `--ai-service-url`, webhook completion callbacks (`POST /api/v1/ai/callbacks`),
+REST queries, WADO-URI retrieval, and SQLite persistence across restarts. Under `PAC-DEC-08`, `pacs_system` acts strictly as
+external AI REST client, callback receiver, and result handler/archiver, retiring `component.ai_provider` (`ai.actual-provider`).
+Run either directly; Orthanc, DCMTK `storescu` and pydicom must be installed:
 
 ```sh
 python3 validation/dcmtk/tests/workflow_probe.py --output /tmp/workflow --build-dir build \

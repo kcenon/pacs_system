@@ -908,30 +908,33 @@ public:
     void update_status(const std::string& job_id, const inference_status& status) {
         std::lock_guard lock(mutex_);
 
-        auto it = jobs_.find(job_id);
-        if (it != jobs_.end()) {
+        auto [it, inserted] = jobs_.emplace(job_id, status);
+        if (!inserted) {
+            auto created = it->second.created_at;
             it->second = status;
+            if (it->second.created_at == std::chrono::system_clock::time_point{}) {
+                it->second.created_at = created;
+            }
+        }
 
-            // If job completed or failed, record metrics
-            if (status.status == inference_status_code::completed ||
-                status.status == inference_status_code::failed) {
+        // If job completed or failed, record metrics
+        if (status.status == inference_status_code::completed ||
+            status.status == inference_status_code::failed) {
 
-                // Note: request_map_ entry may be used for future logging
-                (void)request_map_[job_id];
-                auto duration = status.completed_at.value_or(std::chrono::system_clock::now())
-                              - status.created_at;
+            (void)request_map_[job_id];
+            auto duration = status.completed_at.value_or(std::chrono::system_clock::now())
+                          - it->second.created_at;
 
-                kcenon::pacs::integration::monitoring_adapter::record_timing(
-                    metrics::inference_duration,
-                    std::chrono::duration_cast<std::chrono::nanoseconds>(duration));
+            kcenon::pacs::integration::monitoring_adapter::record_timing(
+                metrics::inference_duration,
+                std::chrono::duration_cast<std::chrono::nanoseconds>(duration));
 
-                if (status.status == inference_status_code::completed) {
-                    kcenon::pacs::integration::monitoring_adapter::increment_counter(
-                        metrics::inference_requests_success);
-                } else {
-                    kcenon::pacs::integration::monitoring_adapter::increment_counter(
-                        metrics::inference_requests_failed);
-                }
+            if (status.status == inference_status_code::completed) {
+                kcenon::pacs::integration::monitoring_adapter::increment_counter(
+                    metrics::inference_requests_success);
+            } else {
+                kcenon::pacs::integration::monitoring_adapter::increment_counter(
+                    metrics::inference_requests_failed);
             }
         }
     }
@@ -1172,7 +1175,26 @@ public:
         auto start_time = std::chrono::steady_clock::now();
         auto deadline = start_time + timeout;
 
-        while (std::chrono::steady_clock::now() < deadline) {
+        auto is_terminal = [](inference_status_code code) {
+            return code == inference_status_code::completed ||
+                   code == inference_status_code::failed ||
+                   code == inference_status_code::cancelled ||
+                   code == inference_status_code::timeout;
+        };
+
+        while (true) {
+            if (auto cached = job_tracker_->get_status(job_id);
+                cached && is_terminal(cached->status)) {
+                if (callback) {
+                    callback(*cached);
+                }
+                return *cached;
+            }
+
+            if (std::chrono::steady_clock::now() >= deadline) {
+                break;
+            }
+
             auto result = check_status(job_id);
             if (result.is_err()) {
                 return result;
@@ -1180,21 +1202,25 @@ public:
 
             auto& status = result.value();
 
-            // Call callback if provided
             if (callback) {
                 callback(status);
             }
 
-            // Check if job is complete
-            if (status.status == inference_status_code::completed ||
-                status.status == inference_status_code::failed ||
-                status.status == inference_status_code::cancelled ||
-                status.status == inference_status_code::timeout) {
+            if (is_terminal(status.status)) {
                 return status;
             }
 
-            // Wait before polling again
-            std::this_thread::sleep_for(config_.polling_interval);
+            std::unique_lock<std::mutex> wait_lock(status_mutex_);
+            status_cv_.wait_until(
+                wait_lock,
+                (std::min)(deadline, std::chrono::steady_clock::now() + config_.polling_interval),
+                [&]() {
+                    if (!initialized_.load()) {
+                        return true;
+                    }
+                    auto latest = job_tracker_->get_status(job_id);
+                    return latest.has_value() && is_terminal(latest->status);
+                });
         }
 
         // Timeout
@@ -1203,6 +1229,62 @@ public:
         timeout_status.status = inference_status_code::timeout;
         timeout_status.message = "Timed out waiting for job completion";
         return timeout_status;
+    }
+
+    auto handle_completion_callback(const inference_status& status) -> Result<std::monostate> {
+        if (!initialized_) {
+            return error_info(-1, "AI service connector not initialized", "ai_service_connector");
+        }
+        if (status.job_id.empty()) {
+            return error_info(-1, "Job ID is required in callback status", "ai_service_connector");
+        }
+
+        job_tracker_->update_status(status.job_id, status);
+        status_cv_.notify_all();
+
+        status_callback cb;
+        {
+            std::lock_guard<std::mutex> lock(status_mutex_);
+            cb = completion_callback_;
+        }
+        if (cb) {
+            cb(status);
+        }
+
+        kcenon::pacs::integration::logger_adapter::info(
+            "AI completion callback received: job_id={}, status={}",
+            status.job_id, to_string(status.status));
+        return std::monostate{};
+    }
+
+    void set_completion_callback(status_callback callback) {
+        std::lock_guard<std::mutex> lock(status_mutex_);
+        completion_callback_ = std::move(callback);
+    }
+
+    auto fetch_result_bytes(const std::string& job_id, const std::string& sop_instance_uid)
+        -> Result<std::vector<uint8_t>> {
+        if (!initialized_) {
+            return error_info(-1, "AI service connector not initialized", "ai_service_connector");
+        }
+        if (job_id.empty() || sop_instance_uid.empty()) {
+            return error_info(-1, "Job ID and SOP Instance UID are required", "ai_service_connector");
+        }
+
+        auto response = http_client_->get("/inference/" + job_id + "/results/" + sop_instance_uid);
+        if (response.is_err()) {
+            return response.error();
+        }
+        if (!response.value().is_success()) {
+            return error_info(
+                response.value().status_code,
+                "Failed to fetch AI result object: " + response.value().body,
+                "ai_service_connector");
+        }
+
+        const auto& body = response.value().body;
+        std::vector<uint8_t> bytes(body.begin(), body.end());
+        return bytes;
     }
 
     auto list_active_jobs() -> Result<std::vector<inference_status>> {
@@ -1328,6 +1410,9 @@ public:
 
 private:
     mutable std::mutex mutex_;
+    std::mutex status_mutex_;
+    std::condition_variable status_cv_;
+    status_callback completion_callback_;
     std::atomic<bool> initialized_{false};
     ai_service_config config_;
     std::unique_ptr<http_client> http_client_;
@@ -1398,6 +1483,21 @@ auto ai_service_connector::get_model_info(const std::string& model_id)
 
 auto ai_service_connector::check_health() -> bool {
     return pimpl_->check_health();
+}
+
+auto ai_service_connector::handle_completion_callback(const inference_status& status)
+    -> Result<std::monostate> {
+    return pimpl_->handle_completion_callback(status);
+}
+
+void ai_service_connector::set_completion_callback(status_callback callback) {
+    pimpl_->set_completion_callback(std::move(callback));
+}
+
+auto ai_service_connector::fetch_result_bytes(const std::string& job_id,
+                                              const std::string& sop_instance_uid)
+    -> Result<std::vector<uint8_t>> {
+    return pimpl_->fetch_result_bytes(job_id, sop_instance_uid);
 }
 
 auto ai_service_connector::get_latency()

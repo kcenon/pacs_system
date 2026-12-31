@@ -385,6 +385,8 @@ To create a fully controllable, high-performance PACS solution that demonstrates
 | FR-9.4 | Support Structured Report (SR) SOP classes for AI/CAD results | Should Have | 4 | ✅ Implemented |
 | FR-9.5 | Provide IOD validation for AI-generated DICOM objects | Should Have | 4 | ✅ Implemented |
 
+*Note (`PAC-DEC-08`): `pacs_system` implements the client-side external AI REST contract connector, completion callback receiver (`POST /api/v1/ai/callbacks`), and DICOM SR/SEG/PR result validation and archive handler. It does not bundle, ship, or operate a commercial ML inference engine or vendor model provider.*
+
 ---
 
 ### FR-10: Client Module

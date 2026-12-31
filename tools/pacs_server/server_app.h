@@ -33,8 +33,14 @@
 #ifdef PACS_SERVER_WITH_HTTP
 #include "kcenon/pacs/web/rest_server.h"
 #include "kcenon/pacs/client/job_manager.h"
+#include "kcenon/pacs/client/prefetch_manager.h"
 #include "kcenon/pacs/client/remote_node_manager.h"
 #include "kcenon/pacs/client/routing_manager.h"
+#include "kcenon/pacs/client/sync_manager.h"
+#endif
+#ifdef PACS_SERVER_WITH_AI
+#include "kcenon/pacs/ai/ai_result_handler.h"
+#include "kcenon/pacs/ai/ai_service_connector.h"
 #endif
 #ifdef PACS_WITH_MONITORING
 #include "kcenon/pacs/monitoring/pacs_metrics.h"
@@ -234,6 +240,13 @@ private:
         const std::string& sop_instance_uid,
         const encoding::transfer_syntax& syntax);
 
+    /// Archive an object, update C-STORE metrics and audit trail cleanly
+    services::storage_status archive_and_record(
+        const core::dicom_dataset& dataset,
+        std::string_view source_ae,
+        const encoding::transfer_syntax& syntax,
+        bool* stored_now = nullptr);
+
 #ifdef PACS_SERVER_WITH_HTTP
     /// Remote nodes, jobs and routing for the REST API; store jobs read this server's archive.
     void setup_jobs();
@@ -299,10 +312,17 @@ private:
     /// REST and DICOMweb, on the same database and storage as the DICOM services
     std::unique_ptr<web::rest_server> http_server_;
 
-    /// Remote nodes, jobs and routing rules, managed through the REST API
+    /// Remote nodes, jobs, routing, sync and prefetch rules, managed through the REST API
     std::shared_ptr<client::remote_node_manager> node_manager_;
     std::shared_ptr<client::job_manager> job_manager_;
     std::shared_ptr<client::routing_manager> routing_manager_;
+    std::shared_ptr<client::sync_manager> sync_manager_;
+    std::shared_ptr<client::prefetch_manager> prefetch_manager_;
+#endif
+#ifdef PACS_SERVER_WITH_AI
+    /// AI result handler and connector state hosted by this server
+    std::shared_ptr<ai::ai_result_handler> ai_result_handler_;
+    bool ai_connector_initialized_{false};
 #endif
 
     /// Shutdown flag

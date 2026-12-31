@@ -18,9 +18,11 @@
 #include "kcenon/pacs/storage/prefetch_rule_repository.h"
 #endif
 #include "kcenon/pacs/storage/prefetch_repository.h"
+#include "kcenon/pacs/services/query_scu.h"
 #include "kcenon/pacs/services/worklist_scu.h"
 #include "kcenon/pacs/core/dicom_dataset.h"
 #include "kcenon/pacs/core/dicom_tag_constants.h"
+#include "kcenon/pacs/encoding/vr_type.h"
 
 #include <algorithm>
 #include <atomic>
@@ -153,6 +155,9 @@ struct prefetch_manager::impl {
     // Statistics
     std::atomic<size_t> pending_count{0};
 
+    // Optional local archive presence check
+    prefetch_manager::study_presence presence;
+
     // =========================================================================
     // Helper Methods
     // =========================================================================
@@ -214,6 +219,9 @@ struct prefetch_manager::impl {
     }
 
     bool is_study_local(std::string_view study_uid) const {
+        if (presence && presence(study_uid)) {
+            return true;
+        }
         // Check history for completed prefetch
         #ifdef PACS_WITH_DATABASE_SYSTEM
         if (repositories.history) {
@@ -667,24 +675,80 @@ prefetch_result prefetch_manager::prefetch_priors(
         return result;
     }
 
-    // Use the first matching rule (or could combine multiple)
-    const auto& rule = rules.front();
+    std::unordered_set<std::string> seen_studies;
+    const std::vector<std::string> query_sops{
+        std::string(services::study_root_find_sop_class_uid)};
 
-    // Query prior studies from each source node
-    for (const auto& source_node_id : rule.source_node_ids) {
-        auto node = impl_->node_manager->get_node(source_node_id);
-        if (!node) {
-            impl_->logger->warn_fmt("Source node {} not found", source_node_id);
-            continue;
+    for (const auto& rule : rules) {
+        size_t rule_prefetched = 0;
+
+        for (const auto& source_node_id : rule.source_node_ids) {
+            auto node = impl_->node_manager->get_node(source_node_id);
+            if (!node) {
+                impl_->logger->warn_fmt("Source node {} not found", source_node_id);
+                continue;
+            }
+            if (!node->supports_find || !node->supports_query_retrieve()) {
+                impl_->logger->warn_fmt("Source node {} does not support Q/R for prefetch",
+                                        source_node_id);
+                continue;
+            }
+
+            auto assoc_res = impl_->node_manager->acquire_association(source_node_id, query_sops);
+            if (assoc_res.is_err()) {
+                impl_->logger->warn_fmt("Failed to acquire association to {}: {}",
+                                        source_node_id, assoc_res.error().message);
+                continue;
+            }
+            auto assoc = std::move(assoc_res.value());
+
+            services::query_scu_config qconfig;
+            qconfig.model = services::query_model::study_root;
+            qconfig.level = services::query_level::study;
+            services::query_scu find_scu(qconfig, impl_->logger);
+
+            core::dicom_dataset query_keys;
+            query_keys.set_string(core::tags::query_retrieve_level, encoding::vr_type::CS, "STUDY");
+            query_keys.set_string(core::tags::patient_id, encoding::vr_type::LO, patient_id);
+            query_keys.set_string(core::tags::study_instance_uid, encoding::vr_type::UI, "");
+            query_keys.set_string(core::tags::study_date, encoding::vr_type::DA, "");
+            query_keys.set_string(core::tags::modality, encoding::vr_type::CS, "");
+
+            auto qr_res = find_scu.find(*assoc, query_keys);
+            impl_->node_manager->release_association(source_node_id, std::move(assoc));
+
+            if (qr_res.is_err() || !qr_res.value().is_success()) {
+                impl_->logger->warn_fmt("Prior study query failed on {}: {}",
+                                        source_node_id,
+                                        qr_res.is_err() ? qr_res.error().message : "query unsuccessful");
+                continue;
+            }
+
+            for (const auto& match : qr_res.value().matches) {
+                if (rule.max_prior_studies > 0 && rule_prefetched >= rule.max_prior_studies) {
+                    break;
+                }
+                const auto study_uid = match.get_string(core::tags::study_instance_uid);
+                if (study_uid.empty() || !seen_studies.insert(study_uid).second) {
+                    continue;
+                }
+
+                result.studies_found++;
+                if (impl_->is_study_local(study_uid)) {
+                    result.studies_already_local++;
+                    continue;
+                }
+
+                auto job_id = prefetch_study(source_node_id, study_uid);
+                if (!job_id.empty()) {
+                    result.job_ids.push_back(std::move(job_id));
+                    result.studies_prefetched++;
+                    rule_prefetched++;
+                }
+            }
         }
 
-        // Query for prior studies
-        // In production, this would use query_scu to search for studies
-        // For now, create prefetch jobs based on rule configuration
-
-        // Record that we attempted prefetch
-        impl_->logger->info_fmt("Prefetching priors for patient {} from node {}",
-            std::string(patient_id), source_node_id);
+        impl_->increment_rule_stats(rule.rule_id, rule_prefetched);
     }
 
     auto end_time = std::chrono::steady_clock::now();
@@ -918,6 +982,10 @@ const prefetch_manager_config& prefetch_manager::config() const noexcept {
 
 void prefetch_manager::set_config(prefetch_manager_config new_config) {
     impl_->config = new_config;
+}
+
+void prefetch_manager::set_study_presence(study_presence presence) {
+    impl_->presence = std::move(presence);
 }
 
 }  // namespace kcenon::pacs::client
