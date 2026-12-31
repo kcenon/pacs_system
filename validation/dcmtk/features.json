@@ -114,6 +114,15 @@
       "timeout_seconds": 300
     },
     {
+      "id": "component.ihe_xds_network",
+      "kind": "ihe-xds",
+      "binary": "pacs_ihe_network_tests",
+      "args": [
+        "[ihe-network]"
+      ],
+      "timeout_seconds": 600
+    },
+    {
       "id": "component.pacs_cli_roundtrip",
       "binary": "pacs_cli_roundtrip",
       "args": [],
@@ -665,11 +674,13 @@
       "components": [
         "component.pacs_ihe_xds_tests",
         "component.xds_gazelle_integration_tests",
-        "component.pacs_xds_atna_integration_tests"
+        "component.pacs_xds_atna_integration_tests",
+        "component.ihe_xds_network"
       ],
       "interop": [],
       "gaps": [
-        "External XDS registry/repository/ATNA receiver; current registry tests use an in-process mock."
+        "pacs_ihe_xds signs and verifies WS-Security envelopes with the project-local canonicalization URI urn:kcenon:xds:c14n:pugixml-format-raw-v1 and integrity-only BinarySecurityToken checks rather than W3C exc-c14n and X.509 trust-chain validation.",
+        "pacs_services XDS-I.b helpers (imaging_document_source::publish_document and imaging_document_consumer::query_registry/retrieve_document) remain local stubs returning success without network SOAP/MTOM calls; live network exchange uses pacs_ihe_xds."
       ],
       "known_issues": []
     },
@@ -1370,7 +1381,7 @@
       "prerequisites": [
         "feature-specific peer/build prerequisites"
       ],
-      "assignment_status": "unverified"
+      "assignment_status": "assigned"
     },
     {
       "case_id": "requirement.ihe.negative",
@@ -1390,7 +1401,7 @@
       "prerequisites": [
         "feature-specific peer/build prerequisites"
       ],
-      "assignment_status": "unverified"
+      "assignment_status": "assigned"
     },
     {
       "case_id": "requirement.monitoring_di.positive",
@@ -1682,6 +1693,15 @@
           "Endurance: the 24-hour run declared in validation/reliability/endurance.json failed its RSS limit, 426.39 MB of growth after the warm-up against 64 MB, because file_storage keeps an in-memory index entry of about 1 KB for every stored object. The other four limits held.",
           "Fuzz corpus replay runs in the hosted Fuzzing workflow (clang, libFuzzer and ASan over fuzz/seed_corpus), not in this gate: its runner image has GCC only, so it holds no fuzz case.",
           "A failed write or an unavailable index is answered 0xC001 (Cannot Understand) rather than 0xA7xx (Out of Resources), because the archive cannot yet tell a resource failure from an object it cannot encode."
+        ]
+      }
+    },
+    {
+      "issue": 1325,
+      "change": "Separated in-process XDS mock tests ([mock] in xds_gazelle_roundtrip_test.cpp and xds_atna_integration_test.cpp) from live network integration tests (pacs_ihe_network_tests), added containerized HTTPS/mTLS XDS.b registry/repository and RFC 5425 TLS ATNA peers in validation/peers/ihe/, wired component.ihe_xds_network via tests/ihe_xds_probe.py to verify real ITI-41/18/43 MTOM/inline roundtrips, duplicate/fault/signature/mTLS rejections, and correlated external ATNA delivery, and updated ihe requirements and remaining canonicalization/services-stub gaps.",
+      "previous_gaps": {
+        "ihe": [
+          "External XDS registry/repository/ATNA receiver; current registry tests use an in-process mock."
         ]
       }
     }

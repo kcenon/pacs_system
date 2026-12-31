@@ -77,6 +77,9 @@ if(PACS_BUILD_TESTS)
     if(TARGET di_tests)
         pacs_apply_warnings(di_tests)
     endif()
+    if(TARGET pacs_ihe_network_tests)
+        pacs_apply_warnings(pacs_ihe_network_tests)
+    endif()
 endif()
 
 # Benchmark executables

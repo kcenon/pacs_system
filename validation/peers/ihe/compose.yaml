@@ -1,0 +1,120 @@
+# Containerized IHE XDS.b Registry/Repository + RFC 5425 TLS ATNA Audit Record Repository.
+# All services run over an internal Docker Compose network with no host port bindings and
+# use named Docker volumes. The runner image is built from validation/dcmtk/Dockerfile:
+#
+#   PACS_VALIDATION_IMAGE=pacs-validation docker compose -f validation/peers/ihe/compose.yaml --profile validate up --abort-on-container-exit
+
+services:
+  cert-init:
+    image: ${PACS_VALIDATION_IMAGE:?name the image built from validation/dcmtk/Dockerfile}
+    working_dir: /workspace/pacs_system
+    entrypoint:
+      - bash
+      - -c
+      - |
+        set -euo pipefail
+        rm -rf /certs/* /peer-state/*
+        bash validation/peers/ihe/gen_certs.sh /certs
+        touch /certs/.ready
+    volumes:
+      - ihe-certs:/certs
+      - ihe-state:/peer-state
+
+  xds-peer:
+    image: ${PACS_VALIDATION_IMAGE:?name the image built from validation/dcmtk/Dockerfile}
+    working_dir: /workspace/pacs_system
+    depends_on:
+      cert-init:
+        condition: service_completed_successfully
+    entrypoint:
+      - python3
+      - validation/peers/ihe/xds_peer.py
+      - --host=0.0.0.0
+      - --port=8443
+      - --ca=/certs/ca.crt
+      - --cert=/certs/xds-server.crt
+      - --key=/certs/xds-server.key
+      - --sign-cert=/certs/peer-signer.crt
+      - --sign-key=/certs/peer-signer.key
+      - --state-dir=/peer-state/xds
+      - --repo-uid=${PACS_IHE_REPO_UID:-1.2.826.0.1.3680043.10.543.1325.2}
+    volumes:
+      - ihe-certs:/certs:ro
+      - ihe-state:/peer-state
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - --silent
+        - --fail
+        - --cacert
+        - /certs/ca.crt
+        - --cert
+        - /certs/client.crt
+        - --key
+        - /certs/client.key
+        - https://localhost:8443/health
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  atna-peer:
+    image: ${PACS_VALIDATION_IMAGE:?name the image built from validation/dcmtk/Dockerfile}
+    working_dir: /workspace/pacs_system
+    depends_on:
+      cert-init:
+        condition: service_completed_successfully
+    entrypoint:
+      - python3
+      - validation/peers/ihe/atna_syslog_peer.py
+      - --host=0.0.0.0
+      - --port=6514
+      - --ca=/certs/ca.crt
+      - --cert=/certs/atna-server.crt
+      - --key=/certs/atna-server.key
+      - --state-dir=/peer-state/atna
+      - --ready-file=/peer-state/atna.ready
+    volumes:
+      - ihe-certs:/certs:ro
+      - ihe-state:/peer-state
+    healthcheck:
+      test:
+        - CMD
+        - test
+        - -f
+        - /peer-state/atna.ready
+      interval: 1s
+      timeout: 2s
+      retries: 30
+
+  ihe-validator:
+    image: ${PACS_VALIDATION_IMAGE:?name the image built from validation/dcmtk/Dockerfile}
+    profiles: [validate]
+    working_dir: /workspace/pacs_system
+    depends_on:
+      xds-peer:
+        condition: service_healthy
+      atna-peer:
+        condition: service_healthy
+    entrypoint:
+      - python3
+      - validation/dcmtk/tests/ihe_xds_probe.py
+      - --build-dir=/workspace/build
+      - --xds-host=xds-peer
+      - --xds-port=8443
+      - --atna-host=atna-peer
+      - --atna-port=6514
+      - --certs-dir=/certs
+      - --peer-state=/peer-state
+      - --source-revision=${PACS_SOURCE_REVISION:-unknown}
+      - --source-digest=${PACS_SOURCE_DIGEST:-unknown}
+      - --output=/results/ihe-xds
+    volumes:
+      - ihe-certs:/certs:ro
+      - ihe-state:/peer-state:ro
+      - ihe-results:/results
+
+volumes:
+  ihe-certs: {}
+  ihe-state: {}
+  ihe-results: {}

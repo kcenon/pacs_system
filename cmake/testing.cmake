@@ -576,6 +576,28 @@ if(PACS_BUILD_TESTS)
         )
         message(STATUS
             "  [OK] pacs_xds_atna_integration_tests: ON (ITI-18/41/43 ATNA emission)")
+
+        # Live external network + mTLS + ATNA syslog integration test (#1325).
+        # Deliberately NOT registered with CTest: requires running external
+        # XDS.b + RFC 5425 ATNA peers (driven by ihe_xds_probe.py).
+        if(TARGET pacs_services)
+            add_executable(pacs_ihe_network_tests
+                tests/integration/ihe/xds/xds_network_integration_test.cpp
+            )
+            target_link_libraries(pacs_ihe_network_tests
+                PRIVATE
+                    pacs_ihe_xds
+                    pacs_services
+                    pacs_core
+                    pacs_encoding
+                    pacs_security
+                    OpenSSL::SSL
+                    OpenSSL::Crypto
+                    Catch2::Catch2WithMain
+            )
+            message(STATUS
+                "  [OK] pacs_ihe_network_tests: ON (live external XDS.b + TLS ATNA)")
+        endif()
     endif()
 
     # DI tests (Issue #312 - ServiceContainer based DI Integration)

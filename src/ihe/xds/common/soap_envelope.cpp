@@ -36,10 +36,22 @@ constexpr const char* kXop = "http://www.w3.org/2004/08/xop/include";
 
 constexpr const char* kSubmissionSetClassification =
     "urn:uuid:a54d6aa5-d40d-43f9-88c5-b4633d873bdd";
-constexpr const char* kSubmissionSetIdScheme =
+constexpr const char* kSubmissionSetUniqueIdScheme =
+    "urn:uuid:96fdda7c-d067-4183-912e-bf5ee74998a8";
+constexpr const char* kSubmissionSetSourceIdScheme =
     "urn:uuid:554ac39e-e3fe-47fe-b233-965d2a147832";
-constexpr const char* kDocumentEntryIdScheme =
+constexpr const char* kSubmissionSetPatientIdScheme =
+    "urn:uuid:6b5aea1a-874d-4603-a4bc-96a0a7b38446";
+constexpr const char* kDocumentEntryUniqueIdScheme =
     "urn:uuid:2e82c1f6-a085-4c72-9da3-8640a32e42ab";
+constexpr const char* kDocumentEntryPatientIdScheme =
+    "urn:uuid:58a6f841-87b3-4a3e-92fd-a8ffeff98427";
+constexpr const char* kClassCodeScheme =
+    "urn:uuid:41a5887f-8865-4c09-adf7-e362475b143a";
+constexpr const char* kFormatCodeScheme =
+    "urn:uuid:a09d5840-386c-46f2-b5ad-9c3699a4309d";
+constexpr const char* kTypeCodeScheme =
+    "urn:uuid:f0306f51-975f-434e-a61b-a3f66f70e3dc";
 
 /**
  * @brief Generate a random UUID-like id. Not RFC 4122 compliant - it is
@@ -146,17 +158,20 @@ void add_registry_package(pugi::xml_node leaf_list, const submission_set& s) {
     add_classification(rp, kSubmissionSetClassification,
                        s.entry_uuid.c_str(), "", "ssc");
 
-    add_external_identifier(rp, kSubmissionSetIdScheme, s.entry_uuid.c_str(),
+    add_external_identifier(rp, kSubmissionSetUniqueIdScheme,
+                            s.entry_uuid.c_str(),
                             s.submission_set_unique_id.c_str(),
                             "XDSSubmissionSet.uniqueId");
-    add_external_identifier(rp, kSubmissionSetIdScheme, s.entry_uuid.c_str(),
+    add_external_identifier(rp, kSubmissionSetSourceIdScheme,
+                            s.entry_uuid.c_str(),
                             s.source_id.c_str(), "XDSSubmissionSet.sourceId");
-    add_external_identifier(rp, kSubmissionSetIdScheme, s.entry_uuid.c_str(),
+    add_external_identifier(rp, kSubmissionSetPatientIdScheme,
+                            s.entry_uuid.c_str(),
                             s.patient_id.c_str(), "XDSSubmissionSet.patientId");
 }
 
 void add_document_entry(pugi::xml_node leaf_list, const xds_document& doc,
-                        const std::string& cid) {
+                        const std::string& cid, const std::string& patient_id) {
     auto eo = leaf_list.append_child("rim:ExtrinsicObject");
     eo.append_attribute("id") = doc.entry_uuid.c_str();
     eo.append_attribute("mimeType") = doc.mime_type.c_str();
@@ -183,10 +198,25 @@ void add_document_entry(pugi::xml_node leaf_list, const xds_document& doc,
         auto loc = name_node.append_child("rim:LocalizedString");
         loc.append_attribute("value") = doc.title.c_str();
     }
+    if (!doc.class_code.empty()) {
+        add_classification(eo, kClassCodeScheme, doc.entry_uuid.c_str(),
+                           doc.class_code.c_str(), "cls");
+    }
+    if (!doc.format_code.empty()) {
+        add_classification(eo, kFormatCodeScheme, doc.entry_uuid.c_str(),
+                           doc.format_code.c_str(), "fmt");
+    }
+    if (!doc.type_code.empty()) {
+        add_classification(eo, kTypeCodeScheme, doc.entry_uuid.c_str(),
+                           doc.type_code.c_str(), "typ");
+    }
 
-    add_external_identifier(eo, kDocumentEntryIdScheme,
+    add_external_identifier(eo, kDocumentEntryUniqueIdScheme,
                             doc.entry_uuid.c_str(), doc.unique_id.c_str(),
                             "XDSDocumentEntry.uniqueId");
+    add_external_identifier(eo, kDocumentEntryPatientIdScheme,
+                            doc.entry_uuid.c_str(), patient_id.c_str(),
+                            "XDSDocumentEntry.patientId");
 }
 
 struct xml_string_writer : pugi::xml_writer {
@@ -307,7 +337,7 @@ kcenon::common::Result<built_envelope> build_iti41_envelope(
                 "document[" + std::to_string(i) + "].content is empty",
                 std::string(error_source));
         }
-        add_document_entry(leaf_list, d, cid_refs[i]);
+        add_document_entry(leaf_list, d, cid_refs[i], s.patient_id);
     }
 
     add_registry_package(leaf_list, s);

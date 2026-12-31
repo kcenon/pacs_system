@@ -128,3 +128,65 @@ TEST_CASE("ITI-41 envelope rejects missing metadata with typed errors",
                 static_cast<int>(error_code::envelope_build_failed));
     }
 }
+
+TEST_CASE("ITI-41 envelope emits distinct ebRIM schemes and classifications",
+          "[ihe][xds][iti41]") {
+    auto s = make_valid_submission();
+    s.documents[0].class_code = "IMG";
+    s.documents[0].format_code = "1.2.840.10008.5.1.4.1.1.88.59";
+    s.documents[0].type_code = "KOS";
+
+    auto result = detail::build_iti41_envelope(s, {"doc-0@test"});
+    REQUIRE(result.is_ok());
+
+    pugi::xml_document doc;
+    REQUIRE(doc.load_buffer(result.value().xml.data(),
+                            result.value().xml.size()));
+
+    auto leaf_list = doc.child("soap:Envelope")
+                         .child("soap:Body")
+                         .child("lcm:SubmitObjectsRequest")
+                         .child("rim:RegistryObjectList");
+    REQUIRE(leaf_list);
+
+    auto rp = leaf_list.child("rim:RegistryPackage");
+    REQUIRE(rp);
+    auto find_ext_id = [](pugi::xml_node parent, const char* scheme) {
+        for (auto eid : parent.children("rim:ExternalIdentifier")) {
+            if (std::string_view(eid.attribute("identificationScheme").value()) ==
+                scheme) {
+                return std::string(eid.attribute("value").value());
+            }
+        }
+        return std::string{};
+    };
+    CHECK(find_ext_id(rp, "urn:uuid:96fdda7c-d067-4183-912e-bf5ee74998a8") ==
+          s.submission_set_unique_id);
+    CHECK(find_ext_id(rp, "urn:uuid:554ac39e-e3fe-47fe-b233-965d2a147832") ==
+          s.source_id);
+    CHECK(find_ext_id(rp, "urn:uuid:6b5aea1a-874d-4603-a4bc-96a0a7b38446") ==
+          s.patient_id);
+
+    auto eo = leaf_list.child("rim:ExtrinsicObject");
+    REQUIRE(eo);
+    CHECK(find_ext_id(eo, "urn:uuid:2e82c1f6-a085-4c72-9da3-8640a32e42ab") ==
+          s.documents[0].unique_id);
+    CHECK(find_ext_id(eo, "urn:uuid:58a6f841-87b3-4a3e-92fd-a8ffeff98427") ==
+          s.patient_id);
+
+    auto find_class = [](pugi::xml_node parent, const char* scheme) {
+        for (auto cls : parent.children("rim:Classification")) {
+            if (std::string_view(cls.attribute("classificationScheme").value()) ==
+                scheme) {
+                return std::string(cls.attribute("nodeRepresentation").value());
+            }
+        }
+        return std::string{};
+    };
+    CHECK(find_class(eo, "urn:uuid:41a5887f-8865-4c09-adf7-e362475b143a") ==
+          "IMG");
+    CHECK(find_class(eo, "urn:uuid:a09d5840-386c-46f2-b5ad-9c3699a4309d") ==
+          "1.2.840.10008.5.1.4.1.1.88.59");
+    CHECK(find_class(eo, "urn:uuid:f0306f51-975f-434e-a61b-a3f66f70e3dc") ==
+          "KOS");
+}
