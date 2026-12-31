@@ -596,9 +596,6 @@ bool pacs_server_app::setup_http() {
     http_server_->set_database(database_);
     http_server_->set_file_storage(file_storage_);
     http_server_->set_dicom_server_v2(server_);
-    if (config_.http_rest_api) {
-        setup_jobs();
-    }
 #ifdef PACS_WITH_MONITORING
     auto health = std::make_shared<monitoring::health_checker>();
     health->set_database(database_.get());
@@ -608,6 +605,9 @@ bool pacs_server_app::setup_http() {
     health_ = health;
     report_health();
 #endif
+    if (config_.http_rest_api) {
+        setup_jobs();
+    }
 
     if (!config_.oauth2_issuer.empty()) {
         std::ifstream file(config_.oauth2_jwks_file);
@@ -682,6 +682,7 @@ void pacs_server_app::setup_jobs() {
             bool stored_now = false;
             const auto st = archive_and_record(
                 dataset, config_.server.ae_title, syntax, &stored_now);
+            report_health();
             if (stored_now) {
                 if (auto router = weak_router.lock()) {
                     router->route(dataset);

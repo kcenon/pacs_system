@@ -685,7 +685,8 @@ class Workflow(Validation):
         self.command([self.bin/'print_scu', '127.0.0.1', self.ports['pacs_dimse'], PACS_AE, 'status',
                       '--calling-ae', SCU_AE], timeout=30)
         self.command([self.bin/'print_scu', '127.0.0.1', self.ports['pacs_dimse'], PACS_AE, 'print',
-                      '--calling-ae', SCU_AE, '--medium', 'PAPER', '--format', 'STANDARD\\1,1'], timeout=30)
+                      '--calling-ae', SCU_AE, '--medium', 'PAPER', '--format', 'STANDARD\\1,1',
+                      '--image', self.sets['local']['files'][0]], timeout=30)
 
         kept_sop = sorted(self.sets['local']['manifest'])[0]
         tx_uid = f'{self.run_uid}.902.1'
