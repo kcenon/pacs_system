@@ -245,18 +245,18 @@ or when the copy in `README.kr.md` differs.
 
 | Metric | Value |
 |--------|-------|
-| **Header Files** | 307 files |
-| **Source Files** | 228 files |
-| **Header LOC** | ~81,500 lines |
-| **Source LOC** | ~128,300 lines |
+| **Header Files** | 310 files |
+| **Source Files** | 232 files |
+| **Header LOC** | ~83,200 lines |
+| **Source LOC** | ~135,300 lines |
 | **Example LOC** | ~4,200 lines |
-| **Test LOC** | ~100,400 lines |
-| **Total LOC** | ~314,300 lines |
-| **Test Files** | 218 files |
-| **Test Cases** | 2892+ tests |
+| **Test LOC** | ~111,500 lines |
+| **Total LOC** | ~334,100 lines |
+| **Test Files** | 232 files |
+| **Test Cases** | 2954+ tests |
 | **Example Programs** | 5 apps |
 | **Documentation** | 115 markdown files |
-| **CI/CD Workflows** | 28 workflows |
+| **CI/CD Workflows** | 30 workflows |
 | **Version** | 2.0.0-rc.1 |
 
 <!-- STATS_END -->

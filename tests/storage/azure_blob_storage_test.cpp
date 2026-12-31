@@ -64,14 +64,14 @@ auto create_test_config() -> azure_storage_config {
 // ============================================================================
 
 TEST_CASE("azure_blob_storage: construction with config",
-          "[storage][azure_blob_storage]") {
+          "[storage][azure_blob_storage][mock]") {
   auto config = create_test_config();
 
   REQUIRE_NOTHROW(azure_blob_storage{config});
 }
 
 TEST_CASE("azure_blob_storage: container_name accessor",
-          "[storage][azure_blob_storage]") {
+          "[storage][azure_blob_storage][mock]") {
   auto config = create_test_config();
   azure_blob_storage storage{config};
 
@@ -79,7 +79,7 @@ TEST_CASE("azure_blob_storage: container_name accessor",
 }
 
 TEST_CASE("azure_blob_storage: is_connected returns true",
-          "[storage][azure_blob_storage]") {
+          "[storage][azure_blob_storage][mock]") {
   auto config = create_test_config();
   azure_blob_storage storage{config};
 
@@ -91,7 +91,7 @@ TEST_CASE("azure_blob_storage: is_connected returns true",
 // ============================================================================
 
 TEST_CASE("azure_blob_storage: store and retrieve",
-          "[storage][azure_blob_storage]") {
+          "[storage][azure_blob_storage][mock]") {
   auto config = create_test_config();
   azure_blob_storage storage{config};
 
@@ -119,7 +119,7 @@ TEST_CASE("azure_blob_storage: store and retrieve",
 }
 
 TEST_CASE("azure_blob_storage: store requires UIDs",
-          "[storage][azure_blob_storage]") {
+          "[storage][azure_blob_storage][mock]") {
   auto config = create_test_config();
   azure_blob_storage storage{config};
 
@@ -161,7 +161,7 @@ TEST_CASE("azure_blob_storage: store requires UIDs",
 // Exists Tests
 // ============================================================================
 
-TEST_CASE("azure_blob_storage: exists check", "[storage][azure_blob_storage]") {
+TEST_CASE("azure_blob_storage: exists check", "[storage][azure_blob_storage][mock]") {
   auto config = create_test_config();
   azure_blob_storage storage{config};
 
@@ -179,7 +179,7 @@ TEST_CASE("azure_blob_storage: exists check", "[storage][azure_blob_storage]") {
 // Remove Tests
 // ============================================================================
 
-TEST_CASE("azure_blob_storage: remove", "[storage][azure_blob_storage]") {
+TEST_CASE("azure_blob_storage: remove", "[storage][azure_blob_storage][mock]") {
   auto config = create_test_config();
   azure_blob_storage storage{config};
 
@@ -200,7 +200,7 @@ TEST_CASE("azure_blob_storage: remove", "[storage][azure_blob_storage]") {
 // Find Tests
 // ============================================================================
 
-TEST_CASE("azure_blob_storage: find", "[storage][azure_blob_storage]") {
+TEST_CASE("azure_blob_storage: find", "[storage][azure_blob_storage][mock]") {
   auto config = create_test_config();
   azure_blob_storage storage{config};
 
@@ -249,7 +249,7 @@ TEST_CASE("azure_blob_storage: find", "[storage][azure_blob_storage]") {
 // ============================================================================
 
 TEST_CASE("azure_blob_storage: get_statistics",
-          "[storage][azure_blob_storage]") {
+          "[storage][azure_blob_storage][mock]") {
   auto config = create_test_config();
   azure_blob_storage storage{config};
 
@@ -279,7 +279,7 @@ TEST_CASE("azure_blob_storage: get_statistics",
 // ============================================================================
 
 TEST_CASE("azure_blob_storage: verify_integrity",
-          "[storage][azure_blob_storage]") {
+          "[storage][azure_blob_storage][mock]") {
   auto config = create_test_config();
   azure_blob_storage storage{config};
 
@@ -295,7 +295,7 @@ TEST_CASE("azure_blob_storage: verify_integrity",
 // ============================================================================
 
 TEST_CASE("azure_blob_storage: get_blob_name",
-          "[storage][azure_blob_storage]") {
+          "[storage][azure_blob_storage][mock]") {
   auto config = create_test_config();
   azure_blob_storage storage{config};
 
@@ -320,7 +320,7 @@ TEST_CASE("azure_blob_storage: get_blob_name",
 // ============================================================================
 
 TEST_CASE("azure_blob_storage: rebuild_index",
-          "[storage][azure_blob_storage]") {
+          "[storage][azure_blob_storage][mock]") {
   auto config = create_test_config();
 
   // Store some data
@@ -346,7 +346,7 @@ TEST_CASE("azure_blob_storage: rebuild_index",
 // ============================================================================
 
 TEST_CASE("azure_blob_storage: store_batch",
-          "[storage][azure_blob_storage][batch]") {
+          "[storage][azure_blob_storage][batch][mock]") {
   auto config = create_test_config();
   azure_blob_storage storage{config};
 
@@ -367,7 +367,7 @@ TEST_CASE("azure_blob_storage: store_batch",
 }
 
 TEST_CASE("azure_blob_storage: retrieve_batch",
-          "[storage][azure_blob_storage][batch]") {
+          "[storage][azure_blob_storage][batch][mock]") {
   auto config = create_test_config();
   azure_blob_storage storage{config};
 
@@ -400,7 +400,7 @@ TEST_CASE("azure_blob_storage: retrieve_batch",
 // ============================================================================
 
 TEST_CASE("azure_blob_storage: store_with_progress",
-          "[storage][azure_blob_storage][progress]") {
+          "[storage][azure_blob_storage][progress][mock]") {
   auto config = create_test_config();
   azure_blob_storage storage{config};
 
@@ -425,7 +425,7 @@ TEST_CASE("azure_blob_storage: store_with_progress",
 }
 
 TEST_CASE("azure_blob_storage: retrieve_with_progress",
-          "[storage][azure_blob_storage][progress]") {
+          "[storage][azure_blob_storage][progress][mock]") {
   auto config = create_test_config();
   azure_blob_storage storage{config};
 
@@ -454,7 +454,7 @@ TEST_CASE("azure_blob_storage: retrieve_with_progress",
 // ============================================================================
 
 TEST_CASE("azure_blob_storage: set_access_tier",
-          "[storage][azure_blob_storage][tier]") {
+          "[storage][azure_blob_storage][tier][mock]") {
   auto config = create_test_config();
   azure_blob_storage storage{config};
 
@@ -482,7 +482,7 @@ TEST_CASE("azure_blob_storage: set_access_tier",
 // ============================================================================
 
 TEST_CASE("azure_storage_config: default values",
-          "[storage][azure_blob_storage]") {
+          "[storage][azure_blob_storage][mock]") {
   azure_storage_config config;
 
   CHECK(config.container_name.empty());
@@ -505,7 +505,7 @@ TEST_CASE("azure_storage_config: default values",
 // ============================================================================
 
 TEST_CASE("azure_blob_storage: block blob upload for large files",
-          "[storage][azure_blob_storage][block]") {
+          "[storage][azure_blob_storage][block][mock]") {
   azure_storage_config config = create_test_config();
   // Set a very low threshold to trigger block upload
   config.block_upload_threshold = 100;
@@ -537,7 +537,7 @@ TEST_CASE("azure_blob_storage: block blob upload for large files",
 }
 
 TEST_CASE("azure_blob_storage: block blob upload cancellation",
-          "[storage][azure_blob_storage][block]") {
+          "[storage][azure_blob_storage][block][mock]") {
   azure_storage_config config = create_test_config();
   config.block_upload_threshold = 100;
   config.block_size = 50;
@@ -559,7 +559,7 @@ TEST_CASE("azure_blob_storage: block blob upload cancellation",
 }
 
 TEST_CASE("azure_blob_storage: transfer syntax and encapsulation survive persistence",
-          "[storage][azure_blob_storage][encapsulated]") {
+          "[storage][azure_blob_storage][encapsulated][mock]") {
     azure_blob_storage storage{create_test_config()};
     storage_syntax_test::check_representation(storage,
         create_test_dataset("1.2.3.1292", "1.2.3.1292.1", "1.2.3.1292.1.1"));

@@ -1,0 +1,59 @@
+# Containerized S3-compatible (VersityGW) and Azure Blob (Azurite) storage
+# peers for validating real AWS SDK and Azure SDK builds (#1324 Phase 1).
+#
+# All ports bind only to 127.0.0.1 and use named Docker volumes.
+# Usage:
+#   docker compose -f validation/peers/storage/compose.yaml up -d --wait
+#   python3 validation/peers/storage/cloud_probe.py --binary build/bin/cloud_storage_sdk_tests
+
+services:
+  s3-peer:
+    image: versity/versitygw:v1.12.0
+    ports:
+      - "127.0.0.1:${PACS_S3_PORT:-17070}:7070"
+    environment:
+      ROOT_ACCESS_KEY: ${PACS_S3_ACCESS_KEY:-pacsaccesskey}
+      ROOT_SECRET_KEY: ${PACS_S3_SECRET_KEY:-pacssecretkey}
+      VGW_REGION: ${PACS_S3_REGION:-us-east-1}
+      VGW_BACKEND: posix
+      VGW_BACKEND_ARGS: /tmp/vgw/data
+      VGW_META_SIDECAR: /tmp/vgw/meta
+      VGW_PORT: ":7070"
+      VGW_HEALTH: /health
+    volumes:
+      - s3-data:/tmp/vgw/data
+      - s3-meta:/tmp/vgw/meta
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:7070/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  azure-peer:
+    image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+    command:
+      - azurite-blob
+      - --blobHost
+      - "0.0.0.0"
+      - --blobPort
+      - "10000"
+      - --location
+      - /data
+    ports:
+      - "127.0.0.1:${PACS_AZURITE_PORT:-10000}:10000"
+    volumes:
+      - azurite-data:/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('net').connect(10000,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  s3-data: {}
+  s3-meta: {}
+  azurite-data: {}
