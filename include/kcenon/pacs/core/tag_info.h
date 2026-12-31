@@ -19,6 +19,7 @@
 
 #include "dicom_tag.h"
 
+#include <compare>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -161,8 +162,9 @@ struct tag_info {
     /**
      * @brief Three-way comparison by tag value
      */
-    [[nodiscard]] constexpr auto operator<=>(const tag_info& other) const noexcept {
-        return tag <=> other.tag;
+    [[nodiscard]] constexpr auto operator<=>(const tag_info& other) const noexcept
+        -> std::strong_ordering {
+        return tag.operator<=>(other.tag);
     }
 };
 

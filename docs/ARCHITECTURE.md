@@ -831,14 +831,16 @@ The primary module `kcenon.pacs` re-exports the names that the public headers de
 `kcenon::pacs::` namespaces.
 
 > **Status**: the [C++20 Modules workflow](../.github/workflows/modules.yml) configures with
-> `-DPACS_BUILD_MODULES=ON` on Ubuntu 24.04 with Clang 18 (`clang-scan-deps-18`), Ninja, and
-> CMake 3.31 (the runner image's CMake; 18.1.3 and 3.31.6 when this was written, and the job
-> prints the versions it uses), builds `pacs_system_modules`, `module_example`, and
-> `module_tests`, and runs `module_example` and the module tests. No other compiler builds the
-> module target in CI:
-> GCC and MSVC module builds are untested, and AppleClang cannot build it (CMake rejects the target
-> at configure time because AppleClang has no module dependency scanner). The header-based
-> interface remains the primary API.
+> `-DPACS_BUILD_MODULES=ON` across `ubuntu-24.04` (x86_64) and `ubuntu-24.04-arm` (arm64) using
+> Clang 18 and Clang 19 (`clang-scan-deps-18`/`19`), Ninja, and CMake, builds `pacs_system_modules`,
+> `module_example`, and `module_tests`, and runs `module_example` and the module tests.
+> Verified compiler limitations prevent adding GCC, MSVC, or AppleClang to the module workflow for
+> this 15-partition global-module-fragment design: GCC 14 hits an ICE (`cp/module.cc:9455` in
+> `pacs-di`), GCC 15 rejects GMF TU-local entities in pinned external `thread_system` /
+> `common_system` headers, GCC 16 drops exported GMF type visibility across overlapping partitions,
+> MSVC 19.44 hits STL `<xtree>` `C3376`/`C2678` during multi-partition IFC merging, and AppleClang
+> lacks a module dependency scanner. The header-based interface remains the primary API and is
+> verified across GCC, Clang, MSVC, and AppleClang.
 
 ### Module Structure
 

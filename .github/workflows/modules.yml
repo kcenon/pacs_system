@@ -4,7 +4,7 @@
 #
 # The module partitions under src/modules/ re-export names from the public
 # headers, so a header change can break them; this job keeps them compiling
-# (issue #1239).
+# (issue #1239, expanded in #1327).
 
 name: C++20 Modules
 
@@ -43,9 +43,41 @@ permissions:
 
 jobs:
   modules:
-    name: Modules (ubuntu-24.04 / clang-18 / Ninja)
-    runs-on: ubuntu-24.04
+    name: Modules (${{ matrix.os }} / ${{ matrix.compiler }} / Ninja)
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            compiler: clang-18
+            cc: clang-18
+            cxx: clang++-18
+            scan_deps: clang-scan-deps-18
+            clang_tools: clang-tools-18
+            lld: lld-18
+          - os: ubuntu-24.04
+            compiler: clang-19
+            cc: clang-19
+            cxx: clang++-19
+            scan_deps: clang-scan-deps-19
+            clang_tools: clang-tools-19
+            lld: lld-19
+          - os: ubuntu-24.04-arm
+            compiler: clang-18
+            cc: clang-18
+            cxx: clang++-18
+            scan_deps: clang-scan-deps-18
+            clang_tools: clang-tools-18
+            lld: lld-18
+          - os: ubuntu-24.04-arm
+            compiler: clang-19
+            cc: clang-19
+            cxx: clang++-19
+            scan_deps: clang-scan-deps-19
+            clang_tools: clang-tools-19
+            lld: lld-19
 
     steps:
     - name: Checkout pacs_system
@@ -61,9 +93,9 @@ jobs:
     - name: Install dependencies
       run: |
         sudo apt-get update
-        # clang-tools-18 provides clang-scan-deps-18, which CMake needs to
-        # scan module dependencies
-        sudo apt-get install -y ninja-build pkg-config clang-18 clang-tools-18 lld-18
+        # clang-tools-XX provides clang-scan-deps-XX for CMake module scanning
+        sudo apt-get install -y ninja-build pkg-config \
+          ${{ matrix.compiler }} ${{ matrix.clang_tools }} ${{ matrix.lld }}
         sudo apt-get install -y libsqlite3-dev libssl-dev libfmt-dev
         sudo apt-get install -y libgtest-dev libgmock-dev
         sudo apt-get install -y libjpeg-turbo8-dev libicu-dev
@@ -72,8 +104,8 @@ jobs:
       run: |
         cmake --version
         ninja --version
-        clang++-18 --version
-        clang-scan-deps-18 --version
+        "${{ matrix.cxx }}" --version
+        "${{ matrix.scan_deps }}" --version
 
     - name: Configure CMake with PACS_BUILD_MODULES=ON
       working-directory: pacs_system
@@ -81,9 +113,9 @@ jobs:
         cmake -S . -B build \
           -G Ninja \
           -DCMAKE_BUILD_TYPE=Release \
-          -DCMAKE_C_COMPILER=clang-18 \
-          -DCMAKE_CXX_COMPILER=clang++-18 \
-          -DCMAKE_CXX_COMPILER_CLANG_SCAN_DEPS="$(command -v clang-scan-deps-18)" \
+          -DCMAKE_C_COMPILER="${{ matrix.cc }}" \
+          -DCMAKE_CXX_COMPILER="${{ matrix.cxx }}" \
+          -DCMAKE_CXX_COMPILER_CLANG_SCAN_DEPS="$(command -v ${{ matrix.scan_deps }})" \
           -DCMAKE_COMPILE_WARNING_AS_ERROR=OFF \
           -DPACS_WARNINGS_AS_ERRORS=OFF \
           -DPACS_BUILD_MODULES=ON \
@@ -96,13 +128,37 @@ jobs:
         cmake --build build --parallel \
           --target pacs_system_modules module_example module_tests
 
-    - name: Run module_example
+    - name: Run module_example and module tests
       working-directory: pacs_system
       run: |
         ./build/bin/module_example
         ./build/bin/module_example tools/integration_tests/test_data/ct_minimal.dcm
-
-    - name: Run module tests
-      working-directory: pacs_system
-      run: |
         ctest --test-dir build -L modules --output-on-failure --timeout 120 --no-tests=error
+        python3 - <<'PY'
+        import json, os, platform
+        out = os.path.join(os.environ["RUNNER_TEMP"], "modules-evidence-${{ matrix.os }}-${{ matrix.compiler }}.json")
+        doc = {
+            "schema_version": 1,
+            "kind": "cpp20-modules",
+            "source_revision": os.environ["GITHUB_SHA"],
+            "os": platform.system(),
+            "arch": platform.machine(),
+            "compiler": "${{ matrix.compiler }}",
+            "module_example_ok": True,
+            "module_example_dcm_ok": True,
+            "ctest_modules_ok": True,
+            "status": "passed",
+        }
+        with open(out, "w", encoding="utf-8") as fh:
+            json.dump(doc, fh, indent=2)
+            fh.write("\n")
+        PY
+
+    - name: Upload C++20 module verification evidence
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: modules-evidence-${{ matrix.os }}-${{ matrix.compiler }}
+        path: ${{ runner.temp }}/modules-evidence-${{ matrix.os }}-${{ matrix.compiler }}.json
+        retention-days: 14
+        if-no-files-found: ignore

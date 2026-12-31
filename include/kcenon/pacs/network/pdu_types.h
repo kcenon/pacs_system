@@ -264,19 +264,19 @@ struct associate_rj {
 /// @{
 
 /// Default DICOM Application Context Name (PS3.7)
-constexpr const char* DICOM_APPLICATION_CONTEXT = "1.2.840.10008.3.1.1.1";
+inline constexpr const char* DICOM_APPLICATION_CONTEXT = "1.2.840.10008.3.1.1.1";
 
 /// DICOM Protocol Version
-constexpr uint16_t DICOM_PROTOCOL_VERSION = 0x0001;
+inline constexpr uint16_t DICOM_PROTOCOL_VERSION = 0x0001;
 
 /// AE Title length (fixed 16 characters, space-padded)
-constexpr size_t AE_TITLE_LENGTH = 16;
+inline constexpr size_t AE_TITLE_LENGTH = 16;
 
 /// Maximum PDU length recommended by DICOM (16384 bytes)
-constexpr uint32_t DEFAULT_MAX_PDU_LENGTH = 16384;
+inline constexpr uint32_t DEFAULT_MAX_PDU_LENGTH = 16384;
 
 /// Maximum PDU length that can be negotiated (0 = unlimited)
-constexpr uint32_t UNLIMITED_MAX_PDU_LENGTH = 0;
+inline constexpr uint32_t UNLIMITED_MAX_PDU_LENGTH = 0;
 
 /// @}
 

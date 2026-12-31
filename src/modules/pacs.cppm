@@ -46,6 +46,10 @@
  * empty.
  */
 
+module;
+
+#include <compare>
+
 export module kcenon.pacs;
 
 // Tier 1: Core (No internal dependencies)

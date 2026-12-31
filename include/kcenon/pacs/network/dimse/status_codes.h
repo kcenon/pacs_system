@@ -35,16 +35,16 @@ using status_code = uint16_t;
 /// @{
 
 /// Operation completed successfully
-constexpr status_code status_success = 0x0000;
+inline constexpr status_code status_success = 0x0000;
 
 /// Operation pending (more results available)
-constexpr status_code status_pending = 0xFF00;
+inline constexpr status_code status_pending = 0xFF00;
 
 /// Pending with optional keys not supported
-constexpr status_code status_pending_warning = 0xFF01;
+inline constexpr status_code status_pending_warning = 0xFF01;
 
 /// Operation was canceled
-constexpr status_code status_cancel = 0xFE00;
+inline constexpr status_code status_cancel = 0xFE00;
 
 /// @}
 
@@ -52,46 +52,46 @@ constexpr status_code status_cancel = 0xFE00;
 /// @{
 
 /// Refused: Out of resources
-constexpr status_code status_refused_out_of_resources = 0xA700;
+inline constexpr status_code status_refused_out_of_resources = 0xA700;
 
 /// Refused: Out of resources - Unable to calculate number of matches
-constexpr status_code status_refused_out_of_resources_matches = 0xA701;
+inline constexpr status_code status_refused_out_of_resources_matches = 0xA701;
 
 /// Refused: Out of resources - Unable to perform sub-operations
-constexpr status_code status_refused_out_of_resources_subops = 0xA702;
+inline constexpr status_code status_refused_out_of_resources_subops = 0xA702;
 
 /// Refused: Move destination unknown
-constexpr status_code status_refused_move_destination_unknown = 0xA801;
+inline constexpr status_code status_refused_move_destination_unknown = 0xA801;
 
 /// Refused: SOP class not supported
-constexpr status_code status_refused_sop_class_not_supported = 0x0122;
+inline constexpr status_code status_refused_sop_class_not_supported = 0x0122;
 
 /// Error: Data set does not match SOP class
-constexpr status_code status_error_dataset_mismatch = 0xA900;
+inline constexpr status_code status_error_dataset_mismatch = 0xA900;
 
 /// Error: Cannot understand
-constexpr status_code status_error_cannot_understand = 0xC000;
+inline constexpr status_code status_error_cannot_understand = 0xC000;
 
 /// Error: Unable to process
-constexpr status_code status_error_unable_to_process = 0xC001;
+inline constexpr status_code status_error_unable_to_process = 0xC001;
 
 /// Error: Duplicate SOP instance
-constexpr status_code status_error_duplicate_sop_instance = 0x0111;
+inline constexpr status_code status_error_duplicate_sop_instance = 0x0111;
 
 /// No such attribute (the SCP does not support an attribute a request names)
-constexpr status_code status_error_no_such_attribute = 0x0105;
+inline constexpr status_code status_error_no_such_attribute = 0x0105;
 
 /// Invalid attribute value
-constexpr status_code status_error_invalid_attribute_value = 0x0106;
+inline constexpr status_code status_error_invalid_attribute_value = 0x0106;
 
 /// No such SOP Instance
-constexpr status_code status_error_no_such_object_instance = 0x0112;
+inline constexpr status_code status_error_no_such_object_instance = 0x0112;
 
 /// Error: Missing attribute
-constexpr status_code status_error_missing_attribute = 0x0120;
+inline constexpr status_code status_error_missing_attribute = 0x0120;
 
 /// Error: Missing attribute value
-constexpr status_code status_error_missing_attribute_value = 0x0121;
+inline constexpr status_code status_error_missing_attribute_value = 0x0121;
 
 /// @}
 
@@ -99,43 +99,43 @@ constexpr status_code status_error_missing_attribute_value = 0x0121;
 /// @{
 
 /// Error: Attribute list error (N-CREATE)
-constexpr status_code status_error_attribute_list_error = 0x0107;
+inline constexpr status_code status_error_attribute_list_error = 0x0107;
 
 /// Error: Attribute value out of range (N-SET)
-constexpr status_code status_error_attribute_value_out_of_range = 0x0116;
+inline constexpr status_code status_error_attribute_value_out_of_range = 0x0116;
 
 /// Error: Invalid object instance (N-SET, N-GET, N-ACTION, N-DELETE)
-constexpr status_code status_error_invalid_object_instance = 0x0117;
+inline constexpr status_code status_error_invalid_object_instance = 0x0117;
 
 /// Error: No such SOP class (All DIMSE-N)
-constexpr status_code status_error_no_such_sop_class = 0x0118;
+inline constexpr status_code status_error_no_such_sop_class = 0x0118;
 
 /// Error: Class-instance conflict (All DIMSE-N)
-constexpr status_code status_error_class_instance_conflict = 0x0119;
+inline constexpr status_code status_error_class_instance_conflict = 0x0119;
 
 /// Error: Not authorized (All DIMSE-N)
-constexpr status_code status_error_not_authorized = 0x0124;
+inline constexpr status_code status_error_not_authorized = 0x0124;
 
 /// Error: Duplicate invocation (All DIMSE-N)
-constexpr status_code status_error_duplicate_invocation = 0x0210;
+inline constexpr status_code status_error_duplicate_invocation = 0x0210;
 
 /// Error: Unrecognized operation (All DIMSE-N)
-constexpr status_code status_error_unrecognized_operation = 0x0211;
+inline constexpr status_code status_error_unrecognized_operation = 0x0211;
 
 /// Error: Mistyped argument (All DIMSE-N)
-constexpr status_code status_error_mistyped_argument = 0x0212;
+inline constexpr status_code status_error_mistyped_argument = 0x0212;
 
 /// Error: Resource limitation (All DIMSE-N)
-constexpr status_code status_error_resource_limitation = 0x0213;
+inline constexpr status_code status_error_resource_limitation = 0x0213;
 
 /// Error: No such action type (N-ACTION)
-constexpr status_code status_error_no_such_action_type = 0x0123;
+inline constexpr status_code status_error_no_such_action_type = 0x0123;
 
 /// Error: No such event type (N-EVENT-REPORT)
-constexpr status_code status_error_no_such_event_type = 0x0113;
+inline constexpr status_code status_error_no_such_event_type = 0x0113;
 
 /// Error: Processing failure (All DIMSE-N)
-constexpr status_code status_error_processing_failure = 0x0110;
+inline constexpr status_code status_error_processing_failure = 0x0110;
 
 /// @}
 
@@ -143,16 +143,16 @@ constexpr status_code status_error_processing_failure = 0x0110;
 /// @{
 
 /// Warning: Coercion of data elements
-constexpr status_code status_warning_coercion = 0xB000;
+inline constexpr status_code status_warning_coercion = 0xB000;
 
 /// Warning: Data set does not match SOP class (non-fatal)
-constexpr status_code status_warning_dataset_mismatch = 0xB007;
+inline constexpr status_code status_warning_dataset_mismatch = 0xB007;
 
 /// Warning: Elements discarded
-constexpr status_code status_warning_elements_discarded = 0xB006;
+inline constexpr status_code status_warning_elements_discarded = 0xB006;
 
 /// Warning: Sub-operations complete with failures
-constexpr status_code status_warning_subops_complete_failures = 0xB000;
+inline constexpr status_code status_warning_subops_complete_failures = 0xB000;
 
 /// @}
 

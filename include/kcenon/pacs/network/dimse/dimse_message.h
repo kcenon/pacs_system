@@ -119,10 +119,10 @@ constexpr core::dicom_tag tag_move_originator_message_id{0x0000, 0x1031};
 /// @{
 
 /// Null value indicating no data set present
-constexpr uint16_t command_data_set_type_null = 0x0101;
+inline constexpr uint16_t command_data_set_type_null = 0x0101;
 
 /// Value indicating data set is present (any value other than 0x0101)
-constexpr uint16_t command_data_set_type_present = 0x0001;
+inline constexpr uint16_t command_data_set_type_present = 0x0001;
 
 /// @}
 
@@ -130,13 +130,13 @@ constexpr uint16_t command_data_set_type_present = 0x0001;
 /// @{
 
 /// Low priority
-constexpr uint16_t priority_low = 0x0002;
+inline constexpr uint16_t priority_low = 0x0002;
 
 /// Medium priority
-constexpr uint16_t priority_medium = 0x0000;
+inline constexpr uint16_t priority_medium = 0x0000;
 
 /// High priority
-constexpr uint16_t priority_high = 0x0001;
+inline constexpr uint16_t priority_high = 0x0001;
 
 /// @}
 
